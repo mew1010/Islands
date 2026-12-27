@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Space</title>
+<title>Islands · Space</title>
 <!--
   Uzay teması, "Yörünge bahçesi" (üstten bakış; 2D tuval + WebGL2 gezegenler)
   - Kapkara gökyüzü, yıldızlar, soluk bulutsular, güneş ve ay. Her simge kümesinin altında bir gök cismi: blok → büyük gezegen, kısa sıra → halkalı gezegen,
@@ -52,7 +52,7 @@ const LIVELY = [{ moons: 3, ships: 1, stars: 0, dust: 0, drift: 0 }, { moons: 1,
   { moons: 3, ships: 1, stars: 10, comet: 45, meteor: 7, ufo: 70, dust: 80, drift: 30, sat: 55 }, { moons: 5, ships: 2, stars: 12, comet: 25, meteor: 4, ufo: 45, dust: 140, drift: 52, sat: 34 }];
 let W = innerWidth, H = innerHeight, icons = [], RES = 1, SCALE = 1, timer = 0;
 let scene = null, night = false, paused = false, T = 0, lastT = 0, fadeFrom = 0, redraw = true, dirty = [], userMeteors = [], loop;
-window.flowersNight = on => { if (on !== night) { night = on; if (scene) commit(0); } };   // daylight.js: gecede CSS filtresi yerine cisimler loş çizilir, ışıklar yanar
+window.islandsNight = on => { if (on !== night) { night = on; if (scene) commit(0); } };   // daylight.js: gecede CSS filtresi yerine cisimler loş çizilir, ışıklar yanar
 
 const TAU = Math.PI * 2;
 const rng = a => () => {
@@ -269,7 +269,7 @@ function gpu() {
   G = false;
   const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) return null;
-  FlowersHost.bindContextLoss(canvas);
+  IslandsHost.bindContextLoss(canvas);
   const program = gl.createProgram();
   for (const [kind, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
     const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s);
@@ -761,13 +761,13 @@ function draw(now) {
 }
 {
   let lastDraw = 0;
-  loop = FlowersHost.createLoop(now => {
-    if (now - lastDraw < FlowersHost.stepLimit(P.fps, P.cap30)) return;
+  loop = IslandsHost.createLoop(now => {
+    if (now - lastDraw < IslandsHost.stepLimit(P.fps, P.cap30)) return;
     const dt = lastDraw ? Math.min((now - lastDraw) / 1000, 0.1) : 0.03;
     lastDraw = now;
     if (P.lively) T += dt;
     if (scene) draw(now);
-  }, () => P.lively > 0 || redraw || userMeteors.length > 0, () => FlowersHost.stepLimit(P.fps, P.cap30));
+  }, () => P.lively > 0 || redraw || userMeteors.length > 0, () => IslandsHost.stepLimit(P.fps, P.cap30));
 }
 
 /* ---------- Ana program ---------- */
@@ -779,13 +779,13 @@ function resize() {
   if (loop) loop.poke();
 }
 function applySettings(v) {
-  flowersSun(v.sun);
+  islandsSun(v.sun);
   if (typeof v.res === 'number' && v.res / 100 !== RES) { RES = v.res / 100; resize(); if (scene) commit(0); }
   if (typeof v.fps === 'number') P.fps = v.fps;
   if (typeof v.cap30 === 'boolean') P.cap30 = v.cap30;
   if (LIVELY[v.lively] && Number.isInteger(v.lively) && v.lively !== P.lively) { P.lively = v.lively; redraw = true; if (loop) loop.poke(); }
   if (typeof v.time === 'number') P.time = v.time;
-  flowersDaylight(P.time);
+  islandsDaylight(P.time);
 }
 function handle(m) {
   if (m.t === 'ptr') {
@@ -803,7 +803,7 @@ function handle(m) {
   if (m.t !== 'icons') return;
   const k = window.devicePixelRatio || 1;       // fiziksel piksel → CSS pikseli
   icons = m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : [];
-  if (PREVIEW) FlowersHost.drawGhosts(icons);
+  if (PREVIEW) IslandsHost.drawGhosts(icons);
   commit();
 }
 // Örnek düzenler: [sütun, satır], 76 × 100 px ızgara
@@ -816,7 +816,7 @@ function demo(n) {
     ? [...block(0, 0, 1, 7), ...block(5, 1, 4, 3), ...block(12, row - 1, 5, 1), [col - 1, 0], [col, 0], [col, 1], [11, 2], ...block(14, 0, 8, 1), [col - 4, 4], ...block(col - 2, row - 2, 3, 3)]
     : [...block(0, 0, 3, 4), [6, 0], [6, 1], [8, 4], [9, 4], [9, 5], ...block(12, 1, 3, 2), [col - 1, 0], [col, 0], ...block(col - 2, row - 2, 2, 2), [5, row - 1]];
   icons = cells.map(([c, r]) => ({ x: 4 + c * 76, y: 6 + r * 100, w: 76, h: 92 }));
-  FlowersHost.drawGhosts(icons, ['Belgeler', 'Oyunlar', 'Notlar.txt', 'Fotoğraflar', 'Müzik', 'Projeler', 'Tarayıcı', 'Rapor.pdf']);
+  IslandsHost.drawGhosts(icons, ['Belgeler', 'Oyunlar', 'Notlar.txt', 'Fotoğraflar', 'Müzik', 'Projeler', 'Tarayıcı', 'Rapor.pdf']);
   const all = clusters();
   console.assert(all.every((o, i) => all.slice(i + 1).every(p => !touches(o, p))), 'space: gezegen aralığı');
   const pair = [0, 100].map(dx => ({ x: 300 + dx, y: 300, w: 76, h: 92, R: 58, type: 'moon' }));
@@ -833,7 +833,7 @@ if (DEMO !== null) {
   if (!document.getElementById('ghosts')) document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ghosts' }));
   demo(+DEMO);
 } else {
-  FlowersHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
+  IslandsHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
 }
 loop.start();
 </script>

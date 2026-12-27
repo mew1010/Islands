@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Cursed Bridge</title>
+<title>Islands · Pixel Cursed Bridge</title>
 <!--
   Piksel Lanetli Köprü: uğursuz bir vadinin üstünde, iki kule arasında yıkık bir taş köprü (video yok, hepsi kod).
   - Köprüden zırhlı kahramanlar, kukuletalı müritler, hortlaklar, iskeletler, goblinler, bir dev ve koşan kurt sürüsü geçer
@@ -308,7 +308,7 @@ PIX.run(P, (W, H, _, S) => {
 
   /* ================= Canlandırma: her oyuncu ve olay bir üreteçtir, her karede bir adım ilerler ================= */
   const XE = TU / 20, XM = Math.min(9.5, XE - 3.6), G0 = 9.8; let now = 0, DT = 0, live = [], runs = [], fx = [], arrows = [], zone = null, calm = false, quiet = false, idn = 0, sd = /still/.test(location.search) ? 11 : Math.random() * 1e4 | 0, flash = 0, fxB = [0, 0];   // XE: kule kapısı (doğuş ve çıkış), XM: olayların geçtiği orta bölüm
-  const rnd = (a = 0, b = 1) => a + (b - a) * hash(sd++, 7, 301), chance = v => rnd() < v, pick = l => l[Math.floor(rnd() * l.length) % l.length], sgn = v => v < 0 ? -1 : 1, snd = (n, x = 0, k = 1) => { const F = window.flowersBridge; if (!quiet && F && F[n]) F[n](clamp(x / XE, -1, 1) * .8, k); };
+  const rnd = (a = 0, b = 1) => a + (b - a) * hash(sd++, 7, 301), chance = v => rnd() < v, pick = l => l[Math.floor(rnd() * l.length) % l.length], sgn = v => v < 0 ? -1 : 1, snd = (n, x = 0, k = 1) => { const F = window.islandsBridge; if (!quiet && F && F[n]) F[n](clamp(x / XE, -1, 1) * .8, k); };
   // [sağ kol, dirsek, sol kol, dirsek, silah, eğilme, bacaklar]
   const POSE = { guard: [.75, 1, .55, 1.2, 2.3, .12, [.42, .35, -.32, .25]], wind: [2.75, .7, .3, 1.1, 4, -.12, [.3, .3, -.45, .3]], slash: [.95, .15, -.3, .5, 1.15, .38, [.72, .6, -.55, .1]], back: [-.6, .7, .5, 1, 5.3, .1, [.35, .4, -.4, .3]], rise: [2.1, .2, -.4, .4, 2.6, -.05, [.7, .55, -.5, .1]], pull: [-.5, 1.7, .5, 1, 1.5, .05, [.3, .4, -.4, .3]], thrust: [1.42, .05, -.4, .4, 1.55, .32, [.78, .66, -.55, .1]],
     block: [1.35, 1, 1, 1.2, 2.9, -.06, [.3, .35, -.42, .3]], hit: [.1, .9, -.5, .8, .6, -.4, [.35, .1, -.5, .3]], up: [2.6, .55, 2.6, .55, 3.1, -.04, null], win: [2.95, .1, .1, .3, 3.2, -.1, [.15, 0, -.15, 0]], push: [1.5, .05, 1.5, .05, 1.5, .4, [.6, .5, -.6, .1]], cower: [1.7, 1.6, 1.6, 1.7, 1, .55, [.8, 1.3, -.1, 1.1]], kneel: [1, .9, .4, .7, 3.1, .25, [1.45, 1.5, -.05, 1.5]], reach: [.5, .1, .5, .1, 0, 1.15, [1.4, 1.6, -.05, 1.5]],

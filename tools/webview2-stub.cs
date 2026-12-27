@@ -1,5 +1,5 @@
 // Yalnız Linux'ta derleme denetimi için WebView2 saplaması (gerçek kitaplık Windows'ta build.ps1 ile iner); programa girmez:
-//   mcs -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Web.Extensions.dll -r:Microsoft.CSharp.dll -target:winexe -out:/tmp/flowers-check.exe tools/webview2-stub.cs host/*.cs
+//   mcs -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Web.Extensions.dll -r:Microsoft.CSharp.dll -target:winexe -out:/tmp/islands-check.exe tools/webview2-stub.cs host/*.cs
 using System; using System.Threading.Tasks; using System.Windows.Forms;
 namespace Microsoft.Web.WebView2.Core {
   public enum CoreWebView2HostResourceAccessKind { Allow, Deny, DenyCors }

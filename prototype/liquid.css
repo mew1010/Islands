@@ -1,6 +1,6 @@
-/* Ortak arayüz: app.html kabuğu, Flowers ve Alive sayfaları bunu kullanır.
-   Sayfaya özel olan yalnız --accent (Flowers turkuaz, Alive turuncu) ve sayfanın kendi yerleşimidir.
-   Liquid glass: Flowers ve Alive sayfaları ortak kullanır (--accent sayfaya göre turkuaz ya da turuncu).
+/* Ortak arayüz: app.html kabuğu, Islands ve Alive sayfaları bunu kullanır.
+   Sayfaya özel olan yalnız --accent (Islands turkuaz, Alive turuncu) ve sayfanın kendi yerleşimidir.
+   Liquid glass: Islands ve Alive sayfaları ortak kullanır (--accent sayfaya göre turkuaz ya da turuncu).
    Cam = yarı saydam dolgu + arkayı bulanıklaştırma + üstte parlak yansıma + ince kenar; basınca yaylanır. */
 :root {
   --bg: #0e1a2b; --panel: #15253a; --panel-2: #1d314b; --line: #2b4463; --text: #eef6fb; --muted: #a9c0d4; --faint: #829db5; --track: #2b4463;

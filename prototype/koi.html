@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Flowers · Aquarium</title>
+<title>Islands · Aquarium</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#07131e;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -1811,7 +1811,7 @@ function handleResize() {
   rebuildTerrainCache();
 }
 
-const clock = FlowersHost.frameClock(now => loop(now));   // yüksek yenilemeli ekranda kareler arasında uyur (theme-host.js)
+const clock = IslandsHost.frameClock(now => loop(now));   // yüksek yenilemeli ekranda kareler arasında uyur (theme-host.js)
 function scheduleNextFrame(due = 0) {
   if (!paused) clock.next(due);
 }
@@ -1919,7 +1919,7 @@ function applyParams(newParams) {
   }
 }
 
-// Flowers ayarları: time (Otomatik, Gündüz, Akşam, Gece), lively (Yok, Az, Normal, Çok), fps, cap30, res, sun
+// Islands ayarları: time (Otomatik, Gündüz, Akşam, Gece), lively (Yok, Az, Normal, Çok), fps, cap30, res, sun
 // Varsayılanlar themes.json'daki default değerleriyle aynı kalmalı
 const FL = { time: 3, lively: 2, res: 1 };
 let animT = 0, glDirty = true, glTick = 0;   // animT: su zamanı (Yok seçilince durur)
@@ -1929,20 +1929,20 @@ let flFps = 30, flCap30 = true;
 function syncPhase() {
   const art = document.getElementById("art");
   if (art) art.style.filter = "none";          // gündüz ve akşamı kendi paletleri boyar; CSS filtresi gerekmez
-  const p = window.flowersPhase || 1;
+  const p = window.islandsPhase || 1;
   applyParams({ timeOfDay: p === 1 ? "day" : p === 2 ? "sunset" : "night" });
   if (terrainDirty) { rebuildTerrainCache(); terrainDirty = false; }
 }
-window.flowersNight = syncPhase;
-function applyFlowers(v) {
+window.islandsNight = syncPhase;
+function applyIslands(v) {
   if (!v) return;
-  if (window.flowersSun) window.flowersSun(v.sun);
+  if (window.islandsSun) window.islandsSun(v.sun);
   if (typeof v.res === "number" && v.res / 100 !== FL.res) { FL.res = v.res / 100; handleResize(); }
   if (typeof v.fps === "number") flFps = v.fps;
   if (typeof v.cap30 === "boolean") flCap30 = v.cap30;
   params.targetFps = flFps === 15 ? 15 : flCap30 ? 30 : 60;
   if (LIVELY[v.lively] && Number.isInteger(v.lively) && v.lively !== FL.lively) { FL.lively = v.lively; applyParams(LIVELY[v.lively]); }
-  if (typeof v.time === "number" && v.time !== FL.time || !window.flowersPhase) { if (typeof v.time === "number") FL.time = v.time; window.flowersDaylight(FL.time); syncPhase(); }
+  if (typeof v.time === "number" && v.time !== FL.time || !window.islandsPhase) { if (typeof v.time === "number") FL.time = v.time; window.islandsDaylight(FL.time); syncPhase(); }
 }
 function handleHostMessage(msg) {
   if (!msg) return;
@@ -1962,7 +1962,7 @@ function handleHostMessage(msg) {
     return;
   }
   if (msg.t === "settings") {
-    applyFlowers(msg.v);
+    applyIslands(msg.v);
     if (terrainDirty) {
       rebuildTerrainCache();
       terrainDirty = false;
@@ -1971,7 +1971,7 @@ function handleHostMessage(msg) {
     return;
   }
   if (msg.t === "reset") {
-    applyFlowers(Object.assign({}, FL_DEFAULTS, msg.v || {}));
+    applyIslands(Object.assign({}, FL_DEFAULTS, msg.v || {}));
     if (terrainDirty) {
       rebuildTerrainCache();
       terrainDirty = false;

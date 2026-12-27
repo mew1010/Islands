@@ -24,7 +24,7 @@ run() {
 
 run "check.mjs (i18n, temalar, sürüm, C# 5 sözdizimi)" node tools/check.mjs
 run "C# 5 derleme denetimi" mcs -langversion:5 -nowarn:649,169,414 -r:System.Windows.Forms.dll -r:System.Drawing.dll \
-  -r:System.Web.Extensions.dll -r:Microsoft.CSharp.dll -target:winexe -out:"$out/flowers-check.exe" tools/webview2-stub.cs host/*.cs
+  -r:System.Web.Extensions.dll -r:Microsoft.CSharp.dll -target:winexe -out:"$out/islands-check.exe" tools/webview2-stub.cs host/*.cs
 run "BrainTest derleme" mcs -r:System.Drawing.dll host/Brain.cs host/Desktop.cs host/Native.cs host/Reminders.cs tests/BrainTest.cs -out:"$out/brain-test.exe"
 [ -f "$out/brain-test.exe" ] && run "BrainTest" mono "$out/brain-test.exe"
 run "AuraTest derleme" mcs host/AuraFx.cs tests/AuraTest.cs -out:"$out/aura-test.exe"

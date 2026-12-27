@@ -6,7 +6,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-// Ayar penceresi: içinde WebView2 ile prototype/app.html (Flowers ve Alive ayar sayfaları yan yana)
+// Ayar penceresi: içinde WebView2 ile prototype/app.html (Islands ve Alive ayar sayfaları yan yana)
 class SettingsForm : Form
 {
     readonly WebView2 web;
@@ -17,8 +17,8 @@ class SettingsForm : Form
     {
         this.pageDir = pageDir;
         this.host = host;
-        Text = "Flowers " + HostContext.CurrentVersion();
-        AccessibleName = "Flowers";
+        Text = "Islands " + HostContext.CurrentVersion();
+        AccessibleName = "Islands";
         ShowIcon = true;
         Icon = AppIcon.Create();
         StartPosition = FormStartPosition.CenterScreen;
@@ -96,7 +96,6 @@ class SettingsForm : Form
             if (IsDisposed) return;
             var core = web.CoreWebView2;
             core.SetVirtualHostNameToFolderMapping("app.local", pageDir, CoreWebView2HostResourceAccessKind.Allow);
-            core.SetVirtualHostNameToFolderMapping("media.local", Videos.Folder(), CoreWebView2HostResourceAccessKind.Allow);   // indirilen videolar
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreDevToolsEnabled = Program.DevMode || InstallProfile.Isolated;
             core.Settings.IsStatusBarEnabled = false;
@@ -128,7 +127,7 @@ class SettingsForm : Form
         catch (Exception ex)
         {
             Log.Write("Ayar penceresi açılamadı: " + ex);
-            MessageBox.Show(I18n.T("errSettings", "msg", ex.Message), "Flowers");
+            MessageBox.Show(I18n.T("errSettings", "msg", ex.Message), "Islands");
             Close();
         }
     }

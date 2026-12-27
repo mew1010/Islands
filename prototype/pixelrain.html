@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Rainy Window</title>
+<title>Islands · Pixel Rainy Window</title>
 <!--
   Piksel Yağmurlu Pencere: gece şehrine bakan pencere (video yok, hepsi kod).
   - Camdaki damlalar birikir, birleşir, ağırlaşınca iz bırakarak süzülür; her damla arkasındaki şehri ters gösterir
@@ -291,7 +291,7 @@ PIX.run(P, (W, H, _, S) => {
 
   let flash = 0, next = 14 + rnd() * 18, again = 0;
   return (t, dt, out) => {
-    next -= dt; if (next < 0) { flash = 1; again = rnd() < .6 ? .16 : 0; next = 22 + rnd() * 45; if (window.flowersThunder) window.flowersThunder(.7); }
+    next -= dt; if (next < 0) { flash = 1; again = rnd() < .6 ? .16 : 0; next = 22 + rnd() * 45; if (window.islandsThunder) window.islandsThunder(.7); }
     if (again > 0 && (again -= dt) <= 0) flash = .8;
     flash = Math.max(0, flash - dt * 3.2);
     glassStep(dt); drawGlass(); outside(t, dt, flash); catStep(dt, t); pose(t);

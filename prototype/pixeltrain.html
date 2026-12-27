@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Train Journey</title>
+<title>Islands · Pixel Train Journey</title>
 <!--
   Piksel Tren Yolculuğu: vagon penceresinden akan manzara (video yok, hepsi kod).
   - Yolculuk 10 dakikada bir döner: köyler, göl, demir köprü, orman, tünel, taş viyadük, karlı dağlar, deniz kıyısı, deniz geçidi, şehir ve istasyon.
@@ -282,7 +282,7 @@ PIX.run(P, (W, H, out0, S) => {
       }
       for (let k = Math.ceil(u0 / PO); k * PO < u0 + C; k++) { const X = k * PO, r = regAt(tcAt(X)); if (under(X, r) || tcAt(X) > cs && tcAt(X) < cs + 9) continue; for (let y = 12; y < GH; y++) for (let a = -2; a <= 3; a++) dot(T, X + a, y, 'wood', .62 - a * .1 + .16 * (noise(a * 2, y / 9, k) - .5)); for (const [yy, w] of [[25, 16], [39, 14]]) { box(T, X - w, yy, 2 * w + 1, 4, 'wood', (a, b) => .8 - b * .16); for (const a of [-w + 3, w - 3]) box(T, X + a - 1, yy - 4, 3, 4, 'glassb', b => .95 - b * .2); } }
       for (let k = Math.ceil((u0 - 232) / 220); k * 220 < u0 + C; k++) { const X = k * 220; if (regAt(tcAt(X)) !== 'bridge' || regAt(tcAt(X + 220)) !== 'bridge') continue; box(T, X - 5, 12, 11, by - 26, 'steel', (a, b) => (a < 2 || a > 8 ? .8 : .42) + (a === 5 && b % 9 === 0 ? .3 : 0)); const up = k & 1; line(T, X, up ? by - 14 : 14, X + 220, up ? 14 : by - 14, 6, 'steel', .78); box(T, X - 12, up ? by - 30 : 10, 25, 18, 'steel', (a, b) => .6 + (a % 5 === 2 && b % 5 === 2 ? .3 : 0)); }   // demir köprünün kafesi
-      for (let k = Math.ceil(u0 / 96); k * 96 < u0 + C; k++) { const X = k * 96, tc = tcAt(X), n = i => hash(k, i, 24); if (!(tc > cs + .2 && tc < cs + 8.6)) continue; if (k % 4 === 0) { box(T, X - 2, 30, 5, by - 55, 'c4', a => .75 - a * .12); box(T, X - 26, 30, 53, 3, 'c4', .7); for (const d of [-22, 18]) { box(T, X + d, 33, 6, 2, 'dark', .5); disc(T, X + d + 2.5, 38, 4, 'lit', 1); } } else if (k % 4 === 2) { box(T, X - 34, by - 100, 76, 20, 'c2', (a, b) => a < 1 || a > 74 || b < 1 || b > 18 ? .95 : .5); text(T, 'FLOWERS', X - 24, by - 95, 2, 'sail'); box(T, X - 28, by - 80, 2, 54, 'dark', .6); box(T, X + 34, by - 80, 2, 54, 'dark', .6); box(T, X - 22, by - 44, 50, 3, 'wood', .8); box(T, X - 22, by - 56, 50, 2, 'wood', .7); box(T, X - 22, by - 51, 50, 2, 'wood', .7); box(T, X - 20, by - 42, 3, 16, 'dark', .5); box(T, X + 23, by - 42, 3, 16, 'dark', .5); } if (n(1) < .8) person(T, X + 20 + n(2) * 44, by - 25, 58 + n(3) * 9, k * 7 + sd % 5); if (n(4) < .5) person(T, X + 52 + n(5) * 30, by - 23, 58 + n(6) * 9, k * 11); }
+      for (let k = Math.ceil(u0 / 96); k * 96 < u0 + C; k++) { const X = k * 96, tc = tcAt(X), n = i => hash(k, i, 24); if (!(tc > cs + .2 && tc < cs + 8.6)) continue; if (k % 4 === 0) { box(T, X - 2, 30, 5, by - 55, 'c4', a => .75 - a * .12); box(T, X - 26, 30, 53, 3, 'c4', .7); for (const d of [-22, 18]) { box(T, X + d, 33, 6, 2, 'dark', .5); disc(T, X + d + 2.5, 38, 4, 'lit', 1); } } else if (k % 4 === 2) { box(T, X - 34, by - 100, 76, 20, 'c2', (a, b) => a < 1 || a > 74 || b < 1 || b > 18 ? .95 : .5); text(T, 'ISLANDS', X - 24, by - 95, 2, 'sail'); box(T, X - 28, by - 80, 2, 54, 'dark', .6); box(T, X + 34, by - 80, 2, 54, 'dark', .6); box(T, X - 22, by - 44, 50, 3, 'wood', .8); box(T, X - 22, by - 56, 50, 2, 'wood', .7); box(T, X - 22, by - 51, 50, 2, 'wood', .7); box(T, X - 20, by - 42, 3, 16, 'dark', .5); box(T, X + 23, by - 42, 3, 16, 'dark', .5); } if (n(1) < .8) person(T, X + 20 + n(2) * 44, by - 25, 58 + n(3) * 9, k * 7 + sd % 5); if (n(4) < .5) person(T, X + 52 + n(5) * 30, by - 23, 58 + n(6) * 9, k * 11); }
     }
   };
   const ring = (n, v, h) => { const T = { n, v, h, L, d: new Uint8Array(L * h * 2), next: null }; V.tex(n, L, h, 2, T.d, { repeat: 1 }); return T; };
@@ -372,10 +372,10 @@ PIX.run(P, (W, H, out0, S) => {
     // bulutlu havada gök griye döner, güneş kısılır
     const gr = (c, k) => { const l = c[0] * .3 + c[1] * .5 + c[2] * .2; return c.map((v, i) => mix(v, l * [.92, .97, 1.03][i] * (1 - .16 * k), k * .86)); };
     const top = gr(D.top, cloud), mid3 = gr(D.mid, cloud), low = gr(D.low, cloud).map(v => v * (1 - .12 * cloud)), sun = gr(D.sun, cloud), amb = gr(D.amb, cloud * .6).map(v => v * (1 + .5 * cloud * (1 - D.night))), k = D.k * (1 - .48 * cloud);
-    next -= dt; flash = Math.max(0, flash - dt * 3); if (next < 0) { next = 9 + 16 * hash(Math.floor(t), 5); if (wx[1] > .85) { flash = 1; if (window.flowersThunder) window.flowersThunder(.6); } }
+    next -= dt; flash = Math.max(0, flash - dt * 3); if (next < 0) { next = 9 + 16 * hash(Math.floor(t), 5); if (wx[1] > .85) { flash = 1; if (window.islandsThunder) window.islandsThunder(.6); } }
     // tüneller: duvar yakın şeridin hızıyla girer ve çıkar
     const vN = SP * 96; let tun = [1e5, 1e5], inTun = false; for (const c of TUNNELS) { const d = wrap(tt - c + RT / 2, RT) - RT / 2; if (Math.abs(d) < 12) { tun = [cx - (d + 5) * vN, cx - (d - 5) * vN]; inTun = tun[0] < cx && tun[1] > cx; } }
-    if (inTun !== wasTun) { wasTun = inTun; if (window.flowersTunnel) window.flowersTunnel(inTun); }
+    if (inTun !== wasTun) { wasTun = inTun; if (window.islandsTunnel) window.islandsTunnel(inTun); }
     passT -= dt; if (passT < 0) { passT = 90 + 70 * hash(Math.floor(t), 3); const r = regAt(tt + 3); if (r !== 'gorge' && r !== 'bridge' && r !== 'causeway' && r !== 'city' && tun[0] > 9e4) { passX = 0; passKind = hash(Math.floor(t), 4) < .5 ? 0 : 1; } }
     if (passX >= 0 && (passX += dt * (passKind ? 560 : 760)) > W + 2290) passX = -1;
     const elev = q > .75 ? mix(1, 30 / (HZ - 32), smooth(.75, 1, q)) : Math.min(1, Math.sin(clamp((q - .53) / .22) * Math.PI / 2) * 1.25), sunA = q < .06 ? 1 - q / .06 : clamp((q - .53) / .01), sx = q > .5 ? mix(X0 + W * .14, W * .66, (q - .54) / .46) : W * .66 + q * 240, sy = q > .5 ? HZ + 8 - (HZ - 32) * elev : HZ - 22 + q * 520;

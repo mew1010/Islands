@@ -61,7 +61,7 @@ class WallpaperForm : Form
         Location = new Point(-32000, -32000);
         Size = new Size(1, 1);
         BackColor = bgColor;
-        Text = "FlowersWindow";
+        Text = "IslandsWindow";
 
         web = new WebView2();
         web.Dock = DockStyle.Fill;
@@ -74,7 +74,7 @@ class WallpaperForm : Form
         iconTimer.Tick += delegate { PollIcons(); };
         fgTimer = new System.Windows.Forms.Timer();
         fgTimer.Interval = 500;
-        fgTimer.Tick += delegate { PollForeground(); PostLoad(); };
+        fgTimer.Tick += delegate { PollForeground(); };
         pointerTimer = new System.Windows.Forms.Timer();
         pointerTimer.Interval = 33;                     // ~30 Hz; yalnız sayfa isteyince çalışır
         pointerTimer.Tick += delegate { PollPointer(); };
@@ -168,7 +168,6 @@ class WallpaperForm : Form
             if (shuttingDown || IsDisposed) return;
             var core = web.CoreWebView2;
             core.SetVirtualHostNameToFolderMapping("app.local", pageDir, CoreWebView2HostResourceAccessKind.Allow);
-            core.SetVirtualHostNameToFolderMapping("media.local", Videos.Folder(), CoreWebView2HostResourceAccessKind.Allow);   // indirilen videolar
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreDevToolsEnabled = Program.DevMode || InstallProfile.Isolated;
             core.Settings.IsStatusBarEnabled = false;
@@ -190,7 +189,7 @@ class WallpaperForm : Form
                 if (msg == "pointer") { pointerOn = true; lastPOn = -1; pointerTimer.Start(); return; }   // sayfa imleç konumu ister
                 if (msg != "ready") return;
                 if (SettingsJson != null) core.PostWebMessageAsString(SettingsJson());
-                lastIcons = ""; lastLoad = ""; lastPause = -1; lastFps = Settings.WallFps; lastSlow = null; PollIcons(); PollForeground();
+                lastIcons = ""; lastPause = -1; lastFps = Settings.WallFps; lastSlow = null; PollIcons(); PollForeground();
                 Reveal();
             };
             // Sürüm değiştiğinde önbellek bir kez temizlenir; aynı sürümde her açılışta silinmez
@@ -227,7 +226,7 @@ class WallpaperForm : Form
     void Fail(string msg)
     {
         Log.Write(msg);
-        MessageBox.Show(msg + "\n\n" + I18n.T("errSeeLog", "path", Log.FilePath), "Flowers");
+        MessageBox.Show(msg + "\n\n" + I18n.T("errSeeLog", "path", Log.FilePath), "Islands");
         Fatal = true;
         Shutdown();
     }
@@ -467,18 +466,6 @@ class WallpaperForm : Form
         bool covers = wr.Left <= screen.Left && wr.Top <= screen.Top && wr.Right >= screen.Right && wr.Bottom >= screen.Bottom;
         int cx = (wr.Left + wr.Right) / 2, cy = (wr.Top + wr.Bottom) / 2;
         return screen.Contains(cx, cy) && (covers || Native.IsZoomed(fg)) ? "ön pencere ekranı kaplıyor (" + c + ")" : null;
-    }
-
-    // İnen videoların yüzdesi sayfaya gider ({dosya: yüzde}; değişince). Listeden çıkan dosya indi demektir: sayfa onu yerelden açar
-    string lastLoad = "";
-    void PostLoad()
-    {
-        var p = Videos.Progress();
-        string json = Json.Stringify(Json.Obj("t", "load", "p", p));
-        if (json == lastLoad) return;
-        if (p.Count > 0 && (lastLoad == "" || lastLoad.EndsWith("{}}"))) Log.Write("Yükleme yüzdesi sayfaya gidiyor: " + json);
-        lastLoad = json;
-        Post(json);
     }
 
     // Uzun duraklamada WebView2'den belleği bırakması istenir. Askıya alınmaz: gizlemek gerekir, ekran yanıp söner

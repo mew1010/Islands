@@ -9,13 +9,13 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-// Veri klasörü ve tek örnek kimliği. FLOWERS_PROFILE_DIR ile yalıtılmış profil açılır (deneme için).
+// Veri klasörü ve tek örnek kimliği. ISLANDS_PROFILE_DIR ile yalıtılmış profil açılır (deneme için).
 static class InstallProfile
 {
-    public static readonly string Override = Environment.GetEnvironmentVariable("FLOWERS_PROFILE_DIR");
+    public static readonly string Override = Environment.GetEnvironmentVariable("ISLANDS_PROFILE_DIR");
     public static readonly bool Isolated = !string.IsNullOrEmpty(Override);
     public static readonly string DataDir = Isolated ? Path.GetFullPath(Override) : Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flowers");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Islands");
     public static readonly string Suffix = MakeSuffix();
     static string MakeSuffix()
     {
@@ -189,7 +189,7 @@ static class Place
 }
 
 // Kullanıcı ayarları: seçili tema + her temanın parametreleri (yalnız değiştirilenler saklanır)
-// %LOCALAPPDATA%\Flowers\settings.json
+// %LOCALAPPDATA%\Islands\settings.json
 static class Settings
 {
     static readonly string FilePath = Path.Combine(Log.DataDir, "settings.json");

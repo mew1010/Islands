@@ -1,24 +1,24 @@
-﻿# Flowers'ı GitHub'daki son sürüme getirir; program dosyaları değiştiyse yeniden derler.
+﻿# Islands'ı GitHub'daki son sürüme getirir; program dosyaları değiştiyse yeniden derler.
 #   powershell -ExecutionPolicy Bypass -File tools\update.ps1            güncelle ve programı aç
 #   -Silent  programın tepsi menüsündeki "Güncelle" kullanır: sonda bekleme ve soru yok
 param([switch]$Silent)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $bin = Join-Path $root 'host\bin'
-$exe = Join-Path $bin 'Flowers.exe'
+$exe = Join-Path $bin 'Islands.exe'
 # install.ps1, sistemde git yoksa programa özel MinGit kurar
-$minGit = Join-Path $env:LOCALAPPDATA 'Programs\Flowers-git\cmd'
+$minGit = Join-Path $env:LOCALAPPDATA 'Programs\Islands-git\cmd'
 if (-not (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $minGit)) { $env:Path = "$minGit;$env:Path" }
 
-$logDir = Join-Path $env:LOCALAPPDATA 'Flowers'
+$logDir = Join-Path $env:LOCALAPPDATA 'Islands'
 New-Item -ItemType Directory -Force $logDir | Out-Null
 function Write-Step($text) {
     Write-Host $text
     Add-Content -LiteralPath (Join-Path $logDir 'update.log') -Encoding utf8 -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $text"
 }
 # yalnız bu klasördeki kopya
-function Get-Flowers { Get-Process Flowers -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
-function Start-Flowers { Start-Process $exe -WorkingDirectory $bin }   # zaten açıksa ayar penceresini gösterir
+function Get-Islands { Get-Process Islands -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
+function Start-Islands { Start-Process $exe -WorkingDirectory $bin }   # zaten açıksa ayar penceresini gösterir
 
 try {
     Set-Location -LiteralPath $root
@@ -46,7 +46,7 @@ try {
         @(Get-Item (Join-Path $root 'tools\version.json'))
     $needBuild = -not $built -or [bool]($sources | Where-Object { $_.LastWriteTimeUtc -gt $built.LastWriteTimeUtc })
 
-    $running = Get-Flowers
+    $running = Get-Islands
     try {
         if ($running -and ($changed -or $needBuild)) {
             & $exe --exit
@@ -72,9 +72,9 @@ try {
         }
     }
     finally {
-        if (Test-Path -LiteralPath $exe) { Start-Flowers }
+        if (Test-Path -LiteralPath $exe) { Start-Islands }
     }
-    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Flowers'   # install.ps1 kurduysa: Uygulamalar listesindeki sürüm
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Islands'   # install.ps1 kurduysa: Uygulamalar listesindeki sürüm
     if ($changed -and (Test-Path $uninstallKey)) {
         Set-ItemProperty -Path $uninstallKey -Name DisplayVersion -Value (Get-Content -LiteralPath (Join-Path $root 'tools\version.json') -Raw | ConvertFrom-Json).version -ErrorAction SilentlyContinue
     }

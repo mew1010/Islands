@@ -14,11 +14,11 @@
     if (!e.viewTransition) return;
     const go = () => document.documentElement.classList.add('scene-drawn');
     e.viewTransition.finished.catch(() => { }).then(() => document.documentElement.classList.remove('scene-drawn'));
-    const t0 = performance.now(), video = document.querySelector('video');
+    const t0 = performance.now();
     let last = t0, calm = 0;
-    // Sahne hazır: sayfa yüklendi, (varsa) video ilk karesini açtı ve gölgelendirici derlemesi bitip kareler akmaya başladı
+    // Sahne hazır: sayfa yüklendi, gölgelendirici derlemesi bitip kareler akmaya başladı
     const step = now => {
-      calm = document.readyState === 'complete' && (!video || video.readyState >= 2) && now - last < 70 ? calm + 1 : 0;
+      calm = document.readyState === 'complete' && now - last < 70 ? calm + 1 : 0;
       last = now;
       if (calm >= 6 || now - t0 > 2500) go(); else requestAnimationFrame(step);
     };

@@ -159,7 +159,7 @@ static class Native
         try
         {
             Marshal.Copy(plain, 0, inp.pbData, plain.Length);
-            if (!CryptProtectData(ref inp, "FlowersSync", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1 /* CRYPTPROTECT_UI_FORBIDDEN */, out outp))
+            if (!CryptProtectData(ref inp, "IslandsSync", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1 /* CRYPTPROTECT_UI_FORBIDDEN */, out outp))
                 return null;
             var res = new byte[outp.cbData];
             Marshal.Copy(outp.pbData, res, 0, outp.cbData);

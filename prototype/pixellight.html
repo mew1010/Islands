@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Lighthouse</title>
+<title>Islands · Pixel Lighthouse</title>
 <!--
   Piksel Deniz Feneri: fırtınalı gecede kayalıktaki fener (video yok, hepsi kod).
   - Deniz perspektifli bir dalga yüzeyidir: göğü yansıtır, tepeleri köpürür, ayın ve huzmenin izi üstünde parlar; kayalara çarpınca su patlar
@@ -162,7 +162,7 @@ PIX.run(P, (W, H, _, S) => {
 
   return (t, dt, out) => {
     next -= dt; if (next < 0) {                                                  // şimşek
-      flash = 1; fx = W * (.06 + .5 * rnd()); again = rnd() < .7 ? .14 : 0; next = 13 + rnd() * 26; if (window.flowersThunder) window.flowersThunder(1); bolt.fill(0);
+      flash = 1; fx = W * (.06 + .5 * rnd()); again = rnd() < .7 ? .14 : 0; next = 13 + rnd() * 26; if (window.islandsThunder) window.islandsThunder(1); bolt.fill(0);
       if (rnd() < .75) { const go = (x, y, end, a, v) => { while (y < end) { const X = x | 0; if (X > 0 && X < W - 1) { bolt[at(X, y)] = v; if (v > 200) bolt[at(X + 1, y)] = Math.max(bolt[at(X + 1, y)], 90); } y++; x += (rnd() - .5) * 3 + a; if (rnd() < .035 && end === HZ) go(x, y, Math.min(HZ - 1, y + 14 + rnd() * 34 | 0), a + (rnd() - .5) * 2.6, 130); } }; go(fx, 20, HZ, (rnd() - .5) * .5, 255); } } V.sub('tBolt', 0, W);
     if (again > 0 && (again -= dt) <= 0) flash = .85; flash = Math.max(0, flash - dt * 2.8);
     const an = t * TAU / 12 % TAU, face = Math.max(0, Math.abs(Math.sin(an))) ** 14; ship.x += dt * 2.4; if (ship.x > W + 60) ship.x = -90;

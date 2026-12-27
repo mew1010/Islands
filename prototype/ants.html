@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Australian Ants</title>
+<title>Islands · Australian Ants</title>
 <!--
   Avustralya Karıncaları teması (yukarıdan bakış, yarı gerçekçi; saf WebGL2)
   - Zemin: kuru toprak, çatlak, çakıl, okaliptüs yaprağı, kabuk, dal, kuru ot; yalnız boyut değişince bir dokuya pişirilir
@@ -11,7 +11,7 @@
   - Karınca, asker, ziyaretçi böcekler, yiyecek kırıntıları, yapraklar, yağmur damlaları: nokta sprite, gölgelendiricide SDF
   - Benzetim (CPU): her simge bir yiyecek kaynağı; arayan karınca toFood izini izler, yük alan yuvaya döner ve iz bırakır,
     izler buharlaşır. Simge değişince eski yerde birkaç kırıntı kalır, yeni yerde yiyecek yavaşça belirir; hiçbir şey sıçramaz
-  Ses: ambient.js ('ants'); yağmurda flowersRain(k) çağrılır
+  Ses: ambient.js ('ants'); yağmurda islandsRain(k) çağrılır
 -->
 <style>
   * { box-sizing: border-box; }
@@ -1255,7 +1255,7 @@ function startGust() {
   const an = rand(0, TAU), c = Math.cos(an), sn = Math.sin(an);
   const pr = [[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => x * c + y * sn);
   gust = { c, sn, front: Math.min(...pr) - 50, end: Math.max(...pr) + 300, width: 260, speed: rand(260, 340), str: rand(45, 95) };
-  if (window.flowersGust) window.flowersGust();
+  if (window.islandsGust) window.islandsGust();
   return true;
 }
 function stepLeaves(dt, t) {
@@ -1451,7 +1451,7 @@ function stepMagpie(dt, t) {
     const d = Math.hypot(m.tx - m.x, m.ty - m.y), v = Math.min(d, clamp(d * 0.9, 60, 480) * dt);
     m.a = Math.atan2(m.ty - m.y, m.tx - m.x);
     m.x += Math.cos(m.a) * v; m.y += Math.sin(m.a) * v; m.z = Math.min(1, d / 450);
-    if (d < 1.5) { m.mode = 'ground'; m.z = 0; m.t = rand(12, 25); if (window.flowersCall) window.flowersCall('magpie'); }
+    if (d < 1.5) { m.mode = 'ground'; m.z = 0; m.t = rand(12, 25); if (window.islandsCall) window.islandsCall('magpie'); }
   } else if (m.mode === 'ground') {
     m.t -= dt;
     if (m.hop) {                                                 // zıplama: 0,25 sn'de 15-30 px
@@ -1465,7 +1465,7 @@ function stepMagpie(dt, t) {
       m.hop = { x0: m.x, y0: m.y, x1, y1, k: 0 }; m.hopT = rand(1.2, 2.6);
     }
     m.peck = Math.max(0, Math.sin(t * 9)) * (Math.sin(t * 0.9 + 1) > 0.3 ? 1 : 0);
-    if (m.t <= 0) { m.mode = 'out'; m.a = rand(0, TAU); m.peck = 0; if (window.flowersCall) window.flowersCall('magpie'); }
+    if (m.t <= 0) { m.mode = 'out'; m.a = rand(0, TAU); m.peck = 0; if (window.islandsCall) window.islandsCall('magpie'); }
   } else {
     m.z = Math.min(1.6, m.z + dt / 2); const v = 60 + m.z * 200;
     m.x += Math.cos(m.a) * v * dt; m.y += Math.sin(m.a) * v * dt;
@@ -1622,7 +1622,7 @@ function stepRain(dt, t) {                                       // çok seyrek,
   for (let i = streaks.length - 1; i >= 0; i--) if (streaks[i].t <= 0) streaks.splice(i, 1);
   for (const d of drops) d.age += dt / 40;
   for (let i = drops.length - 1; i >= 0; i--) if (drops[i].age >= 1) drops.splice(i, 1);
-  if (window.flowersRain && (frameN % 15 === 0)) window.flowersRain(rainK);
+  if (window.islandsRain && (frameN % 15 === 0)) window.islandsRain(rainK);
 }
 
 /* ======================================================================
@@ -1645,18 +1645,18 @@ function initGeometry() {
 const UT = 200 * Math.PI;                          // gölgelendiricideki bütün salınımlar (hızları 0,01'in katı) bu sürede tam tur atar: saat başa dönerken gölge sıçramaz
 let lastT = 0, loop;
 function step(now, prev) {
-  if (now - prev < FlowersHost.stepLimit(P.fps, P.cap30)) return false;
+  if (now - prev < IslandsHost.stepLimit(P.fps, P.cap30)) return false;
   const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0.03;
   if (!geomReady) initGeometry();
   const t = nowS();
   if (iconsDirty) {
     iconsDirty = false;
     applyIcons(!iconsApplied);
-    if (!iconsApplied) { ants = []; preys.length = 0; makeAnts(COUNTS[P.count]); nightK = window.flowersPhase === 3 ? 1 : 0; }
+    if (!iconsApplied) { ants = []; preys.length = 0; makeAnts(COUNTS[P.count]); nightK = window.islandsPhase === 3 ? 1 : 0; }
     iconsApplied = true;
   }
   if (!iconsApplied) return false;
-  nightK += ((window.flowersPhase === 3 ? 1 : 0) - nightK) * Math.min(1, dt * 0.2);
+  nightK += ((window.islandsPhase === 3 ? 1 : 0) - nightK) * Math.min(1, dt * 0.2);
   stepNest(dt); stepRain(dt, t); stepPuddles(dt); stepEvents(dt, t); stepSky(dt, t); stepMagpie(dt, t); stepLizard(dt, t); stepFlight(dt, t);
   windK += ((gust ? 2.6 : 1) - windK) * Math.min(1, dt * 1.2);
   stepSources(dt, t); stepCuts(t); buildAvoid(t); stepAnts(dt, t); stepVisitors(dt, t); stepLeaves(dt, t); stepPellets(dt);
@@ -1751,14 +1751,14 @@ function resize() {
 }
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(resize, 100); });
-FlowersHost.bindContextLoss(cv);
+IslandsHost.bindContextLoss(cv);
 {
   let lastDraw = 0;
-  loop = FlowersHost.createLoop(now => {
+  loop = IslandsHost.createLoop(now => {
     if (step(now, lastDraw)) lastDraw = now;
-  }, null, () => FlowersHost.stepLimit(P.fps, P.cap30));
+  }, null, () => IslandsHost.stepLimit(P.fps, P.cap30));
 }
-flowersDaylight(P.time);
+islandsDaylight(P.time);
 startHostedMode();
 loop.start();
 
@@ -1767,7 +1767,7 @@ loop.start();
    iletiler: icons / settings / reset / pause
    ====================================================================== */
 function applySettings(v) {
-  flowersSun(v.sun);
+  islandsSun(v.sun);
   if (typeof v.res === 'number' && v.res / 100 !== RES) { RES = v.res / 100; if (geomReady) sizeCanvas(); }
   if (typeof v.fps === 'number') P.fps = v.fps;
   if (typeof v.cap30 === 'boolean') P.cap30 = v.cap30;
@@ -1778,7 +1778,7 @@ function applySettings(v) {
     if (k === 'count') count = true;
   }
   if (count && iconsApplied) makeAnts(COUNTS[P.count]);            // yeni karıncalar yuvadan çıkar, fazlası yuvaya döner
-  flowersDaylight(P.time);
+  islandsDaylight(P.time);
 }
 function dropUserCrumb(x, y) {
   const userSrcs = sources.filter(s => s.user && !s.dead);
@@ -1813,10 +1813,10 @@ function startHostedMode() {
     if (m.t !== 'icons') return;
     const k = window.devicePixelRatio || 1;
     icons = m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : [];
-    if (PREVIEW) FlowersHost.drawGhosts(icons);
+    if (PREVIEW) IslandsHost.drawGhosts(icons);
     iconsSeen = true; iconsDirty = true;
   };
-  const connected = FlowersHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
+  const connected = IslandsHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
   if (!PREVIEW && !connected) {                                     // tarayıcıda doğrudan açıldı: boş masaüstü ile başla (?demo=1: örnek simgeler)
     if (QS.has('demo')) { for (let i = 0; i < 7; i++) icons.push({ x: 26, y: 24 + i * 108, w: 76, h: 90 }); icons.push({ x: W - 110, y: 40, w: 76, h: 90 }, { x: W - 110, y: 150, w: 76, h: 90 }, { x: W * 0.30, y: H - 190, w: 76, h: 90 }, { x: W * 0.36, y: H - 190, w: 76, h: 90 }); }
     iconsSeen = true; iconsDirty = true;

@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 
-// Flowers'ın kaynak kullanımı: bu süreç ve başlattığı WebView2 alt süreçleri (çizimi asıl onlar yapar).
+// Islands'ın kaynak kullanımı: bu süreç ve başlattığı WebView2 alt süreçleri (çizimi asıl onlar yapar).
 // CPU = süreçlerin CPU süresi artışı / (aralık × mantıksal işlemci); RAM = çalışma kümesi (MB); GPU = "GPU Engine" sayaçlarında motor türlerinin en yükseği. Alınamayan -1.
 class ResourceMonitor
 {

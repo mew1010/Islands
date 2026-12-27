@@ -1,8 +1,8 @@
-﻿# Flowers'ı sıfırdan kurar ya da kaldırır; yönetici yetkisi gerekmez.
-#   Flowers-Setup.exe ve Flowers-Kur.cmd bunu indirip çalıştırır; elle: powershell -ExecutionPolicy Bypass -File tools\install.ps1
+﻿# Islands'ı sıfırdan kurar ya da kaldırır; yönetici yetkisi gerekmez.
+#   Islands-Setup.exe ve Islands-Kur.cmd bunu indirip çalıştırır; elle: powershell -ExecutionPolicy Bypass -File tools\install.ps1
 #   -Uninstall  kaldırır (Ayarlar > Uygulamalar'daki "Kaldır" bunu çağırır)
-# Kurulum: %LOCALAPPDATA%\Programs\Flowers (git kopyası, tepsideki "Güncelle" bunu çeker); git yoksa
-# programa özel MinGit %LOCALAPPDATA%\Programs\Flowers-git içine iner (update.ps1 orada da arar).
+# Kurulum: %LOCALAPPDATA%\Programs\Islands (git kopyası, tepsideki "Güncelle" bunu çeker); git yoksa
+# programa özel MinGit %LOCALAPPDATA%\Programs\Islands-git içine iner (update.ps1 orada da arar).
 param([switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Windows PowerShell 5.1'de ilerleme çubuğu indirmeyi çok yavaşlatır
@@ -11,14 +11,14 @@ $tr = (Get-UICulture).TwoLetterISOLanguageName -eq 'tr'
 function Say($t, $e) { Write-Host $(if ($tr) { $t } else { $e }) }
 
 $programs = Join-Path $env:LOCALAPPDATA 'Programs'
-$dir = Join-Path $programs 'Flowers'
-$gitDir = Join-Path $programs 'Flowers-git'
-$exe = Join-Path $dir 'host\bin\Flowers.exe'
-$data = Join-Path $env:LOCALAPPDATA 'Flowers'
-$startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Flowers.lnk'
-$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Flowers.lnk'
-$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Flowers'
-$repo = 'https://github.com/mew1010/Flowers'
+$dir = Join-Path $programs 'Islands'
+$gitDir = Join-Path $programs 'Islands-git'
+$exe = Join-Path $dir 'host\bin\Islands.exe'
+$data = Join-Path $env:LOCALAPPDATA 'Islands'
+$startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Islands.lnk'
+$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Islands.lnk'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Islands'
+$repo = 'https://github.com/mew1010/Islands'
 # Kullanıcı adında Türkçe harf olunca TEMP kısa (8.3) yol olur (C:\Users\ANL~1\...); bir kullanıcıda Windows PowerShell 5.1 o yolu bulamadı
 $tmp = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Temp'
 if (-not [IO.Directory]::Exists($tmp)) { $tmp = $env:TEMP }
@@ -26,14 +26,14 @@ if (-not [IO.Directory]::Exists($tmp)) { $tmp = $env:TEMP }
 function New-Shortcut($path, $arguments) {
     $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
     $l.TargetPath = $exe; $l.Arguments = $arguments; $l.WorkingDirectory = Split-Path $exe
-    $l.IconLocation = "$exe,0"; $l.Description = 'Flowers'; $l.Save()
+    $l.IconLocation = "$exe,0"; $l.Description = 'Islands'; $l.Save()
 }
 # --exit eski duvar kâğıdını geri getirir. Çıkış sinyali tüm kopyalarda ortaktır: elle kurulmuş başka bir kopya
 # çalışıyorsa o da kapanır (yoksa tek örnek kilidi yeni kurulanı açtırmaz); zorla yalnız bu klasördeki kapatılır.
-function Stop-Flowers {
+function Stop-Islands {
     if (-not (Test-Path -LiteralPath $exe)) { return }
     & $exe --exit
-    Get-Process Flowers -ErrorAction SilentlyContinue |
+    Get-Process Islands -ErrorAction SilentlyContinue |
         ForEach-Object { if (-not $_.WaitForExit(15000) -and $_.Path -eq $exe) { $_ | Stop-Process -Force } }
 }
 function Invoke-Git {
@@ -53,12 +53,12 @@ function Test-WebView2 {
 try {
     Set-Location -LiteralPath $env:SystemRoot   # kaldırırken silinecek klasörde durulmasın; her makinede kısa ASCII yol
     if ($Uninstall) {
-        Say 'Flowers kaldırılıyor...' 'Uninstalling Flowers...'
-        Stop-Flowers
+        Say 'Islands kaldırılıyor...' 'Uninstalling Islands...'
+        Stop-Islands
         Remove-Item -LiteralPath $startMenu, $startup -Force -ErrorAction SilentlyContinue
-        Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Flowers -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Islands -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $dir, $gitDir, (Join-Path $data 'videos') -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $dir, $gitDir -Recurse -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $dir) { throw $(if ($tr) { "$dir silinemedi" } else { "Could not delete $dir" }) }
         Say "Kaldırıldı. Ayarlar yeniden kurulunca kullanılsın diye $data içinde duruyor; istersen silebilirsin." `
             "Uninstalled. Settings stay in $data for a later reinstall; you can delete that folder."
@@ -66,8 +66,8 @@ try {
         exit 0
     }
 
-    Say 'Flowers kuruluyor...' 'Installing Flowers...'
-    if (-not [Environment]::Is64BitOperatingSystem) { throw $(if ($tr) { 'Flowers 64 bit Windows 10/11 ister.' } else { 'Flowers needs 64-bit Windows 10/11.' }) }
+    Say 'Islands kuruluyor...' 'Installing Islands...'
+    if (-not [Environment]::Is64BitOperatingSystem) { throw $(if ($tr) { 'Islands 64 bit Windows 10/11 ister.' } else { 'Islands needs 64-bit Windows 10/11.' }) }
 
     if (-not (Test-WebView2)) {
         Say 'Microsoft Edge WebView2 kuruluyor...' 'Installing Microsoft Edge WebView2...'
@@ -84,14 +84,14 @@ try {
     elseif (-not (Test-Path -LiteralPath $git)) {
         Say 'Git indiriliyor (güncellemeler için)...' 'Downloading Git (for updates)...'
         try {
-            $rel = Invoke-RestMethod 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{ 'User-Agent' = 'Flowers-installer' }
+            $rel = Invoke-RestMethod 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{ 'User-Agent' = 'Islands-installer' }
             $asset = $rel.assets | Where-Object { $_.name -match '^MinGit-[\d.]+-64-bit\.zip$' } | Select-Object -First 1
         } catch { $asset = $null }
         if (-not $asset) {
             # API sınırı (IP başına saatte 60) dolduysa: son sürümün etiketi yönlendirmeden okunur, ad ondan kurulur
             # shortcut: bu yolda SHA256 denetlenmez (yalnız github.com TLS'i), API varken denetlenir
             $req = [Net.HttpWebRequest]::Create('https://github.com/git-for-windows/git/releases/latest')
-            $req.AllowAutoRedirect = $false; $req.UserAgent = 'Flowers-installer'
+            $req.AllowAutoRedirect = $false; $req.UserAgent = 'Islands-installer'
             $res = $req.GetResponse(); $tag = ($res.Headers['Location'] -split '/')[-1]; $res.Close()
             if ($tag -notmatch '^v(\d+\.\d+\.\d+)\.windows\.(\d+)$') { throw "MinGit: $tag" }
             $name = 'MinGit-' + $Matches[1] + $(if ($Matches[2] -ne '1') { '.' + $Matches[2] }) + '-64-bit.zip'
@@ -106,17 +106,31 @@ try {
 
     if (Test-Path -LiteralPath (Join-Path $dir '.git')) {
         Say 'Önceki kurulum güncelleniyor...' 'Updating the existing install...'
-        Stop-Flowers
+        Stop-Islands
         try { Invoke-Git -C $dir pull --ff-only origin main } catch { Say 'Güncelleme alınamadı, eldeki sürüm kuruluyor.' 'Could not update; installing the current copy.' }
     }
     else {
-        if (Test-Path -LiteralPath $dir) { throw $(if ($tr) { "$dir zaten var ama Flowers kopyası değil; taşıyıp yeniden deneyin." } else { "$dir exists but is not a Flowers copy; move it and retry." }) }
-        Say 'Flowers indiriliyor...' 'Downloading Flowers...'
+        if (Test-Path -LiteralPath $dir) { throw $(if ($tr) { "$dir zaten var ama Islands kopyası değil; taşıyıp yeniden deneyin." } else { "$dir exists but is not a Islands copy; move it and retry." }) }
+        Say 'Islands indiriliyor...' 'Downloading Islands...'
         Invoke-Git clone --depth 1 $repo $dir
     }
 
     Say 'Derleniyor...' 'Building...'
     & (Join-Path $dir 'host\build.ps1')
+
+    # Islands, Flowers'ın devamıdır: ayarları ilk kurulumda kopyalanır, ikisi üst üste açılmasın diye eskisi kapatılıp
+    # Windows ile başlaması durdurulur. Eski program ve verisi silinmez.
+    $old = Join-Path $env:LOCALAPPDATA 'Flowers'
+    if (-not (Test-Path -LiteralPath (Join-Path $data 'settings.json')) -and (Test-Path -LiteralPath (Join-Path $old 'settings.json'))) {
+        Say 'Flowers ayarları aktarılıyor...' 'Importing Flowers settings...'
+        New-Item -ItemType Directory -Force $data | Out-Null
+        foreach ($f in 'settings.json', 'alive.json', 'aura.json', 'account.dat') {
+            Copy-Item -LiteralPath (Join-Path $old $f) -Destination $data -ErrorAction SilentlyContinue
+        }
+    }
+    $oldExe = Join-Path $programs 'Flowers\host\bin\Flowers.exe'
+    if (Test-Path -LiteralPath $oldExe) { & $oldExe --exit }
+    Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Startup')) 'Flowers.lnk') -Force -ErrorAction SilentlyContinue
 
     New-Shortcut $startMenu ''
     New-Shortcut $startup '--autostart'
@@ -126,21 +140,21 @@ try {
 
     $version = (Get-Content -LiteralPath (Join-Path $dir 'tools\version.json') -Raw | ConvertFrom-Json).version
     New-Item -Path $uninstallKey -Force | Out-Null
-    $values = @{ DisplayName = 'Flowers'; DisplayVersion = $version; Publisher = 'mew1010'; DisplayIcon = $exe
+    $values = @{ DisplayName = 'Islands'; DisplayVersion = $version; Publisher = 'mew1010'; DisplayIcon = $exe
         InstallLocation = $dir; URLInfoAbout = $repo
         UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$dir\tools\install.ps1`" -Uninstall" }
     foreach ($k in $values.Keys) { Set-ItemProperty -Path $uninstallKey -Name $k -Value $values[$k] }
     foreach ($k in 'NoModify', 'NoRepair') { Set-ItemProperty -Path $uninstallKey -Name $k -Value 1 -Type DWord }
 
-    Stop-Flowers   # başka klasörden çalışan eski bir kopya varsa kapanır, yeni kurulan açılır
+    Stop-Islands   # başka klasörden çalışan eski bir kopya varsa kapanır, yeni kurulan açılır
     Start-Process $exe -WorkingDirectory (Split-Path $exe)
-    Say "Flowers $version kuruldu ve açılıyor. Başlat menüsünde de var; Windows ile birlikte açılır (tepsi menüsünden kapatılabilir)." `
-        "Flowers $version is installed and starting. It is in the Start menu and starts with Windows (turn off in the tray menu)."
-    if (-not [Console]::IsOutputRedirected) { Start-Sleep -Seconds 4 }   # pencere kapanmadan okunsun; Flowers-Setup.exe kendisi gösterir
+    Say "Islands $version kuruldu ve açılıyor. Başlat menüsünde de var; Windows ile birlikte açılır (tepsi menüsünden kapatılabilir)." `
+        "Islands $version is installed and starting. It is in the Start menu and starts with Windows (turn off in the tray menu)."
+    if (-not [Console]::IsOutputRedirected) { Start-Sleep -Seconds 4 }   # pencere kapanmadan okunsun; Islands-Setup.exe kendisi gösterir
 }
 catch {
     Say "HATA: $_" "ERROR: $_"
-    # Flowers-Setup.exe ve CI çıktıyı okur; Enter beklenmez
+    # Islands-Setup.exe ve CI çıktıyı okur; Enter beklenmez
     if (-not [Console]::IsOutputRedirected) { Read-Host $(if ($tr) { 'Kapatmak için Enter' } else { 'Press Enter to close' }) | Out-Null }
     exit 1
 }

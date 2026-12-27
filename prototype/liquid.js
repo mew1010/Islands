@@ -1,4 +1,4 @@
-/* Ortak arayüz davranışları: Flowers ve Alive sayfaları kullanır (stiller liquid.css'te) */
+/* Ortak arayüz davranışları: Islands ve Alive sayfaları kullanır (stiller liquid.css'te) */
 (() => {
   'use strict';
   // 1) .seg ve .tabs: seçili düğmenin arkasında yaylanarak kayan cam hap

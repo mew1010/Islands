@@ -22,7 +22,8 @@ if (version && !/^\d+\.\d+\.\d+$/.test(version.version || '')) fail('tools/versi
 if (whatsnew && version && !whatsnew[version.version]) fail(`prototype/whatsnew.json: ${version.version} kaydı eksik`);
 
 const settingsHtml = read('prototype/settings.html');
-const appHtml = read('prototype/app.html');   // ortak üst çubuk: anahtarlarını Flowers'ın ui bölümünden alır
+const appHtml = read('prototype/app.html');   // ortak üst çubuk: anahtarlarını Islands'ın ui bölümünden alır
+const islandHtml = read('prototype/island.html');
 const hostFiles = fs.readdirSync(path.join(root, 'host')).filter(f => f.endsWith('.cs')).sort();
 const hostCode = hostFiles.map(f => ({ name: f, text: read(`host/${f}`) }));
 const hostAll = hostCode.map(x => x.text).join('\n');
@@ -38,12 +39,12 @@ if (en && tr) {
   const uiKeys = new Set(Object.keys(en.ui || {}));
   for (const m of settingsHtml.matchAll(/data-i18n(?:-title)?="([^"]+)"/g))
     if (!uiKeys.has(m[1])) fail(`settings.html: bilinmeyen UI anahtarı ${m[1]}`);
-  for (const [name, text] of [['settings.html', settingsHtml], ['app.html', appHtml]])
+  for (const [name, text] of [['settings.html', settingsHtml], ['app.html', appHtml], ['island.html', islandHtml]])
     for (const m of text.matchAll(/\bt\(\s*['"]([^'"]+)['"]/g))
       if (!uiKeys.has(m[1])) fail(`${name}: t('${m[1]}') en.json'da yok`);
   for (const k of uiKeys)
-    if (![settingsHtml, appHtml].some(x => x.includes(`"${k}"`) || x.includes(`'${k}'`)))
-      fail(`i18n/en.json: ui.${k} settings.html ya da app.html içinde kullanılmıyor`);
+    if (![settingsHtml, appHtml, islandHtml].some(x => x.includes(`"${k}"`) || x.includes(`'${k}'`)))
+      fail(`i18n/en.json: ui.${k} settings.html, app.html ya da island.html içinde kullanılmıyor`);
 
   const hostKeys = new Set(Object.keys(en.host || {}));
   for (const m of hostAll.matchAll(/I18n\.T\(\s*"([^"]+)"/g))
@@ -83,7 +84,7 @@ if (auraEn && auraTr) {
 
 // 3. Tema doğrulamaları + themes.json <-> i18n/tr.json + tema sayfaları
 const discreteParamKeys = new Set();
-const nonVideoPages = new Set();
+const themePages = new Set();
 
 if (themes && Array.isArray(themes.themes) && tr && tr.themes) {
   const ready = themes.themes.filter(t => t.status === 'ready');
@@ -116,25 +117,19 @@ if (themes && Array.isArray(themes.themes) && tr && tr.themes) {
     if (!uniqScripts.has('icon-shade.js')) fail(`${th.page}: icon-shade.js eksik`);
 
     const params = (th.groups || []).flatMap(g => g.params || []);
-    if (th.video) {
-      if (!uniqScripts.has('video.js')) fail(`${th.page}: video.js eksik`);
-      if (!/^https:\/\/.+\.mp4$/.test(th.video) || !(th.mb > 0)) fail(`themes.json (${th.id}): geçersiz video/mb`);
-      if (params.length) fail(`themes.json (${th.id}): video temasında parametre beklenmiyor`);
-    } else {
-      nonVideoPages.add(path.basename(th.page, '.html'));
-      for (const req of ['daylight.js', 'ambient.js', 'theme-host.js'])
-        if (!uniqScripts.has(req)) fail(`${th.page}: ${req} eksik`);
+    themePages.add(path.basename(th.page, '.html'));
+    for (const req of ['daylight.js', 'ambient.js', 'theme-host.js'])
+      if (!uniqScripts.has(req)) fail(`${th.page}: ${req} eksik`);
 
-      const pMatch = html.match(/const (?:P|FL)\s*=\s*(\{[\s\S]*?\});/);
-      if (!pMatch) {
-        fail(`${th.page}: const P/FL nesnesi bulunamadı`);
-      } else {
-        for (const p of params) {
-          const kv = pMatch[1].match(new RegExp(`\\b${p.key}\\s*:\\s*([^,\\s}]+)`));
-          if (!kv) fail(`${th.page}: varsayılan P içinde ${p.key} eksik`);
-          else if (Number(kv[1]) !== p.default)
-            fail(`${th.page}: ${p.key} varsayılanı (${kv[1]}) themes.json (${p.default}) ile uyuşmuyor`);
-        }
+    const pMatch = html.match(/const (?:P|FL)\s*=\s*(\{[\s\S]*?\});/);
+    if (!pMatch) {
+      fail(`${th.page}: const P/FL nesnesi bulunamadı`);
+    } else {
+      for (const p of params) {
+        const kv = pMatch[1].match(new RegExp(`\\b${p.key}\\s*:\\s*([^,\\s}]+)`));
+        if (!kv) fail(`${th.page}: varsayılan P içinde ${p.key} eksik`);
+        else if (Number(kv[1]) !== p.default)
+          fail(`${th.page}: ${p.key} varsayılanı (${kv[1]}) themes.json (${p.default}) ile uyuşmuyor`);
       }
     }
 
@@ -173,7 +168,7 @@ const ambMatch = ambientJs.match(/const THEME\s*=\s*\{([\s\S]*?)\}/);
 if (!ambMatch) fail('ambient.js: THEME eşlemesi bulunamadı');
 else {
   const mapped = new Set([...ambMatch[1].matchAll(/(\w+)\s*:/g)].map(m => m[1]));
-  for (const p of nonVideoPages) if (!mapped.has(p)) fail(`ambient.js: ${p} sayfası THEME eşlemesinde yok`);
+  for (const p of themePages) if (!mapped.has(p)) fail(`ambient.js: ${p} sayfası THEME eşlemesinde yok`);
 }
 
 // 6. JS & HTML sözdizimi
@@ -249,4 +244,4 @@ if (errors.length) {
   for (const e of errors) console.error(' - ' + e);
   process.exit(1);
 }
-console.log(`check.mjs OK: ${hostFiles.length} C# dosyası, ${nonVideoPages.size} etkileşimli tema, tüm i18n ve ayar doğrulamaları geçti.`);
+console.log(`check.mjs OK: ${hostFiles.length} C# dosyası, ${themePages.size} etkileşimli tema, tüm i18n ve ayar doğrulamaları geçti.`);

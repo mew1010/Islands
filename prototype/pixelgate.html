@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Castle Gate</title>
+<title>Islands · Pixel Castle Gate</title>
 <!--
   Piksel Kale Kapısı: yüksekten görülen bir kale kapısı ve önündeki pazar meydanı (video yok, hepsi kod).
   - Sahne metre ölçüsüyle kurulur; kapı kulesi, surlar, evler, tezgâhlar ve ağaçlar bir kez malzeme + yüzey yönü + derinlik olarak çizilir
@@ -428,7 +428,7 @@ PIX.run(P, (W, H, _, S) => {
     let scare = 0; for (const b of PG) if (!b.f) { for (const v of VH) for (const q of v.pts || []) if (Math.hypot(q[0] - b.x, q[1] - b.y) < 2.6) scare = 1; for (const o of PD) if (Math.hypot(o.x - b.x, o.y - b.y) < 1.1) scare = 1; if (RY.ph === 2 && nearKing(b.x, b.y)[0] < 5) scare = 1; } if (scare) { pgC = pick([[10, -17], [13.5, -6.8], [-12, -17.5], [4.5, -20.5], [18, -9.5]]); snd('wings', .5, .2); for (const b of PG) if (!b.f) { b.f = rr(.01, .5); b.dur = rr(4.5, 6.5); b.sx = b.x; b.sy = b.y; b.tx = pgC[0] + rr(-2.6, 2.6); b.ty = pgC[1] + rr(-1.8, 1.8); b.h = rr(7, 11); } }
     for (const b of PG) if (b.f) { b.f += dt; const u = clamp(b.f / b.dur), e = u * u * (3 - 2 * u), x = mix(b.sx, b.tx, e) + Math.sin(u * Math.PI) * 7 * Math.sin(u * TAU + 1), y = mix(b.sy, b.ty, e) + Math.sin(u * Math.PI) * 5 * Math.cos(u * TAU); turn(b, Math.atan2(y - b.y, x - b.x), 1); b.x = x; b.y = y; b.z = b.h * Math.sin(u * Math.PI) ** .8; if (u >= 1) { b.f = 0; b.z = 0; } } else if (noise(t * .7, b.k * 9, 6) > .62) { b.x += Math.cos(b.a) * .22 * dt; b.y += Math.sin(b.a) * .22 * dt; b.a += (noise(t, b.k * 7, 8) - .5) * 3 * dt; }
   };
-  const snd = (n, ...a) => { const f = window.flowersGate; if (f && f[n] && !quiet) f[n](...a); }; let nightK = 0, quiet = true;
+  const snd = (n, ...a) => { const f = window.islandsGate; if (f && f[n] && !quiet) f[n](...a); }; let nightK = 0, quiet = true;
   for (let i = 0; i < N; i++) { const v = (ZB[i] + 250) / 400 * 65535 | 0; B[i * 4] = v >> 8; B[i * 4 + 1] = v & 255; }
   const V = PIX.gpu(W, H, S, FRAG, true), QW = Math.ceil(W / 2), QH = Math.ceil(H / 2), SD = new Uint8Array(QW * QH * 4);
   V.tex('tA', W, H, 4, A); V.tex('tB', W, H, 4, B); V.tex('tD', W, H, 4, TA); V.tex('tE', W, H, 4, TE); V.tex('tSteam', QW, QH, 4, SD, { linear: 1 }); V.tex('tMat', MK.length, 1, 4, Uint8Array.from(MK.flatMap(k => [...rgb(MAT[k][0]), (MAT[k][1] || 0) * 40])));
@@ -482,7 +482,7 @@ PIX.run(P, (W, H, _, S) => {
   return (t, d0) => {
     // Kalabalık ağır: saniyede en çok 15 kez yürütülüp çizilir; aradaki karelerde yalnız gölgelendiricideki ışık, bulut ve bayraklar ilerler
     acc += d0; if (acc < .06) { smoke(d0, U.uL); V.draw({ ...U, uT: t % 2560 }); return false; } const dt = Math.min(.1, acc); acc = 0;
-    const q = (t / DAY) % 1, K = dayAt(q), L = lightAt(q); nightK = K[5]; window.flowersPhase = nightK > .5 ? 3 : 1; setSun(L); step(t, dt);
+    const q = (t / DAY) % 1, K = dayAt(q), L = lightAt(q); nightK = K[5]; window.islandsPhase = nightK > .5 ? 3 : 1; setSun(L); step(t, dt);
     TZ.set(ZB); TA.fill(0); TE.fill(0); live = true; AO = 1;
     for (const v of VH) drawVeh(v, t); if (RY.ph === 2) drawKing(t); for (const o of PD) if (seenAt(o.x, o.y, 1)) drawMan(o, t); drawGuards(t); KEEP.forEach((o, i) => nightK < .6 + i * .3 / KEEP.length && person(o.x, o.y, 0, o.a, o.g, { arm: noise(t * .8, o.k, 15) > .5 ? [.9 + .4 * Math.sin(t * 2.3 + o.k), .7] : [], t })); drawCritters(t); banners(t);
     uLamp.fill(0); let n = 0; const lamp = (x, y, z, w) => { if (n < LN) uLamp.set([x, y, z, w], n++ * 4); }; LAMPS.forEach(([x, y, z, w, fire], i) => { const f = .82 + .36 * noise(t * 6, i * 7, 92); lamp(x, y, z, w * (fire ? f : 1)); if (fire) { frame(x, y, z - .15, 0); const s = .1 * (noise(t * 7, i, 93) - .5); cap(0, 0, 0, s, 0, .28 * f, .13, .05, M.flame, .5, 0); cap(0, 0, 0, s * .5, 0, .1, .07, .05, M.flame, 1.2, 0); } else { frame(x, y, z, 0); if (nightK > .2) ball(0, 0, 0, .1, M.flame, 1); } });

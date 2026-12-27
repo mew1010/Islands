@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Hawaii Volcano</title>
+<title>Islands · Hawaii Volcano</title>
 <!--
   Hawai Volkanı teması (yukarıdan bakış, fotogerçekçi; saf WebGL2)
   - Arazi (CPU, yalnız simgeler değişince): kalkan volkan + gürültü yükseklik alanı; simgeler büyük kaya kütlelerine dönüşür (mesafe alanı ile)
@@ -12,7 +12,7 @@
   - Gölgelendirici: bazalt zemin (normal, kül, oksit), lav kabuğu plakaları (kanal koordinatlı Voronoi), sıcaklığa bağlı ışıma, tünel + gökpencere, krater gölü,
     lav ışığı zemini aydınlatır, ısı kırılması, ACES ton eşleme
   - Parçacıklar: kor / lav bombası, Pele'nin saçı, duman (sağ üste sürüklenir); faz döngüsü: sakin → yükselme → fıskiye → sönme; sarsıntı
-  Ses: ambient.js ('volcano'); patlama anında flowersBoom() çağrılır
+  Ses: ambient.js ('volcano'); patlama anında islandsBoom() çağrılır
 -->
 <style>
   * { box-sizing: border-box; }
@@ -1250,7 +1250,7 @@ const T0 = performance.now();
 let pausedAcc = 0, pauseT0 = 0;                      // duraklatma süresi saatten düşülür: oyundan dönünce lav toptan ilerlemez
 const nowS = () => (performance.now() - T0 - pausedAcc) / 1000;
 let nightV = 0, nightTarget = 0;
-window.flowersNight = on => { nightTarget = on ? 1 : 0; };    // daylight.js: geceyi tema kendisi boyar
+window.islandsNight = on => { nightTarget = on ? 1 : 0; };    // daylight.js: geceyi tema kendisi boyar
 
 function sizeCanvas() {
   const scale = PREVIEW ? PREVIEW_SCALE : Math.min(devicePixelRatio || 1, P.quality) * RES;
@@ -1341,7 +1341,7 @@ function stepPhase(dt) {
 }
 function onParoxStart() {
   shakeEnv = 1;
-  if (window.flowersBoom && P.lively > 0) window.flowersBoom(1);
+  if (window.islandsBoom && P.lively > 0) window.islandsBoom(1);
   // yeni akıntılar fıskiyeyle birlikte kraterden taşar; ilk patlamada göl birkaç gedikten art arda taşar
   const act = ACTIVITY[P.activity], t = nowS(), first = !opened, n = Math.max(2, act.streams - 1);
   ph.flowDur = act.flow * (0.8 + Math.random() * 0.4); supplyEnd = t + ph.dur + ph.flowDur;
@@ -1432,7 +1432,7 @@ function buildParticles() {
    ====================================================================== */
 let lastT = 0, frameN = 0, lastRelava = 0, loop;
 function step(now, prev) {
-  if (now - prev < FlowersHost.stepLimit(P.fps, P.cap30)) return false;
+  if (now - prev < IslandsHost.stepLimit(P.fps, P.cap30)) return false;
   const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0.03;
   const dtR = prev ? Math.min((now - prev) / 1000, 1.0) : 0.03;      // evreler gerçek saatle: yavaş makinede göl ile lav beslemesi ayrışmaz
   if (!geomReady) initGeometry();
@@ -1454,7 +1454,7 @@ function step(now, prev) {
   const sPx = SHAKE_PX[P.shake] || 0, drive = Math.max(ph.name === 'parox' ? 0.35 + 0.65 * ph.fount : ph.name === 'build' ? 0.25 * ph.t / ph.dur : 0, shakeEnv * 0.9);
   const sa = sPx * drive * unitScale(), tt = t * 4.5;
   shake[0] = (vnoise(tt, 1.7, 11) - 0.5) * 2 * sa; shake[1] = (vnoise(tt, 9.3, 12) - 0.5) * 2 * sa;
-  if (window.flowersRumble && frameN % 12 === 0) window.flowersRumble(drive, ph.lake);
+  if (window.islandsRumble && frameN % 12 === 0) window.islandsRumble(drive, ph.lake);
   draw(t);
   frameN++;
   return true;
@@ -1519,12 +1519,12 @@ function resize() {
 }
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { resize(); }, 100); });
-FlowersHost.bindContextLoss(cv);
+IslandsHost.bindContextLoss(cv);
 {
   let lastDraw = 0;
-  loop = FlowersHost.createLoop(now => {
+  loop = IslandsHost.createLoop(now => {
     if (step(now, lastDraw)) lastDraw = now;
-  }, null, () => FlowersHost.stepLimit(P.fps, P.cap30));
+  }, null, () => IslandsHost.stepLimit(P.fps, P.cap30));
 }
 resize();
 startHostedMode();
@@ -1535,7 +1535,7 @@ loop.start();
    iletiler: icons / settings / reset / pause
    ====================================================================== */
 function applySettings(v) {
-  flowersSun(v.sun);
+  islandsSun(v.sun);
   if (typeof v.res === 'number' && v.res / 100 !== RES) { RES = v.res / 100; sizeCanvas(); }
   if (typeof v.fps === 'number') P.fps = v.fps;
   if (typeof v.cap30 === 'boolean') P.cap30 = v.cap30;
@@ -1548,7 +1548,7 @@ function applySettings(v) {
   }
   if (life) { applyLively(); adaptDirty = true; }
   if (act && opened) nextPhase('calm');                       // akıntı sayısı hedefi değişir; mevcut lav silinmez
-  flowersDaylight(P.time);
+  islandsDaylight(P.time);
 }
 function spawnEmberAt(x, y) {
   const us = unitScale(), a = Math.random() * TAU, sp = (40 + Math.random() * 110) * us, vz = (140 + Math.random() * 210) * us;
@@ -1576,10 +1576,10 @@ function startHostedMode() {
     if (m.t !== 'icons') return;
     const k = window.devicePixelRatio || 1;
     icons = m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : [];
-    if (PREVIEW) FlowersHost.drawGhosts(icons);
+    if (PREVIEW) IslandsHost.drawGhosts(icons);
     iconsSeen = true; iconsDirty = true;
   };
-  const connected = FlowersHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
+  const connected = IslandsHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
   if (!PREVIEW && !connected) {                                     // tarayıcıda doğrudan açıldı: boş masaüstü ile başla (?demo=1: örnek simgeler)
     if (QS.has('demo')) { icons = []; for (let i = 0; i < 7; i++) icons.push({ x: 26, y: 24 + i * 108, w: 76, h: 90 }); icons.push({ x: W - 110, y: 40, w: 76, h: 90 }, { x: W - 110, y: 150, w: 76, h: 90 }, { x: W * 0.30, y: H - 190, w: 76, h: 90 }, { x: W * 0.36, y: H - 190, w: 76, h: 90 }); }
     iconsSeen = true; iconsDirty = true;

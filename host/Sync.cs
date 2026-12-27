@@ -30,7 +30,7 @@ static class CloudSync
     static bool dirty, applyingPull, busy, stateChanged, pendingApply, retryPull;   // retryPull: başarısız olan işlem buluta bakarak başlamıştı, yinelenince de öyle başlar
     static DateTime pushDue = DateTime.MaxValue;
     static HttpListener activeListener;
-    static Dictionary<string, object> pulledFlowers, pulledAlive, pulledAura;
+    static Dictionary<string, object> pulledIslands, pulledAlive, pulledAura;
 
     public static bool SignedIn { get { lock (Gate) return !string.IsNullOrEmpty(uid) && !string.IsNullOrEmpty(refreshToken); } }
 
@@ -224,7 +224,7 @@ static class CloudSync
             status = "signed_out"; errorCode = "";
             dirty = false; pushDue = DateTime.MaxValue;
             pendingApply = false;
-            pulledFlowers = pulledAlive = pulledAura = null;
+            pulledIslands = pulledAlive = pulledAura = null;
             stateChanged = true;
         }
         try { if (File.Exists(AccountPath)) File.Delete(AccountPath); } catch { }
@@ -250,8 +250,8 @@ static class CloudSync
             if (pendingApply)
             {
                 pendingApply = false;
-                pf = pulledFlowers; pa = pulledAlive; pu = pulledAura;
-                pulledFlowers = pulledAlive = pulledAura = null;
+                pf = pulledIslands; pa = pulledAlive; pu = pulledAura;
+                pulledIslands = pulledAlive = pulledAura = null;
                 doApply = true;
             }
             if (dirty && !busy && DateTime.UtcNow >= pushDue && !string.IsNullOrEmpty(uid) && !string.IsNullOrEmpty(refreshToken))
@@ -329,7 +329,7 @@ static class CloudSync
                     {
                         lock (Gate)
                         {
-                            pulledFlowers = fObj; pulledAlive = aObj; pulledAura = uObj;
+                            pulledIslands = fObj; pulledAlive = aObj; pulledAura = uObj;
                             pendingApply = true; dirty = false; pushDue = DateTime.MaxValue;
                             lastSyncUtc = cloudUpdated == DateTime.MinValue ? DateTime.UtcNow : cloudUpdated;
                             status = "synced"; errorCode = ""; stateChanged = true;
@@ -488,7 +488,7 @@ static class CloudSync
             req.Method = method;
             req.Timeout = 15000;
             req.ReadWriteTimeout = 15000;
-            req.UserAgent = "Flowers";
+            req.UserAgent = "Islands";
             if (!string.IsNullOrEmpty(bearer)) req.Headers["Authorization"] = "Bearer " + bearer;
             if (!string.IsNullOrEmpty(contentType)) req.ContentType = contentType;
             if (body != null)
@@ -557,9 +557,9 @@ static class CloudSync
     {
         string title = ok ? (tr ? "Giriş tamamlandı" : "Signed in") : (tr ? "Giriş tamamlanamadı" : "Sign-in failed");
         string desc = ok
-            ? (tr ? "Bu sekmeyi kapatıp Flowers uygulamasına dönebilirsin." : "You can close this tab and return to Flowers.")
-            : (tr ? "Lütfen Flowers ayarlarından tekrar dene." : "Please try again from Flowers settings.");
-        string html = "<!doctype html><html><head><meta charset='utf-8'><title>Flowers</title>"
+            ? (tr ? "Bu sekmeyi kapatıp Islands uygulamasına dönebilirsin." : "You can close this tab and return to Islands.")
+            : (tr ? "Lütfen Islands ayarlarından tekrar dene." : "Please try again from Islands settings.");
+        string html = "<!doctype html><html><head><meta charset='utf-8'><title>Islands</title>"
             + "<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(155deg,#0a1424,#13253e);color:#f3f7ff;font:15px/1.5 'Segoe UI',system-ui,sans-serif;}"
             + ".box{padding:28px 32px;border-radius:20px;background:rgba(24,42,66,.75);border:1px solid rgba(255,255,255,.16);text-align:center;max-width:380px;box-shadow:0 20px 50px rgba(0,0,0,.45);}"
             + "h1{margin:0 0 8px;font-size:20px;color:" + (ok ? "#6ec6ff" : "#ff8a8a") + ";}p{margin:0;color:#9eb4cf;}</style></head>"

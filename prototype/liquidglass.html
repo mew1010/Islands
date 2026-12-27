@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Liquid Glass</title>
+<title>Islands · Liquid Glass</title>
 <!--
   Sıvı Cam (Liquid Glass) teması:
   - Yalnızca simgelerin bulunduğu hücreleri saran tam 2B Öklid Uzaklık Dönüşümü (EDT) + morfolojik
@@ -657,16 +657,16 @@ function drawFrame(now, lastT) {
 }
 
 const isAnimating = () => needDraw || bgDirty || blurDirty || curMix < 1 || ptrOn > 0.005 || ptrTarget > 0.005;
-const loop = FlowersHost.createLoop(drawFrame, isAnimating, () => FlowersHost.stepLimit(P.fps, P.cap30));
-FlowersHost.bindContextLoss(cv);
+const loop = IslandsHost.createLoop(drawFrame, isAnimating, () => IslandsHost.stepLimit(P.fps, P.cap30));
+IslandsHost.bindContextLoss(cv);
 
 function applySettings(v) {
   if (!v) return;
   const prevRes = P.res;
   for (const k in v) if (k in P) P[k] = v[k];
-  if ('sun' in v) flowersSun(v.sun);
-  if ('shade' in v && window.flowersShade) flowersShade(v.shade);
-  if ('vol' in v && window.flowersSound) flowersSound(v.vol);
+  if ('sun' in v) islandsSun(v.sun);
+  if ('shade' in v && window.islandsShade) islandsShade(v.shade);
+  if ('vol' in v && window.islandsSound) islandsSound(v.vol);
   if (P.res !== prevRes) resize();
   needDraw = true;
   loop.poke();
@@ -678,8 +678,8 @@ function onHostMessage(m) {
     iconsVisible = m.vis !== false;
     const dpr = devicePixelRatio || 1;
     icons = Array.isArray(m.r) ? m.r.map(a => ({ x: a[0] / dpr, y: a[1] / dpr, w: (a[2] - a[0]) / dpr, h: (a[3] - a[1]) / dpr })) : [];
-    if (window.flowersIconRects) flowersIconRects(iconsVisible ? icons : []);
-    if (PREVIEW) FlowersHost.drawGhosts(iconsVisible ? icons : []);
+    if (window.islandsIconRects) islandsIconRects(iconsVisible ? icons : []);
+    if (PREVIEW) IslandsHost.drawGhosts(iconsVisible ? icons : []);
     commitIcons(false);
   } else if (m.t === 'settings') {
     applySettings(m.v);
@@ -704,8 +704,8 @@ if (!PREVIEW && !(window.chrome && window.chrome.webview)) {
 
 resize();
 loadBackdrop();
-flowersDaylight(1);
-FlowersHost.connect({ preview: PREVIEW, onMessage: onHostMessage, wantPointer: true });
+islandsDaylight(1);
+IslandsHost.connect({ preview: PREVIEW, onMessage: onHostMessage, wantPointer: true });
 loop.start();
 </script>
 </body>

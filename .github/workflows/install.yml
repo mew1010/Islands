@@ -1,10 +1,10 @@
 name: Install
 
-# Kurucu, temiz bir Windows'taki gibi denenir: git PATH'ten çıkarılır (MinGit yolu), Flowers-Setup.exe ile kur, güncelle, kaldır.
-# main'de Flowers-Setup.exe ve Flowers-Kur.cmd "installer" sürümüne yüklenir (README'deki releases/latest/download bağlantıları).
+# Kurucu, temiz bir Windows'taki gibi denenir: git PATH'ten çıkarılır (MinGit yolu), Islands-Setup.exe ile kur, güncelle, kaldır.
+# main'de Islands-Setup.exe ve Islands-Kur.cmd "installer" sürümüne yüklenir (README'deki releases/latest/download bağlantıları).
 on:
   push:
-    paths: [ 'tools/install.ps1', 'tools/update.ps1', 'tools/setup/**', 'Flowers-Kur.cmd', 'host/build.ps1', 'host/Flowers.ico', '.github/workflows/install.yml' ]
+    paths: [ 'tools/install.ps1', 'tools/update.ps1', 'tools/setup/**', 'Islands-Kur.cmd', 'host/build.ps1', 'host/Islands.ico', '.github/workflows/install.yml' ]
   workflow_dispatch:
 
 jobs:
@@ -16,18 +16,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Flowers-Setup.exe derle
+      - name: Islands-Setup.exe derle
         shell: powershell
         run: |
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 `
-            /win32manifest:tools\setup\setup.manifest /win32icon:host\Flowers.ico /resource:host\Flowers.ico,Flowers.ico `
-            /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:Flowers-Setup.exe tools\setup\Setup.cs
+            /win32manifest:tools\setup\setup.manifest /win32icon:host\Islands.ico /resource:host\Islands.ico,Islands.ico `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:Islands-Setup.exe tools\setup\Setup.cs
           if ($LASTEXITCODE) { throw 'Setup derlenemedi' }
 
       - name: Pencere görüntüsü
         shell: powershell
         run: |
-          $p = Start-Process .\Flowers-Setup.exe -PassThru
+          $p = Start-Process .\Islands-Setup.exe -PassThru
           Start-Sleep -Seconds 4
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -42,8 +42,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
           if (Get-Command git -ErrorAction SilentlyContinue) { throw 'git hâlâ bulunuyor' }
-          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Flowers'
-          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Flowers'
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Islands'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Islands'
 
           # Türkçe harfli kullanıcı adı: TEMP kısa (8.3) yol olur (C:\Users\ANL~1\...); bir kullanıcıda 5.1 o yolu bulamadı (burada tekrarlanmadı), kurulum yine geçmeli
           Set-Culture tr-TR
@@ -54,16 +54,16 @@ jobs:
           Write-Host "TEMP = $short"
           $env:TEMP = $short; $env:TMP = $short
 
-          $env:FLOWERS_INSTALL_PS1 = "$PWD\tools\install.ps1"   # dalın betiği (exe normalde main'dekini indirir)
-          # -Wait değil: 5.1'de açılan Flowers dahil bütün alt süreçleri bekler
-          $p = Start-Process .\Flowers-Setup.exe -ArgumentList '--auto' -PassThru
+          $env:ISLANDS_INSTALL_PS1 = "$PWD\tools\install.ps1"   # dalın betiği (exe normalde main'dekini indirir)
+          # -Wait değil: 5.1'de açılan Islands dahil bütün alt süreçleri bekler
+          $p = Start-Process .\Islands-Setup.exe -ArgumentList '--auto' -PassThru
           $null = $p.Handle
           if (-not $p.WaitForExit(900000)) { $p | Stop-Process -Force }
-          Get-Content "$env:LOCALAPPDATA\Flowers\setup.log" -ErrorAction SilentlyContinue
+          Get-Content "$env:LOCALAPPDATA\Islands\setup.log" -ErrorAction SilentlyContinue
           if ($p.ExitCode) { throw "kurulum: $($p.ExitCode)" }
-          foreach ($p in "$dir\host\bin\Flowers.exe", "$env:LOCALAPPDATA\Programs\Flowers-git\cmd\git.exe",
-                         (Join-Path ([Environment]::GetFolderPath('Programs')) 'Flowers.lnk'),
-                         (Join-Path ([Environment]::GetFolderPath('Startup')) 'Flowers.lnk'), $key) {
+          foreach ($p in "$dir\host\bin\Islands.exe", "$env:LOCALAPPDATA\Programs\Islands-git\cmd\git.exe",
+                         (Join-Path ([Environment]::GetFolderPath('Programs')) 'Islands.lnk'),
+                         (Join-Path ([Environment]::GetFolderPath('Startup')) 'Islands.lnk'), $key) {
             if (-not (Test-Path $p)) { throw "eksik: $p" }
           }
           (Get-ItemProperty $key) | Format-List DisplayName, DisplayVersion, UninstallString
@@ -71,12 +71,12 @@ jobs:
           # dalın update.ps1'i (MinGit'i kendi bulmalı); yeni sürüm yok, hata da olmamalı
           Copy-Item tools\update.ps1 "$dir\tools\update.ps1" -Force
           powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\tools\update.ps1" -Silent
-          if ($LASTEXITCODE) { Get-Content "$env:LOCALAPPDATA\Flowers\update.log"; throw "güncelleme: $LASTEXITCODE" }
-          Get-Content "$env:LOCALAPPDATA\Flowers\update.log" -Tail 2
+          if ($LASTEXITCODE) { Get-Content "$env:LOCALAPPDATA\Islands\update.log"; throw "güncelleme: $LASTEXITCODE" }
+          Get-Content "$env:LOCALAPPDATA\Islands\update.log" -Tail 2
 
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1 -Uninstall
           if ($LASTEXITCODE) { throw "kaldırma: $LASTEXITCODE" }
-          foreach ($p in $dir, $key, (Join-Path ([Environment]::GetFolderPath('Startup')) 'Flowers.lnk')) {
+          foreach ($p in $dir, $key, (Join-Path ([Environment]::GetFolderPath('Startup')) 'Islands.lnk')) {
             if (Test-Path $p) { throw "kaldı: $p" }
           }
           Write-Host 'Kur, güncelle, kaldır: tamam'
@@ -85,7 +85,7 @@ jobs:
         with:
           name: setup
           path: |
-            Flowers-Setup.exe
+            Islands-Setup.exe
             setup-window.png
 
       - name: İndirme sayfasına yükle (main)
@@ -95,10 +95,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Continue'   # "release not found" stderr'i hata sayılmasın; çıkış kodlarına bakılır
-          $notes = "Flowers-Setup.exe dosyasını indirip çalıştırın (yönetici yetkisi gerekmez; Windows uyarı verirse **Ek bilgi › Yine de çalıştır**). Kurucu her zaman son sürümü kurar.`n`nAynı işi Flowers-Kur.cmd de yapar."
+          $notes = "Islands-Setup.exe dosyasını indirip çalıştırın (yönetici yetkisi gerekmez; Windows uyarı verirse **Ek bilgi › Yine de çalıştır**). Kurucu her zaman son sürümü kurar.`n`nAynı işi Islands-Kur.cmd de yapar."
           gh release view installer *> $null
-          if ($LASTEXITCODE) { gh release create installer --title 'Flowers kurulum' --latest --notes $notes }
-          else { gh release edit installer --title 'Flowers kurulum' --notes $notes }
+          if ($LASTEXITCODE) { gh release create installer --title 'Islands kurulum' --latest --notes $notes }
+          else { gh release edit installer --title 'Islands kurulum' --notes $notes }
           if ($LASTEXITCODE) { throw 'sürüm oluşturulamadı' }
-          gh release upload installer Flowers-Setup.exe Flowers-Kur.cmd --clobber
+          gh release upload installer Islands-Setup.exe Islands-Kur.cmd --clobber
           if ($LASTEXITCODE) { throw 'yüklenemedi' }

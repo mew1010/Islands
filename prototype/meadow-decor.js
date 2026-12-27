@@ -1,6 +1,6 @@
 // Çayırın çevre ayrıntıları: patika, gölet, ağaçlar, taşlar ve çiçek öbekleri iki dokuya çizilir (yalnız tohum ya da boyut değişince ve simgeler ilk kez gelince yeniden çizilir);
 // kelebek, kuş gölgesi ve ateş böceklerinin yeri her karede hesaplanıp gölgelendiriciye verilir.
-// Tema sayfasından kullandıkları: gl, W, H, TASKBAR, icons, seed, P, decorEpoch (ve daylight.js'ten flowersSeason).
+// Tema sayfasından kullandıkları: gl, W, H, TASKBAR, icons, seed, P, decorEpoch (ve daylight.js'ten islandsSeason).
 const meadowDecor = (() => {
   const TAU = Math.PI * 2;
   const rng = a => () => {
@@ -38,7 +38,7 @@ const meadowDecor = (() => {
       bank: ['rgba(150,170,195,0.35)', '#e9eef3', '#b9c8d6'], water: ['#9dbdd2', '#bdd6e4', '#e0edf3'], reed: ['#8d7c58', '#ab9a74'],
       flowers: 0, flowerSize: 1, snow: true },
   ];
-  const seasonNow = () => P.season === 4 ? flowersSeason() : P.season;      // 4 = takvime uyar
+  const seasonNow = () => P.season === 4 ? islandsSeason() : P.season;      // 4 = takvime uyar
   let look = SEASONS[1];
   let textures = null, signature = '', scene = null;
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Italian town</title>
+<title>Islands · Italian town</title>
 <!--
   İtalyan kasabası teması (kuş bakışı; 2D tuval)
   - Evler simgelerin altında kurulur (küçük ev, apartman, avluyu saran halka binalar); nehir ve sokaklar çevrelerinden kıvrılır, boşluklar koru, bağ, meydan ve kilise olur
@@ -59,7 +59,7 @@ let W = innerWidth, H = innerHeight, icons = [];
 let epoch = 0, planKey = '', base = null, layer = null, previous = null, fadeFrom = 0, dirtyAt = Infinity;
 let night = 0, nightTarget = 0, nightLast = 0, cityT = 0, tLast = 0, paused = false, loop;
 let iconsSeen = false;
-window.flowersNight = on => { nightTarget = on ? 1 : 0; };   // daylight.js: geceye CSS filtresi uygulanmaz, burada ışıkları yanan görüntüye geçilir
+window.islandsNight = on => { nightTarget = on ? 1 : 0; };   // daylight.js: geceye CSS filtresi uygulanmaz, burada ışıkları yanan görüntüye geçilir
 const glow = cityLife.sprite('rgba(255,196,110,0.9)'), beam = cityLife.sprite('rgba(255,236,176,0.8)', 96, 72);
 
 // Durağan görüntüyü yeniden çiz. Nehir, cadde ve meydan iskeleti yalnız boyut değişince ve açılışta kayıtlı haline döner
@@ -126,7 +126,7 @@ function darkLayer(l) {
   return l.dark;
 }
 function step(now, prev) {
-  if (now - prev < FlowersHost.stepLimit(P.fps, P.cap30)) return false;
+  if (now - prev < IslandsHost.stepLimit(P.fps, P.cap30)) return false;
   const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0.03;
   cityT += dt * P.flow;
   draw(now);
@@ -145,7 +145,7 @@ function resize() {
 
 /* ---------- Ayarlar ---------- */
 function applySettings(v) {
-  flowersSun(v.sun);
+  islandsSun(v.sun);
   if (typeof v.res === 'number' && v.res / 100 !== RES) { RES = v.res / 100; sizeCanvas(); if (paused && iconsSeen) draw(performance.now()); }   // yalnız tuval yeniden boyutlanır; duraklamışken boş kalmasın
   if (typeof v.fps === 'number') P.fps = v.fps;
   if (typeof v.cap30 === 'boolean') P.cap30 = v.cap30;
@@ -154,7 +154,7 @@ function applySettings(v) {
     P[k] = v[k];
     if (k === 'lively') applyLively();
   }
-  flowersDaylight(P.time);
+  islandsDaylight(P.time);
 }
 function startHostedMode() {
   let first = true;
@@ -169,12 +169,12 @@ function startHostedMode() {
     if (m.t !== 'icons') return;
     const k = window.devicePixelRatio || 1;       // fiziksel piksel → CSS pikseli
     icons = m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : [];
-    if (PREVIEW) FlowersHost.drawGhosts(icons);
+    if (PREVIEW) IslandsHost.drawGhosts(icons);
     iconsSeen = true;
     commit(first);
     first = false;
   };
-  FlowersHost.connect({ preview: PREVIEW, onMessage: handle });
+  IslandsHost.connect({ preview: PREVIEW, onMessage: handle });
 }
 
 let resizeT = 0;
@@ -182,9 +182,9 @@ addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(r
 
 {
   let lastDraw = 0;
-  loop = FlowersHost.createLoop(now => {
+  loop = IslandsHost.createLoop(now => {
     if (step(now, lastDraw)) lastDraw = now;
-  }, null, () => FlowersHost.stepLimit(P.fps, P.cap30));
+  }, null, () => IslandsHost.stepLimit(P.fps, P.cap30));
 }
 resize();
 startHostedMode();

@@ -78,7 +78,7 @@ vec2 pix() { return vec2(gl_FragCoord.x, 0.) / uS + vec2(0., uR.y - gl_FragCoord
     if (!gl) {
       gc = document.createElement('canvas'); gc.style.cssText = 'position:fixed;left:0;top:0;display:block;image-rendering:pixelated'; document.body.insertBefore(gc, document.getElementById('art'));
       gl = gc.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power', preserveDrawingBuffer: location.search.includes('still') });
-      if (!gl) throw new Error('WebGL2 yok'); FlowersHost.bindContextLoss(gc);
+      if (!gl) throw new Error('WebGL2 yok'); IslandsHost.bindContextLoss(gc);
     }
     for (const f of made) f(); made = [];
     const k = devicePixelRatio || 1, q = lowRes ? 1 : S > 4 ? S / 2 : S;          // 4K ekranda yarım çözünürlük yeter: adım yine iki ekran pikseli
@@ -118,18 +118,18 @@ vec2 pix() { return vec2(gl_FragCoord.x, 0.) / uS + vec2(0., uR.y - gl_FragCoord
     const settle = () => { for (let i = 0; i < (P.gpu && !PREVIEW ? 1 : 40); i++) draw(t += .033, .033, out); };   // ateş ve damlalar oturmuş başlasın
     resize(); settle();
     let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { resize(); if (PREVIEW) settle(); frame(.033, true); }, 100); });
-    const gap = () => FlowersHost.stepLimit(P.fps, P.fps !== 60);
-    const loop = FlowersHost.createLoop(now => { if (now - last < gap()) return; const dt = last ? Math.min(.1, (now - last) / 1000) : .033; last = now; frame(dt); }, null, gap);
+    const gap = () => IslandsHost.stepLimit(P.fps, P.fps !== 60);
+    const loop = IslandsHost.createLoop(now => { if (now - last < gap()) return; const dt = last ? Math.min(.1, (now - last) / 1000) : .033; last = now; frame(dt); }, null, gap);
     const settings = v => {
       if (typeof v.fps === 'number') P.fps = v.fps;
       if (P.lang && typeof v.lang === 'string' && v.lang !== P.lang) { P.lang = v.lang; resize(); if (PREVIEW) settle(); frame(.033, true); }   // yazısı olan sahne yeni dilde kurulur
     };
-    FlowersHost.connect({ preview: PREVIEW, onMessage: m => {
+    IslandsHost.connect({ preview: PREVIEW, onMessage: m => {
       if (m.t === 'pause') { if (loop.setPaused(!PREVIEW && !!m.v)) last = 0; }
       else if (m.t === 'settings' || m.t === 'reset') settings(m.v || {});
-      else if (m.t === 'icons' && PREVIEW) { const k = devicePixelRatio || 1; FlowersHost.drawGhosts(m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : []); }
+      else if (m.t === 'icons' && PREVIEW) { const k = devicePixelRatio || 1; IslandsHost.drawGhosts(m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : []); }
     } });
-    flowersDaylight(1);
+    islandsDaylight(1);
     if (QS.has('still')) { frame(0, true); window.pixStep = n => { for (let i = 0; i < n; i++) frame(.033); }; return; }   // sınama: ?still, pixStep(n)
     frame(0, true); if (!PREVIEW) loop.start();   // ayar önizlemesi tek karedir: pencere açıkken işlemci ve ekran kartı harcanmaz
   }

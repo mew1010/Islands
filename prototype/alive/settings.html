@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alive</title>
 <!--
-  Alive ayar sayfası (Flowers'ın ayar sayfasının görünümü)
-  - Ana program (host/bin/Flowers.exe) WebView2 içinde ../app.html kabuğunun bir iframe'i olarak açar (?embedded=1&relay=1); app.local = prototype klasörü.
+  Alive ayar sayfası (Islands'ın ayar sayfasının görünümü)
+  - Ana program (host/bin/Islands.exe) WebView2 içinde ../app.html kabuğunun bir iframe'i olarak açar (?embedded=1&relay=1); app.local = prototype klasörü.
     Kabuk iletileri aktarır: bu sayfa parent.postMessage({app:'alive', m}) ile gönderir, ana programdan gelenler {host: metin} olarak alınır;
     ana programa giden her iletiye kabuk "app":"alive" ekler, ana programdan gelen ve "app":"alive" taşıyan iletiler bu sayfaya yönlenir.
-    ?embedded=1: kabuğun ortak üst çubuğu (anahtar, kaynak kullanımı, güncelleme) boş .top'un üstünde durur; genel ayarlar (dil, Windows ile başlat) Flowers sayfasındadır
+    ?embedded=1: kabuğun ortak üst çubuğu (anahtar, kaynak kullanımı, güncelleme) boş .top'un üstünde durur; genel ayarlar (dil, Windows ile başlat) Islands sayfasındadır
   - Tarayıcıda tek başına açılınca sahte veriyle çalışır (node prototype/serve.mjs → /alive/settings.html)
   - Ana programla iletiler (JSON metni):
       gönderilen: hello / pref {key,v} (pet, name, coat, kitten, size, activity, windows, interact, quiet, monitor, show, two, lang, autostart); pet, name, coat ve kitten ikinci canlı içinse who: 2 taşır
@@ -37,7 +37,7 @@
     color: var(--text); min-width: 760px; font: 13px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none;
   }
   html:not(.ready) body { visibility: hidden; }   /* metinler dile göre doldurulmadan gösterme */
-  /* app.html kabuğunda: cam anahtar başlığın solunu kaplar; dil ve Windows ile başlat Flowers sayfasındadır */
+  /* app.html kabuğunda: cam anahtar başlığın solunu kaplar; dil ve Windows ile başlat Islands sayfasındadır */
   html.embedded .sec-general { display: none; }
   h1, h2, p { margin: 0; }
   button { font: inherit; color: inherit; }
@@ -92,7 +92,7 @@
   .coat.pet-card canvas { max-width: 86px; }
   @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr) 264px; } }
 
-  /* Dil seçimi (Flowers'taki gibi sağ panelde bayraklı) */
+  /* Dil seçimi (Islands'taki gibi sağ panelde bayraklı) */
   .flag-row { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 4px 0; }
   .flags { display: flex; gap: 6px; }
   .flags button { padding: 2px; border: 2px solid transparent; border-radius: 7px; background: transparent; line-height: 0; opacity: .5; cursor: pointer; transition: opacity .15s, border-color .15s; }
@@ -139,7 +139,7 @@
   .name input { flex: 1; min-width: 0; font: inherit; font-size: 13.5px; font-weight: 650; color: var(--text); background: transparent; border: 0; outline: 0; user-select: text; }
   .name input::placeholder { font-size: 12.5px; font-weight: 500; color: #ffb66b; opacity: .95; }
 
-  /* Cins şeridi (Flowers'ın tema satırı gibi): iki satır, yana kayar; kenarda devamı varsa solar. Sıra pet.json'daki cins sırası */
+  /* Cins şeridi (Islands'ın tema satırı gibi): iki satır, yana kayar; kenarda devamı varsa solar. Sıra pet.json'daki cins sırası */
   .strip { grid-area: strip; min-width: 0; }
   .strip h2 { margin-bottom: 2px; }
   .coat-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(124px, calc((100% - (var(--cols) - 1) * 10px) / var(--cols))), 1fr)); gap: 10px; padding: 2px 2px 6px; }   /* dar pencerede alt satıra sarar, hiçbir kart yana kayıp gizlenmez */
@@ -552,7 +552,7 @@ function seg(id, values, key) {
     b.setAttribute('aria-pressed', state[key] === v);
   });
 }
-// Ekran seçimi (Flowers'taki gibi yalnız birden çok ekran varsa görünür); artık takılı olmayan ekran birincil gösterilir
+// Ekran seçimi (Islands'taki gibi yalnız birden çok ekran varsa görünür); artık takılı olmayan ekran birincil gösterilir
 function showMonitors() {
   const l = state.monitors || [];
   $('monitorRow').hidden = l.length < 2;

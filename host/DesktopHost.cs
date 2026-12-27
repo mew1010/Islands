@@ -1,4 +1,4 @@
-// Flowers · masaüstü programı
+// Islands · masaüstü programı
 //
 // Yaptıkları:
 //   1. Seçili ekranlara (ya da tüm ekranlara) masaüstü simgelerinin altına WebView2 ile tema sayfasını yerleştirir
@@ -27,10 +27,10 @@ using Microsoft.Win32;
 
 static class Program
 {
-    public static readonly string ExitEventName = "FlowersHost_Exit" + InstallProfile.Suffix;
-    public static readonly string MenuEventName = "FlowersHost_Menu" + InstallProfile.Suffix;
-    public static readonly string SettingsEventName = "FlowersHost_Settings" + InstallProfile.Suffix;
-    public static readonly string IslandEventName = "FlowersHost_Island" + InstallProfile.Suffix;
+    public static readonly string ExitEventName = "IslandsHost_Exit" + InstallProfile.Suffix;
+    public static readonly string MenuEventName = "IslandsHost_Menu" + InstallProfile.Suffix;
+    public static readonly string SettingsEventName = "IslandsHost_Settings" + InstallProfile.Suffix;
+    public static readonly string IslandEventName = "IslandsHost_Island" + InstallProfile.Suffix;
     public static bool DevMode;
 
     // Çalışan örneğe haber ver (çık / menü aç / ayarlar / ada)
@@ -50,7 +50,7 @@ static class Program
         bool fromAutostart = Array.IndexOf(args, "--autostart") >= 0;
         if (fromAutostart) AutoStartCheck.MarkLaunched();  // açılış kaydı (program zaten çalışıyor olsa bile)
         bool created;
-        var mutex = new Mutex(true, "FlowersHost_Singleton" + InstallProfile.Suffix, out created);
+        var mutex = new Mutex(true, "IslandsHost_Singleton" + InstallProfile.Suffix, out created);
         if (!created)
         {
             if (!fromAutostart) Signal(IslandEventName); // zaten çalışıyor: yeniden açmak adayı açar (oturum açılışında sessizce çıkar)
@@ -86,7 +86,7 @@ static class AppIcon
 {
     public static Icon Create()
     {
-        return new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Flowers.ico"));
+        return new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Islands.ico"));
     }
 }
 
@@ -160,7 +160,7 @@ class HotkeyWindow : NativeWindow, IDisposable
 // Programın yaşam döngüsü: tepsi simgesi hep durur; duvar kâğıdı pencereleri seçili ekranlarda çalışır
 class HostContext : ApplicationContext
 {
-    public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Flowers";
+    public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Islands";
     static readonly MethodInfo ShowTrayMenu =
         typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -206,8 +206,8 @@ class HostContext : ApplicationContext
     readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
     Process updateProc;
     int updatePercent = -1;   // yalnız kurulurken; update.ps1'in yazdığı git ilerlemesinden (-1: bilinmiyor)
-    const string VersionApiUrl = "https://api.github.com/repos/mew1010/Flowers/contents/tools/version.json?ref=main";
-    const string VersionUrl = "https://raw.githubusercontent.com/mew1010/Flowers/main/tools/version.json";
+    const string VersionApiUrl = "https://api.github.com/repos/mew1010/Islands/contents/tools/version.json?ref=main";
+    const string VersionUrl = "https://raw.githubusercontent.com/mew1010/Islands/main/tools/version.json";
     volatile bool checkReady;
     string checkLatest, checkError;
     DateTime nextStats = DateTime.MinValue;
@@ -233,7 +233,6 @@ class HostContext : ApplicationContext
         Settings.Load();
         I18n.Load(pageDir, Settings.Lang);
         PrepareWhatsNew();
-        ThreadPool.QueueUserWorkItem(delegate { Videos.CleanOrphans(pageDir); });
         exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ExitEventName);
         menuEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.MenuEventName);
         settingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.SettingsEventName);
@@ -260,15 +259,14 @@ class HostContext : ApplicationContext
             }
             catch (Exception ex) { Log.Write("Otomatik başlatma taşınamadı, eski kayıt duruyor: " + ex.Message); }
         }
-        RemoveOldUpdaterShortcut();
 
         try
         {
             pet = new PetHost(Path.Combine(pageDir, @"alive\pets"), delegate { return hotkey.Locked || hotkey.DisplayOff || panic; },
-                delegate { return whatsNew != null; }, delegate(string json) { if (settingsWin != null) settingsWin.Post(json); });
+                delegate { return settingsWin != null && whatsNew != null; }, delegate(string json) { PostSettings(json); });
         }
         catch (Exception ex) { Log.Write("Canlı başlatılamadı: " + ex); }
-        try { aura = new AuraHost(Path.Combine(pageDir, @"aura\sounds"), delegate { return hotkey.Locked || hotkey.DisplayOff || panic; }, delegate(string json) { if (settingsWin != null) settingsWin.Post(json); },
+        try { aura = new AuraHost(Path.Combine(pageDir, @"aura\sounds"), delegate { return hotkey.Locked || hotkey.DisplayOff || panic; }, delegate(string json) { PostSettings(json); },
             pet == null ? (AuraWindow.CatProbe)null : pet.CatFeet, pet == null ? (Action)null : pet.RaiseTopmost); }
         catch (Exception ex) { Log.Write("Aura başlatılamadı: " + ex); }
         if (pet != null) pet.Link(WallNight, delegate { return aura != null && AuraSettings.On && Array.IndexOf(Falling, AuraSettings.Effect) >= 0; });
@@ -281,7 +279,7 @@ class HostContext : ApplicationContext
 
         tray = new NotifyIcon();
         tray.Icon = AppIcon.Create();
-        tray.Text = "Flowers";
+        tray.Text = "Islands";
         var menu = new ContextMenuStrip();
         menu.Items.AddRange(new ToolStripItem[] { updateItem, settingsItem, panicItem, autoStartItem, new ToolStripSeparator(), exitItem });
         if (pet != null) pet.SetMenu(menu);             // kediye sağ tık aynı menüyü açar
@@ -346,7 +344,7 @@ class HostContext : ApplicationContext
     void SetPause(bool on)
     {
         manualPause = on;
-        if (settingsWin != null) settingsWin.Post(Json.Stringify(Json.Obj("t", "paused", "v", on)));
+        PostSettings(Json.Stringify(Json.Obj("t", "paused", "v", on)));
     }
 
     // Acil durdurma: Alive ve Aura hemen gizlenir, duvar kâğıdı yarım saniye içinde durur (WallpaperForm.PollForeground)
@@ -357,7 +355,7 @@ class HostContext : ApplicationContext
         panicItem.Text = (on ? I18n.T("trayPanicOn") : I18n.T("trayPanic"));
         panicItem.Checked = on;
         Log.Write(on ? "Acil durdurma: hepsi durdu" : "Acil durdurma kalktı");
-        if (settingsWin != null) settingsWin.Post(Json.Stringify(Json.Obj("t", "panic", "v", on)));
+        PostSettings(Json.Stringify(Json.Obj("t", "panic", "v", on)));
         if (aura != null) { aura.Refresh(); aura.Tick(settingsWin != null); }
     }
 
@@ -448,7 +446,12 @@ class HostContext : ApplicationContext
     {
         return Json.Stringify(Json.Obj("t", "state", "lang", I18n.Code, "theme", ThemeOn(Settings.Pick().Primary ? "" : Settings.Pick().DeviceName),
             "sound", !Settings.Mute && Settings.Vol > 0, "play", !manualPause && !panic,
-            "alive", pet != null && !PetSettings.Hidden, "aura", aura != null && AuraSettings.On));
+            "alive", pet != null && !PetSettings.Hidden, "aura", aura != null && AuraSettings.On,
+            "pet", PetSettings.Pet, "coat", PetSettings.Coat, "kitten", PetSettings.Kitten, "effect", AuraSettings.Effect,
+            "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
+            "update", Json.Obj("version", updateVersion, "status", updateStatus, "error", updateError,
+                "percent", updateStatus == "installing" && updatePercent >= 0 ? (object)updatePercent : null),
+            "sync", CloudSync.StateObj()));
     }
 
     // Adadan gelen iletiler (island.html): theme {id}, sound / play / alive / aura {v: 0 | 1}, settings
@@ -460,9 +463,21 @@ class HostContext : ApplicationContext
         var pref = Json.Obj("t", "pref", "key", t == "aura" ? "on" : "show", "v", on ? 1 : 0);
         switch (t)
         {
-            case "settings": OpenSettings(); return;
+            case "lang": case "pref": case "updateCheck": case "updateProgram": case "syncSignIn": case "syncNow": case "syncSignOut":
+                OnSettingsMessage(Json.Stringify(m));      // çark menüsü: ayar penceresinin iletileriyle aynı
+                return;
             case "play": if (on) SetPanic(false); SetPause(!on); return;
+            case "pet":
+                OnPetMessage(Json.Obj("t", "pref", "key", "pet", "v", m["id"]));
+                OnPetMessage(Json.Obj("t", "pref", "key", "show", "v", 1));
+                if (settingsWin != null) OnPetMessage(Json.Obj("t", "hello"));
+                return;
             case "alive": OnPetMessage(pref); return;
+            case "effect":
+                OnAuraMessage(Json.Obj("t", "pref", "key", "effect", "v", m["id"]));
+                OnAuraMessage(Json.Obj("t", "pref", "key", "on", "v", 1));
+                if (settingsWin != null) OnAuraMessage(Json.Obj("t", "hello"));
+                return;
             case "aura":
                 OnAuraMessage(pref);
                 if (settingsWin != null) OnAuraMessage(Json.Obj("t", "hello"));
@@ -515,7 +530,6 @@ class HostContext : ApplicationContext
             string id = ThemeOn(f.ScreenId), page = Themes.PageFor(pageDir, id);
             if (page == null || (!all && id == f.Theme)) continue;
             f.Theme = id;
-            Videos.Ensure(pageDir, id);
             f.LoadPage(page, Themes.BgFor(pageDir, id));
         }
     }
@@ -533,12 +547,6 @@ class HostContext : ApplicationContext
     {
         if (settingsWin == null) return;
         settingsWin.Post(UpdateStateMessage(null));
-    }
-
-    void PostCacheState()
-    {
-        if (settingsWin == null) return;
-        settingsWin.Post(Json.Stringify(Json.Obj("t", "cache", "cachedVideos", Videos.CachedFiles())));
     }
 
     void PostSyncState()
@@ -615,7 +623,7 @@ class HostContext : ApplicationContext
                     using (var api = new System.Net.WebClient())
                     {
                         api.Encoding = Encoding.UTF8;
-                        api.Headers[System.Net.HttpRequestHeader.UserAgent] = "Flowers";
+                        api.Headers[System.Net.HttpRequestHeader.UserAgent] = "Islands";
                         api.Headers[System.Net.HttpRequestHeader.Accept] = "application/vnd.github.raw+json";
                         body = api.DownloadString(VersionApiUrl);
                     }
@@ -626,7 +634,7 @@ class HostContext : ApplicationContext
                     using (var wc = new System.Net.WebClient())
                     {
                         wc.Encoding = Encoding.UTF8;
-                        wc.Headers[System.Net.HttpRequestHeader.UserAgent] = "Flowers";
+                        wc.Headers[System.Net.HttpRequestHeader.UserAgent] = "Islands";
                         wc.Headers[System.Net.HttpRequestHeader.CacheControl] = "no-cache";
                         body = wc.DownloadString(VersionUrl + "?t=" + DateTime.UtcNow.Ticks);
                     }
@@ -688,7 +696,7 @@ class HostContext : ApplicationContext
             updateStatus = "available"; updateError = "";
             PostUpdateState();
             Balloon(I18n.T("updateManual", "version", updateVersion));
-            try { Process.Start("https://github.com/mew1010/Flowers"); } catch { }
+            try { Process.Start("https://github.com/mew1010/Islands"); } catch { }
             return;
         }
         try
@@ -712,26 +720,11 @@ class HostContext : ApplicationContext
         }
     }
 
-    string lastSettingsLoad = "";
-    bool lastHadLoad;
-    void PostSettingsLoad()
-    {
-        if (settingsWin == null) return;
-        var p = Videos.Progress();
-        string json = Json.Stringify(Json.Obj("t", "load", "p", p));
-        if (json == lastSettingsLoad) return;
-        bool finished = lastHadLoad && p.Count == 0;
-        lastHadLoad = p.Count > 0;
-        lastSettingsLoad = json;
-        settingsWin.Post(json);
-        if (finished) PostCacheState();
-    }
-
     void PumpStats()
     {
         string msg = statsMessage, petMsg = petStatsMessage;
-        if (msg != null) { statsMessage = null; if (settingsWin != null) settingsWin.Post(msg); }
-        if (petMsg != null) { petStatsMessage = null; if (settingsWin != null) settingsWin.Post(petMsg); }
+        if (msg != null) { statsMessage = null; PostSettings(msg); }
+        if (petMsg != null) { petStatsMessage = null; PostSettings(petMsg); }
         if (settingsWin == null || statsBusy || DateTime.UtcNow < nextStats) return;
         nextStats = DateTime.UtcNow.AddSeconds(2);
         statsBusy = true;
@@ -780,10 +773,13 @@ class HostContext : ApplicationContext
 
     void SaveSoon() { saveDue = DateTime.UtcNow.AddMilliseconds(600); }
 
+    void PostSettings(string json) { if (settingsWin != null) settingsWin.Post(json); }
+
+    // Ayar penceresinden gelenler; adanın çark menüsü de pencere kapalıyken buradan geçer
     public void OnSettingsMessage(string s)
     {
         var m = Json.Parse(s) as Dictionary<string, object>;
-        if (m == null || settingsWin == null) return;
+        if (m == null) return;
         object app, t;
         if (m.TryGetValue("app", out app) && "alive".Equals(app)) { OnPetMessage(m); return; }
         if ("aura".Equals(app)) { OnAuraMessage(m); return; }
@@ -791,28 +787,27 @@ class HostContext : ApplicationContext
         switch (t as string)
         {
             case "shellHello":
-                settingsWin.Post(Json.Stringify(Json.Obj("t", "shellInit", "version", CurrentVersion(),
+                if (settingsWin == null) return;
+                PostSettings(Json.Stringify(Json.Obj("t", "shellInit", "version", CurrentVersion(),
                     "langEff", I18n.Code, "autostart", IsAutoStart(), "isolated", InstallProfile.Isolated,
                     "panic", panic, "whatsNew", whatsNew, "sync", CloudSync.StateObj())));
                 if (updateStatus != "") PostUpdateState();
                 break;
             case "hello":
-                lastSettingsLoad = "";
-                lastHadLoad = false;
+                if (settingsWin == null) return;
                 Rectangle scr = Settings.Pick().Bounds;
-                settingsWin.Post(Json.Stringify(Json.Obj("t", "init", "theme", Settings.Theme, "themeOf", Settings.ThemeOf, "params", Settings.Params,
+                PostSettings(Json.Stringify(Json.Obj("t", "init", "theme", Settings.Theme, "themeOf", Settings.ThemeOf, "params", Settings.Params,
                     "screen", Json.Obj("w", scr.Width, "h", scr.Height), "monitors", Settings.MonitorList(), "monitor", Settings.Monitor,
                     "autostartWarn", autoStartSw != null, "autostartSw", autoStartSw ?? "",
                     "langEff", I18n.Code, "langSys", I18n.Sys,
                     "fps", Settings.Fps, "res", Settings.Res, "vol", Settings.Vol, "mute", Settings.Mute, "sun", Place.Sun,
                     "shade", Settings.Shade, "duck", Settings.Duck, "interact", Settings.Interact, "favs", Settings.Favs,
-                    "cachedVideos", Videos.CachedFiles(),
                     "autostart", IsAutoStart(), "isolated", InstallProfile.Isolated,
                     "paused", manualPause, "panic", panic, "version", CurrentVersion())));
-                settingsWin.Post(Settings.SlowMsg());
+                PostSettings(Settings.SlowMsg());
                 if (updateStatus != "") PostUpdateState();
                 WallpaperForm main = MainForm;
-                if (main != null && main.LastIcons != "") settingsWin.Post(main.LastIcons);
+                if (main != null && main.LastIcons != "") PostSettings(main.LastIcons);
                 break;
             case "set":
             {
@@ -841,7 +836,7 @@ class HostContext : ApplicationContext
                 string id = m["id"] as string, screen = m.ContainsKey("screen") ? m["screen"] as string : null;
                 if (id == null || Themes.PageFor(pageDir, id) == null || (screen != null && !Settings.KnownMonitor(screen)))
                 {
-                    settingsWin.Post(Json.Stringify(Json.Obj("t", "themeChanged", "id", Settings.Theme, "themeOf", Settings.ThemeOf)));
+                    PostSettings(Json.Stringify(Json.Obj("t", "themeChanged", "id", Settings.Theme, "themeOf", Settings.ThemeOf)));
                     Log.Write("Bilinmeyen tema isteği reddedildi: " + (id ?? "null"));
                     return;
                 }
@@ -903,9 +898,9 @@ class HostContext : ApplicationContext
                 SaveSoon();
                 I18n.Load(pageDir, Settings.Lang);
                 ApplyTrayTexts();
-                settingsWin.Post(Json.Stringify(Json.Obj("t", "lang", "eff", I18n.Code)));
-                settingsWin.Post(Json.Stringify(Json.Obj("t", "lang", "eff", I18n.Code, "app", "alive")));
-                settingsWin.Post(Json.Stringify(Json.Obj("t", "lang", "eff", I18n.Code, "app", "aura")));
+                PostSettings(Json.Stringify(Json.Obj("t", "lang", "eff", I18n.Code)));
+                PostSettings(Json.Stringify(Json.Obj("t", "lang", "eff", I18n.Code, "app", "alive")));
+                PostSettings(Json.Stringify(Json.Obj("t", "lang", "eff", I18n.Code, "app", "aura")));
                 BroadcastSettings();
                 break;
             }
@@ -930,7 +925,7 @@ class HostContext : ApplicationContext
         }
     }
 
-    // Alive sayfasından gelen iletiler: güncelleme Flowers'ınkiyle ortak, gerisini canlı işler
+    // Alive sayfasından gelen iletiler: güncelleme Islands'ınkiyle ortak, gerisini canlı işler
     void OnPetMessage(Dictionary<string, object> m)
     {
         object t;
@@ -942,7 +937,7 @@ class HostContext : ApplicationContext
         if ("hello".Equals(t) && updateStatus != "") PostUpdateState();
     }
 
-    // Aura sayfasından gelen iletiler: güncelleme Flowers'ınkiyle ortak, gerisini Aura işler
+    // Aura sayfasından gelen iletiler: güncelleme Islands'ınkiyle ortak, gerisini Aura işler
     void OnAuraMessage(Dictionary<string, object> m)
     {
         object t;
@@ -1006,29 +1001,7 @@ class HostContext : ApplicationContext
 
     static string AutoStartShortcutPath
     {
-        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Flowers.lnk"); }
-    }
-
-    static void RemoveOldUpdaterShortcut()
-    {
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Flowers güncelle.lnk");
-        if (!File.Exists(path)) return;
-        object shell = null, link = null;
-        try
-        {
-            shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            link = shell.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
-            string args = link.GetType().InvokeMember("Arguments", BindingFlags.GetProperty, null, link, null) as string;
-            if (args == null || args.IndexOf("update.ps1", StringComparison.OrdinalIgnoreCase) < 0) return;
-            File.Delete(path);
-            Log.Write("Eski güncelleme kısayolu Başlangıç klasöründen kaldırıldı");
-        }
-        catch (Exception ex) { Log.Write("Eski güncelleme kısayolu kaldırılamadı: " + ex.Message); }
-        finally
-        {
-            if (link != null) Marshal.FinalReleaseComObject(link);
-            if (shell != null) Marshal.FinalReleaseComObject(shell);
-        }
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Islands.lnk"); }
     }
 
     static object OpenAutoStartShortcut()
@@ -1068,7 +1041,7 @@ class HostContext : ApplicationContext
             link.GetType().InvokeMember("Arguments", BindingFlags.SetProperty, null, link, new object[] { "--autostart" });
             link.GetType().InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { Path.GetDirectoryName(Application.ExecutablePath) });
             link.GetType().InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { Application.ExecutablePath + ",0" });
-            link.GetType().InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "Flowers" });
+            link.GetType().InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "Islands" });
             link.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
             return File.Exists(AutoStartShortcutPath);
         }
@@ -1122,7 +1095,7 @@ class HostContext : ApplicationContext
         }
         catch (Exception ex) { Log.Write("Otomatik başlatma ayarlanamadı: " + ex.Message); }
         autoStartItem.Checked = IsAutoStart();
-        if (settingsWin != null) settingsWin.Post(Json.Stringify(Json.Obj("t", "autostart", "v", autoStartItem.Checked)));
+        PostSettings(Json.Stringify(Json.Obj("t", "autostart", "v", autoStartItem.Checked)));
     }
 
     void StartForms()
@@ -1149,14 +1122,13 @@ class HostContext : ApplicationContext
         {
             bool silent = i > 0;
             string screenId = screens[i].Primary ? "" : screens[i].DeviceName, theme = ThemeOn(screenId);
-            Videos.Ensure(pageDir, theme);
             var f = new WallpaperForm(pageDir, Themes.PageFor(pageDir, theme), screens[i], Themes.BgFor(pageDir, theme), silent) { ScreenId = screenId, Theme = theme };
             f.SettingsJson = delegate { return SettingsMessage(f); };
             f.HostPause = delegate { return panic ? "acil durdurma" : manualPause ? "elle" : hotkey.Locked ? "oturum kilitli" : hotkey.DisplayOff ? "ekran kapalı" : null; };
             if (!silent)
             {
-                f.IconsChanged += delegate(string json) { if (settingsWin != null) settingsWin.Post(json); };
-                f.SlowChanged += delegate(string json) { if (settingsWin != null) settingsWin.Post(json); };
+                f.IconsChanged += delegate(string json) { PostSettings(json); };
+                f.SlowChanged += delegate(string json) { PostSettings(json); };
             }
             f.HandleDestroyed += OnFormGone;
             forms.Add(f);
@@ -1206,7 +1178,7 @@ class HostContext : ApplicationContext
         if (restarts.Count > 5)
         {
             Log.Write("Duvar kâğıdı penceresi 1 dakikada 5 kereden fazla yok oldu; deneme bırakıldı");
-            MessageBox.Show(I18n.T("errRebuilt") + "\n\n" + I18n.T("errSeeLog", "path", Log.FilePath), "Flowers");
+            MessageBox.Show(I18n.T("errRebuilt") + "\n\n" + I18n.T("errSeeLog", "path", Log.FilePath), "Islands");
             Exit();
             return;
         }
@@ -1261,7 +1233,6 @@ class HostContext : ApplicationContext
         if (aura != null) aura.Tick(settingsWin != null);
         TickIsland();
         CloudSync.Tick(ApplySyncedSettings, PostSyncState);
-        PostSettingsLoad();
         PollAudio();
         if (settingsEvent.WaitOne(0)) OpenSettings();
         if (islandEvent.WaitOne(0)) OpenIsland();

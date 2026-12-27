@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Forest Road</title>
+<title>Islands · Pixel Forest Road</title>
 <!--
   Piksel Orman Yolu: ormanın içindeki virajlı yola yüksekten bakış (video yok, hepsi kod).
   - Sahne metre ölçüsüyle kurulur; zemin, yol, çalılar ve ağaçlar bir kez renk + derinlik + ışık olarak çizilir, gölge yüksekliği yere izdüşürülür
@@ -200,7 +200,7 @@ PIX.run(P, (W, H, _, S) => {
   return (t, dt) => {
     const [cloud, sun, rain, mist, wind] = skyAt(t); wet = wet < 0 ? (rain > .2 ? 1 : 0) : clamp(wet + dt * (rain > .03 ? rain / 45 : -.0035)); const dim = clamp(smooth(.45, .15, sun) + mist * 1.2), g = 1 - sun;
     const U = traffic(t, dt, { wet, rain, dim }); paint(U.items, t % 2560, dim);
-    if (window.flowersRoad && (hum += dt) > .12) { hum = 0; flowersRoad(U.sound, rain); }   // ambient.js: görünen araçlar ve yağmur
+    if (window.islandsRoad && (hum += dt) > .12) { hum = 0; islandsRoad(U.sound, rain); }   // ambient.js: görünen araçlar ve yağmur
     V.draw({ uT: t % 2560, uP: p, uO: [OX, OY], uSO: [SX0, SY0], uSR: [SW, SH], uK: sun * 1.5, uCloud: cloud, uWet: wet, uRain: rain, uMist: mist, uWind: wind, uDim: dim, uSunC: [1.14, 1.03, .82], uAmb: [mix(.4, .56, g), mix(.44, .62, g), mix(.46, .66, g)], uFog: [mix(.62, .5, g), mix(.7, .56, g), mix(.76, .6, g)], uTail: U.tail, uHead: U.head });
     return false;
   };

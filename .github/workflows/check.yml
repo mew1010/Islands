@@ -28,4 +28,4 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File host\build.ps1
       - name: Verify binary
         shell: pwsh
-        run: if (-not (Test-Path host\bin\Flowers.exe)) { throw 'Flowers.exe eksik' }
+        run: if (-not (Test-Path host\bin\Islands.exe)) { throw 'Islands.exe eksik' }

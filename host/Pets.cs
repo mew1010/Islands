@@ -1,6 +1,6 @@
 // Canlılar (Alive): görev çubuğunda yaşayan kedi (PetWindow, Brain), hatırlatmalar, ayar iletileri.
-// Eski Alive.exe'nin kodudur; tepsi, güncelleme, tek örnek ve ayar penceresi artık Flowers'ınkini kullanır (DesktopHost.cs).
-// Ayar sayfası prototype/alive/settings.html; app.html içinde Flowers sayfasıyla yan yana durur, iletiler "app":"alive" ile ayrılır.
+// Eski Alive.exe'nin kodudur; tepsi, güncelleme, tek örnek ve ayar penceresi artık Islands'ınkini kullanır (DesktopHost.cs).
+// Ayar sayfası prototype/alive/settings.html; app.html içinde Islands sayfasıyla yan yana durur, iletiler "app":"alive" ile ayrılır.
 
 using System;
 using System.Collections.Generic;
@@ -10,7 +10,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 
-// %LOCALAPPDATA%\Flowers\alive.json; yalnız tanınan değerler kabul edilir. Dosya yoksa eski Alive.exe'nin settings.json'ı okunur
+// %LOCALAPPDATA%\Islands\alive.json; yalnız tanınan değerler kabul edilir. Dosya yoksa eski Alive.exe'nin settings.json'ı okunur
 static class PetSettings
 {
     static readonly string FilePath = Path.Combine(Log.DataDir, "alive.json");
@@ -264,7 +264,7 @@ class PetHost : IDisposable
         Post("t", "show", "v", !on);
     }
 
-    // Ayar sayfasından gelen iletiler (Windows ile başlat, dil ve güncelleme Flowers'ınkilerdir, burada işlenmez); değerler yalnız tanınan listelerden kabul edilir
+    // Ayar sayfasından gelen iletiler (Windows ile başlat, dil ve güncelleme Islands'ınkilerdir, burada işlenmez); değerler yalnız tanınan listelerden kabul edilir
     // common: ana programın ortak alanları (lang, langEff, autostart, isolated, version)
     public void Handle(Dictionary<string, object> m, Dictionary<string, object> common)
     {

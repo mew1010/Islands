@@ -1,5 +1,5 @@
 // Aura: ekran efektleri (kar, yağmur, yapraklar...). Bütün pencerelerin üstünde, tıklamayı geçiren tek saydam pencere; çizimler AuraFx.cs'te.
-// Ayar sayfası prototype/aura/settings.html; app.html içinde Flowers ve Alive sayfalarıyla yan yana durur, iletiler "app":"aura" ile ayrılır.
+// Ayar sayfası prototype/aura/settings.html; app.html içinde Islands ve Alive sayfalarıyla yan yana durur, iletiler "app":"aura" ile ayrılır.
 // Kapalıyken pencere, tuval ve zamanlayıcı hiç kurulmaz; tam ekran bir uygulama (oyun, video) öndeyken pencere gizlenir ve çizim durur.
 
 using System;
@@ -10,7 +10,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-// %LOCALAPPDATA%\Flowers\aura.json; yalnız tanınan değerler kabul edilir
+// %LOCALAPPDATA%\Islands\aura.json; yalnız tanınan değerler kabul edilir
 static class AuraSettings
 {
     static readonly string FilePath = Path.Combine(Log.DataDir, "aura.json");

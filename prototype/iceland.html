@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Iceland</title>
+<title>Islands · Iceland</title>
 <!--
   İzlanda buzul lagünü teması (saf WebGL2, 2D, her kare doğrudan hesaplanır; üstten bakış)
   - Buz kütleleri (CPU, yalnız simgeler değişince): simgelerin çevresinde Gauss meta-küreleri → buza işaretli uzaklık s; yakın simgeler tek kütlede birleşir
@@ -1478,19 +1478,19 @@ function resize() {
 // Gece kendimiz boyarız (kutup ışıkları yansısın diye); akşam sisi daylight.js'in evresinden
 let night = 0, nightTarget = 0, mist = 0, snow = 0, gust = 0;
 const windOff = [0, 0];
-window.flowersNight = on => { nightTarget = on ? 1 : 0; };
+window.islandsNight = on => { nightTarget = on ? 1 : 0; };
 
 let T0 = performance.now();
 let lastT = 0, frameN = 0;
 const floeBuf = new Float32Array(80), floe2Buf = new Float32Array(80), pengBuf = new Float32Array(64), walkBuf = new Float32Array(96), sealBuf = new Float32Array(16), herdBuf = new Float32Array(32), birdBuf = new Float32Array(32), ringBuf = new Float32Array(16);
 let paused = false, loop;
 function step(now, prev) {
-  if (now - prev < FlowersHost.stepLimit(P.fps, P.cap30)) return false;   // shortcut: 60 kare modu ekran yenileme hızına yuvarlanır
+  if (now - prev < IslandsHost.stepLimit(P.fps, P.cap30)) return false;   // shortcut: 60 kare modu ekran yenileme hızına yuvarlanır
   const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0.03;
   const e = Math.min((now - morphT0) / morphDur, 1);
   curMix = e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
   night += (nightTarget - night) * Math.min(1, dt * 0.5);
-  mist += ((window.flowersPhase === 2 ? 1 : 0) - mist) * Math.min(1, dt * 0.3);
+  mist += ((window.islandsPhase === 2 ? 1 : 0) - mist) * Math.min(1, dt * 0.3);
   stepFloes(dt);
   stepSeals(dt);
   stepPengs(dt);
@@ -1578,12 +1578,12 @@ addEventListener('resize', () => {
 });
 
 /* ---------- Başlatma ---------- */
-FlowersHost.bindContextLoss(cv);
+IslandsHost.bindContextLoss(cv);
 {
   let lastDraw = 0;
-  loop = FlowersHost.createLoop(now => {
+  loop = IslandsHost.createLoop(now => {
     if (step(now, lastDraw)) lastDraw = now;
-  }, null, () => FlowersHost.stepLimit(P.fps, P.cap30));
+  }, null, () => IslandsHost.stepLimit(P.fps, P.cap30));
 }
 resize();
 buildNoiseTex();
@@ -1592,12 +1592,12 @@ loop.start();
 
 /* ======================================================================
    Barındırılan mod: görüntüyü dışarıdan yönetirler
-   - duvar kâğıdı modu (?wallpaper=1): ana program host/Flowers.exe WebView2 ile ileti yollar
+   - duvar kâğıdı modu (?wallpaper=1): ana program host/Islands.exe WebView2 ile ileti yollar
    - önizleme modu (?preview=1): ayar penceresi (settings.html) iframe postMessage ile ileti yollar
    iletiler: icons (gerçek simge dikdörtgenleri, fiziksel piksel) / settings (ayarlar, kısmi) / reset (varsayılan) / pause
    ====================================================================== */
 function applySettings(v) {
-  flowersSun(v.sun);
+  islandsSun(v.sun);
   if (typeof v.res === 'number' && v.res / 100 !== RES) { RES = v.res / 100; sizeCanvas(); if (paused && iconsSeen) draw(performance.now()); }
   if (typeof v.fps === 'number') P.fps = v.fps;
   if (typeof v.cap30 === 'boolean') P.cap30 = v.cap30;
@@ -1608,7 +1608,7 @@ function applySettings(v) {
     if (k === 'lively') life = true;
   }
   if (life) { applyLively(); syncFloes(); syncSeals(); syncPengs(); syncWalkers(); syncBirds(); }
-  flowersDaylight(P.time);
+  islandsDaylight(P.time);
 }
 
 function startHostedMode() {
@@ -1634,13 +1634,13 @@ function startHostedMode() {
     if (m.t !== 'icons') return;
     const k = window.devicePixelRatio || 1;       // fiziksel piksel → CSS pikseli
     icons = m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : [];
-    if (PREVIEW) FlowersHost.drawGhosts(icons);
+    if (PREVIEW) IslandsHost.drawGhosts(icons);
     iconsSeen = true;
     commit(first);                                // ilk seferde buz sudan "büyür"; sonrakilerde kenarlar yumuşakça kayar
     if (first) { curMix = 1; respawnLife(); curMix = 0; first = false; }
     settlePaused();
   };
-  FlowersHost.connect({ preview: PREVIEW, onMessage: handle });
+  IslandsHost.connect({ preview: PREVIEW, onMessage: handle });
 }
 </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Meadow</title>
+<title>Islands · Meadow</title>
 <!--
   Çayır teması (kuş bakışı; saf WebGL2, 2D, her kare doğrudan hesaplanır)
   Üslup: mürekkepli suluboya illüstrasyon — sarı-yeşil çayırda koyu yeşil kısa çizgi öbekleri, üstte iri bulutlar, bulut gölgeleri koyu yeşil lekeler
@@ -873,12 +873,12 @@ function resize() {
 let T0 = performance.now();
 let decorEpoch = 0;                                    // yeni görüntüde (açılış, yeni tohum) bir artar: çevre ayrıntıları yeniden yerleşir
 let night = 0, nightTarget = 0, nightLast = 0;
-window.flowersNight = on => { nightTarget = on ? 1 : 0; };   // daylight.js: geceye CSS filtresi uygulanmaz, rengi burada ayarlanır
+window.islandsNight = on => { nightTarget = on ? 1 : 0; };   // daylight.js: geceye CSS filtresi uygulanmaz, rengi burada ayarlanır
 let lastT = 0, frameN = 0, ptrBoost = 0, boostT = 0;
 let paused = false;                              // ana programdan: öndeki pencere ekranı kapladı → duraklat
 let loop;
 function step(now, prev) {
-  if (now - prev < FlowersHost.stepLimit(P.fps, P.cap30)) return false;   // shortcut: 60 kare modu ekran yenileme hızına yuvarlanır, gerçekte 45-75 olur; kesin olması gerekirse birikmiş zamana göre geçir
+  if (now - prev < IslandsHost.stepLimit(P.fps, P.cap30)) return false;   // shortcut: 60 kare modu ekran yenileme hızına yuvarlanır, gerçekte 45-75 olur; kesin olması gerekirse birikmiş zamana göre geçir
   const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0.03;
   ptrBoost = Math.max(0, ptrBoost - dt * 1.2); boostT += ptrBoost * dt;   // tıklama canlıları bir süre hızlandırır; saat sıçramaz, geri akmaz
   const e = Math.min((now - morphT0) / morphDur, 1);
@@ -976,12 +976,12 @@ addEventListener('resize', () => {
 });
 
 /* ---------- Başlatma ---------- */
-FlowersHost.bindContextLoss(cv);
+IslandsHost.bindContextLoss(cv);
 {
   let lastDraw = 0;
-  loop = FlowersHost.createLoop(now => {
+  loop = IslandsHost.createLoop(now => {
     if (step(now, lastDraw)) lastDraw = now;
-  }, null, () => FlowersHost.stepLimit(P.fps, P.cap30));
+  }, null, () => IslandsHost.stepLimit(P.fps, P.cap30));
 }
 resize();
 buildNoiseTex();
@@ -990,13 +990,13 @@ loop.start();
 
 /* ======================================================================
    Barındırılan mod: görüntüyü dışarıdan yönetirler
-   - duvar kâğıdı modu (?wallpaper=1): ana program host/Flowers.exe WebView2 ile ileti yollar
+   - duvar kâğıdı modu (?wallpaper=1): ana program host/Islands.exe WebView2 ile ileti yollar
    - önizleme modu (?preview=1): ayar penceresi (settings.html) iframe postMessage ile ileti yollar
    iletiler: icons (gerçek simge dikdörtgenleri, fiziksel piksel) / settings (ayarlar, kısmi) / reset (varsayılan) / pause
    ====================================================================== */
 // Ayarları uygula: yalnız panelde olanlar
 function applySettings(v) {
-  flowersSun(v.sun);
+  islandsSun(v.sun);
   if (typeof v.res === 'number' && v.res / 100 !== RES) { RES = v.res / 100; sizeCanvas(); if (paused && iconsSeen) draw(performance.now()); }   // yalnız tuval yeniden boyutlanır; duraklamışken boş kalmasın
   if (typeof v.fps === 'number') P.fps = v.fps;
   if (typeof v.cap30 === 'boolean') P.cap30 = v.cap30;     // genel kare hızı (ana program tercihe göre yollar, tema ayarı değil)
@@ -1006,7 +1006,7 @@ function applySettings(v) {
     P[k] = v[k];
     if (k === 'lively') { P.showCat = P.showFauna = P.showDecor = P.lively > 0 ? 1 : 0; }   // Yok: yalnız çayır; kedi, canlılar ve manzara (patika, gölet, ağaç, taş, çiçek) birlikte gizlenir
   }
-  flowersDaylight(P.time);
+  islandsDaylight(P.time);
 }
 
 function startHostedMode() {
@@ -1028,12 +1028,12 @@ function startHostedMode() {
     if (m.t !== 'icons') return;
     const k = window.devicePixelRatio || 1;       // fiziksel piksel → CSS pikseli
     icons = m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : [];
-    if (PREVIEW) FlowersHost.drawGhosts(icons);
+    if (PREVIEW) IslandsHost.drawGhosts(icons);
     iconsSeen = true;
     commit(first);                                // ilk seferde bulutlar yavaşça büyür; sonrakilerde simgeleri yumuşakça izler
     first = false;
   };
-  FlowersHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
+  IslandsHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
 }
 </script>
 <script src="meadow-cat.js"></script>

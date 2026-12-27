@@ -28,7 +28,7 @@ sealed class IslandWindow : Form
         this.state = state;
         this.onMessage = onMessage;
         Area = area;
-        Text = "Flowers";
+        Text = "Islands";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;

@@ -1,8 +1,8 @@
-// Flowers-Setup.exe: tools/install.ps1'i (main'deki son sürüm) indirip çalıştıran küçük kurulum penceresi.
+// Islands-Setup.exe: tools/install.ps1'i (main'deki son sürüm) indirip çalıştıran küçük kurulum penceresi.
 // Kurulum mantığı install.ps1'dedir; bu yalnız penceresi. Derleme (Windows, .NET Framework csc):
-//   csc /nologo /target:winexe /codepage:65001 /win32manifest:tools\setup\setup.manifest /win32icon:host\Flowers.ico /resource:host\Flowers.ico,Flowers.ico /out:Flowers-Setup.exe tools\setup\Setup.cs
+//   csc /nologo /target:winexe /codepage:65001 /win32manifest:tools\setup\setup.manifest /win32icon:host\Islands.ico /resource:host\Islands.ico,Islands.ico /out:Islands-Setup.exe tools\setup\Setup.cs
 // --auto: düğmeye basmadan kurar, bitince çıkar (çıkış kodu install.ps1'inki; deneme için).
-// FLOWERS_INSTALL_PS1: indirmek yerine bu dosyayı çalıştırır (yalnız deneme için).
+// ISLANDS_INSTALL_PS1: indirmek yerine bu dosyayı çalıştırır (yalnız deneme için).
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 static class Setup
 {
-    const string ScriptUrl = "https://raw.githubusercontent.com/mew1010/Flowers/main/tools/install.ps1";
+    const string ScriptUrl = "https://raw.githubusercontent.com/mew1010/Islands/main/tools/install.ps1";
     static readonly bool Tr = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr";
     static string T(string tr, string en) { return Tr ? tr : en; }
 
@@ -38,14 +38,14 @@ static class Setup
         readonly Button button = new Button();
         readonly Bitmap logo;
         bool running, done;
-        static readonly string LogPath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flowers"), "setup.log");
+        static readonly string LogPath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Islands"), "setup.log");
         public int ExitCode = 1;
 
         public SetupForm(bool auto)
         {
             this.auto = auto;
-            Text = T("Flowers Kurulumu", "Flowers Setup");
-            using (Stream ico = typeof(Setup).Assembly.GetManifestResourceStream("Flowers.ico"))
+            Text = T("Islands Kurulumu", "Islands Setup");
+            using (Stream ico = typeof(Setup).Assembly.GetManifestResourceStream("Islands.ico"))
                 if (ico != null) { Icon = new Icon(ico); logo = IcoPng(ico, 64); }
             Font = new Font("Segoe UI", 9.5f);
             ClientSize = new Size(520, 330);
@@ -55,7 +55,7 @@ static class Setup
 
             var pic = new PictureBox { Location = new Point(20, 18), Size = new Size(48, 48), SizeMode = PictureBoxSizeMode.Zoom };
             pic.Image = logo;
-            var title = new Label { Text = "Flowers", Location = new Point(80, 16), AutoSize = true, Font = new Font("Segoe UI Semilight", 20f) };
+            var title = new Label { Text = "Islands", Location = new Point(80, 16), AutoSize = true, Font = new Font("Segoe UI Semilight", 20f) };
             var sub = new Label { Text = T("Canlı duvar kâğıdı, masaüstü kedisi ve ekran efektleri", "Live wallpaper, desktop cat and screen effects"),
                 Location = new Point(83, 54), AutoSize = true, ForeColor = SystemColors.GrayText };
             status.SetBounds(20, 88, 480, 40);
@@ -130,11 +130,11 @@ static class Setup
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(LogPath));
-                string script = Environment.GetEnvironmentVariable("FLOWERS_INSTALL_PS1");
+                string script = Environment.GetEnvironmentVariable("ISLANDS_INSTALL_PS1");
                 bool temp = string.IsNullOrEmpty(script);
                 if (temp)
                 {
-                    script = Path.Combine(Path.GetTempPath(), "flowers-install-" + Guid.NewGuid().ToString("N") + ".ps1");
+                    script = Path.Combine(Path.GetTempPath(), "islands-install-" + Guid.NewGuid().ToString("N") + ".ps1");
                     ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2
                     using (var wc = new WebClient()) wc.DownloadFile(ScriptUrl, script);
                 }
@@ -155,7 +155,7 @@ static class Setup
                         p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { Append(e.Data); };
                         p.BeginOutputReadLine();
                         p.BeginErrorReadLine();
-                        // süresiz WaitForExit() çıktı akışının kapanmasını da bekler; akışı devralan bir alt süreç (açılan Flowers) olursa hiç bitmez
+                        // süresiz WaitForExit() çıktı akışının kapanmasını da bekler; akışı devralan bir alt süreç (açılan Islands) olursa hiç bitmez
                         while (!p.WaitForExit(500)) { }
                         Thread.Sleep(300);   // son satırlar okunsun
                         code = p.ExitCode;
@@ -176,8 +176,8 @@ static class Setup
             if (code == 0)
             {
                 done = true;
-                status.Text = T("Kuruldu. Flowers açıldı; tepsideki çiçek simgesinden ayarlarına ulaşabilirsin.",
-                    "Installed. Flowers is running; open its settings from the flower icon in the tray.");
+                status.Text = T("Kuruldu. Islands açıldı; ekranın üst ortasındaki adaya tıklayınca menüsü açılır.",
+                    "Installed. Islands is running; click the island at the top centre of the screen to open its menu.");
                 button.Text = T("Kapat", "Close");
             }
             else

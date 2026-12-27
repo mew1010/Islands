@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Ramen Shop</title>
+<title>Islands · Pixel Ramen Shop</title>
 <!--
   Piksel Ramen Dükkânı: yağmurlu gecede dar bir ara sokakta küçük, sıcak bir ramen tezgâhı (video yok, hepsi kod).
   - Sahne metre ölçüsüyle kurulur: malzeme + yüzey yönü + derinlik bir kez çizilir, her ışığın gölgesi açılışta ışın izlenerek pişirilir
@@ -420,7 +420,7 @@ PIX.run(P, (W, H, _, S) => {
 
   /* ================= Benzetim: her kişi bir üreteçtir; her karede bir adım ilerler (DT) ================= */
   const still = location.search.includes('still'); let rs = still ? 11 : Math.random() * 1e9 | 0; const rnd = () => hash(rs++, 7, 5), pick = a => a[rnd() * a.length | 0], rr = (a, b) => a + (b - a) * rnd();
-  const W0 = still ? .35 : Math.random() * 500; let DT = 0, rain = .6, runoff = .6, gust = .3, quiet = true, lock = null; const snd = (n, ...a) => { const f = window.flowersRamen; if (f && f[n] && !quiet) f[n](...a); }, panOf = x => clamp((sX(x, 0) / W - .5) * 1.5, -.8, .8);
+  const W0 = still ? .35 : Math.random() * 500; let DT = 0, rain = .6, runoff = .6, gust = .3, quiet = true, lock = null; const snd = (n, ...a) => { const f = window.islandsRamen; if (f && f[n] && !quiet) f[n](...a); }, panOf = x => clamp((sX(x, 0) / W - .5) * 1.5, -.8, .8);
   const edge = (y, e) => CX + ((e > 0 ? W : 0) - OX) / F * (y + D) + e * .75, near = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }, ease = t => t * t * (3 - 2 * t);
   const FRONT = -Math.PI / 2, BACK = Math.PI / 2, CHY = .66;                     // sokağa ve arkaya bakış; ustanın durduğu çizgi
   const wait = function* (T, fn) { let t = 0; while (t < T) { t += DT; if (fn) fn(Math.min(1, t / T), t); yield; } }, until = function* (f, T = 1e9) { let t = 0; while (!f() && t < T) { t += DT; yield; } };
@@ -613,7 +613,7 @@ PIX.run(P, (W, H, _, S) => {
   if (!still) for (let i = 0, n = 60 + Math.random() * 240; i < n * 20; i++) step(i / 20, .05); else { const n = +new URLSearchParams(location.search).get('t') || 0; for (let i = 0; i < n * 20; i++) step(i / 20, .05); }   // tezgâh dolu başlasın; sınamada t anına kadar yürütülür
   quiet = false; CH.last = -9; if (still) window.ramen = { ppl, chef, ST, LD, CL, TAP, PNL, SEATS, BWL, orders, CAT, SM, PT3, DR, TR, T, SLOT, step, get lock() { return lock; }, get rain() { return rain; }, set rain(v) { rain = v; } };
   return (t, dt) => {
-    window.flowersPhase = 3; dt = Math.min(.1, dt); if (dt > 0) step(t, dt); TZ.set(ZB); TA.fill(0); dx0 = W; dx1 = 0; live = true;
+    window.islandsPhase = 3; dt = Math.min(.1, dt); if (dt > 0) step(t, dt); TZ.set(ZB); TA.fill(0); dx0 = W; dx1 = 0; live = true;
     noren(t); LAN.forEach((o, i) => lantern(o, .02 * Math.sin(t * 1.9 + i * 2) + (gust - .3) * .16 + .05 * gust * Math.sin(t * 2.5 + i))); chime(t); lucky(t); trainDraw(); drawChef(t); for (const o of ppl) drawMan(o, t); for (const b of BWL) bowl(b.p[0], b.p[1], b.p[2], b); if (!CAT.away) cat(CAT, t);
     SLOT.forEach((m, i) => { if (m) umbrella(slotAt(i), [(i - 2) * .02, .02, -1], 0, m, false); }); for (const s of SEATS) { if (s.glass) { const g = s.glass === 2 && s.o ? s.o.hL : [s.x - .17, -.19, CZ]; cyl(g[0], g[1] - (s.glass === 2 ? .03 : 0), g[2] - (s.glass === 2 ? .04 : 0), g[2] + (s.glass === 2 ? .05 : .09), .028, .034, (u, v) => { FM = M.vinyl; FL = .75 + .4 * Math.exp(-(((u + .4) / .2) ** 2)); }, (u, v) => { FM = M.vinyl; FL = 1; }); } }
     if (FISH.on && (CAT.act !== 'eat' || CAT.t > 1)) ell(FISH.p[0], FISH.p[1], FISH.p[2] + .015, .035, .02, .014, .1, M.fish, 1); for (const q of PT3) ball(q.p[0], q.p[1], q.p[2], q.q, q.m, .9); for (const q of DR) limb([q.x, q.y, q.z], [q.x, q.y, q.z + .012 + q.v * .009], .004, .003, M.water, .38);

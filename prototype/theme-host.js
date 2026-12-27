@@ -95,5 +95,5 @@
     return host;
   }
 
-  window.FlowersHost = { stepLimit, bindContextLoss, drawGhosts, frameClock, createLoop, connect };
+  window.IslandsHost = { stepLimit, bindContextLoss, drawGhosts, frameClock, createLoop, connect };
 })();

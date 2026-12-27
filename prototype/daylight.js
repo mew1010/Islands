@@ -41,22 +41,22 @@
     const cv = document.getElementById('art'), now = new Date();
     const elev = !mode && sun ? elevation(now, sun[0], sun[1]) : null;
     const phase = mode || (elev !== null ? phaseOfSun(elev) : phaseOf(now.getHours() + now.getMinutes() / 60));
-    window.flowersPhase = phase;                               // ambient.js: gece sesleri
-    // flowersNight tanımlayan temalar geceyi kendisi boyar (ışıklar, ateş böcekleri yansın diye); burada gece filtresi uygulanmaz
-    const own = typeof window.flowersNight === 'function';
+    window.islandsPhase = phase;                               // ambient.js: gece sesleri
+    // islandsNight tanımlayan temalar geceyi kendisi boyar (ışıklar, ateş böcekleri yansın diye); burada gece filtresi uygulanmaz
+    const own = typeof window.islandsNight === 'function';
     if (own && phase === 3) cv.style.filter = 'none';
     else if (elev !== null && !own) cv.style.filter = smoothFilter(elev);
     else if (elev !== null && own) cv.style.filter = elev >= 8 ? 'none' : smoothFilter(Math.max(elev, 1));
     else cv.style.filter = phase === 1 ? 'none' : FILTERS[phase];
-    if (own) window.flowersNight(phase === 3);
+    if (own) window.islandsNight(phase === 3);
   }
-  window.flowersSeason = () => seasonOf(new Date().getMonth(), !!sun && sun[0] < 0);
-  window.flowersSun = s => {                                 // iletide konum yoksa eldeki kalır
+  window.islandsSeason = () => seasonOf(new Date().getMonth(), !!sun && sun[0] < 0);
+  window.islandsSun = s => {                                 // iletide konum yoksa eldeki kalır
     if (!Array.isArray(s) || String(s) === String(sun)) return;
     sun = s;
     if (!mode) apply();
   };
-  window.flowersDaylight = m => {
+  window.islandsDaylight = m => {
     if (m === mode || !FILTERS.hasOwnProperty(m)) return;
     mode = m;
     document.getElementById('art').style.transition = 'filter 2s';

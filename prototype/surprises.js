@@ -51,8 +51,8 @@
       [{ transform: `translate(${x0}px,${y0}px)` }, { transform: `translate(${x1}px,${y1}px)` }], Math.hypot(x1 - x0, y1 - y0) / 95 * 1000);
   }
 
-  const night = () => window.flowersPhase === 3;
-  window.flowersSurprise = kind => (kind || (night() ? 'star' : 'flock')) === 'star' ? star() : flock();   // dışarıdan çağrı: sınama
+  const night = () => window.islandsPhase === 3;
+  window.islandsSurprise = kind => (kind || (night() ? 'star' : 'flock')) === 'star' ? star() : flock();   // dışarıdan çağrı: sınama
   const host = window.chrome && window.chrome.webview;
   if (!host || new URLSearchParams(location.search).has('preview')) return;   // yalnız duvar kâğıdında kendiliğinden
   host.addEventListener('message', e => {
@@ -63,7 +63,7 @@
     if (typeof m.v?.showFauna === 'number') fauna = m.v.showFauna === 1;
   });
   const wait = (a, b) => setTimeout(() => {
-    if (!paused && !document.hidden && (night() || fauna)) window.flowersSurprise();
+    if (!paused && !document.hidden && (night() || fauna)) window.islandsSurprise();
     wait(4, 10);
   }, rand(a, b) * 60000);                                                     // dakika
   wait(2, 6);

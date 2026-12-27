@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Christmas Roundabout</title>
+<title>Islands · Pixel Christmas Roundabout</title>
 <!--
   Piksel Noel Kavşağı: karlı bir kasabada, ortasında ışıklı çam olan göbekli kavşak (video yok, hepsi kod). Hep gecedir.
   - Sahne metre ölçüsüyle kurulur: zemin, evler, duvarlar ve ağaçlar bir kez renk + derinlik olarak çizilir; sokak lambası ve vitrin ışıkları gölgesiyle birlikte bir ışık haritasına işlenir
@@ -249,7 +249,7 @@ PIX.run(P, (W, H, _, S) => {
   const drive = KAVSAK.traffic({ W, H, p, sP, OX, OY }); let hum = 0;
   return (t, dt) => {
     const u = t % 2560, U = drive(u, dt); paint(U.items, u, 1); shine(U.glow);
-    if (window.flowersRoad && (hum += dt) > .12) { hum = 0; flowersRoad(U.sound, 0); }                                               // ambient.js: görünen araçlar
+    if (window.islandsRoad && (hum += dt) > .12) { hum = 0; islandsRoad(U.sound, 0); }                                               // ambient.js: görünen araçlar
     V.draw({ uT: u, uP: p, uO: [OX, OY], uSnow: .3 + .5 * smooth(.25, .8, noise(t / 190, 3, 80)) });
     return false;
   };

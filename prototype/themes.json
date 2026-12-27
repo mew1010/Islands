@@ -543,47 +543,6 @@
       "thumb": "radial-gradient(circle at 30% 35%, #ffd36b 0 4%, transparent 5%), radial-gradient(circle at 62% 64%, #ffd36b 0 4%, transparent 5%), radial-gradient(circle at 78% 30%, #8fd0ff 0 4%, transparent 5%), linear-gradient(160deg, #2c3a66, #0b1026)"
     },
     {
-      "id": "fireplace",
-      "cat": "cozy",
-      "name": "Fireplace",
-      "desc": "A real crackling fire filmed in 1440p. Downloaded once the first time you pick it, then plays offline",
-      "page": "fireplace.html",
-      "bg": "#120905",
-      "accent": "#ff9547",
-      "video": "https://github.com/mew1010/Flowers/releases/download/videos/fireplace.mp4",
-      "mb": 181,
-      "status": "ready",
-      "thumb": "url(thumbs/fireplace.webp?v=d78c59435d) center / cover no-repeat, linear-gradient(180deg, #2a1810 0%, #120905 100%)"
-    },
-    {
-      "id": "waterfall",
-      "cat": "cozy",
-      "name": "Waterfall",
-      "desc": "Water pouring over mossy rocks into a green forest pool, filmed in 1440p. Downloaded once the first time you pick it, then plays offline",
-      "page": "waterfall.html",
-      "bg": "#0d1a12",
-      "accent": "#5cd18c",
-      "gain": 0.6,
-      "video": "https://github.com/mew1010/Flowers/releases/download/videos/Waterfall.mp4",
-      "mb": 74,
-      "status": "ready",
-      "thumb": "url(thumbs/waterfall.webp?v=c0c69f280e) center / cover no-repeat, linear-gradient(180deg, #2f5a3a 0%, #0d1a12 100%)"
-    },
-    {
-      "id": "autumnriver",
-      "cat": "cozy",
-      "name": "Autumn River",
-      "desc": "A clear stream running through a golden autumn forest, filmed in 1440p. Downloaded once the first time you pick it, then plays offline",
-      "page": "autumnriver.html",
-      "bg": "#1a1208",
-      "accent": "#f0a94a",
-      "gain": 0.8,
-      "video": "https://github.com/mew1010/Flowers/releases/download/videos/AutumnRiver.mp4",
-      "mb": 81,
-      "status": "ready",
-      "thumb": "url(thumbs/autumnriver.webp?v=41bff93d4e) center / cover no-repeat, linear-gradient(180deg, #b7772a 0%, #1a1208 100%)"
-    },
-    {
       "id": "pixeltrain",
       "cat": "cozy",
       "name": "Train Journey",

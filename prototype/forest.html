@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Forest</title>
+<title>Islands · Forest</title>
 <!--
   Orman teması (saf WebGL2, 2D)
   - Alan (CPU, yalnız simgeler değişince hesaplanır): açıklığın sınırına uzaklık s (<0 simgelerin çevresindeki açıklık, >0 orman)
@@ -511,7 +511,7 @@ const SEASONS = [
     tree: ['#41706a', '#33606a', '#557f77', '#3a5c76', '#32544e', '#5c8d89', '#8fa9b8', '#a7bdc8', '#7d99a9', '#6a8a9d', '#b5c8d1', '#6f9488'],
     ground: [[.76, .83, .90], [.68, .77, .86], [.64, .74, .82], [.55, .67, .77], [.52, .63, .74], [1, 1, 1], [1, 1, 1]] },
 ];
-const seasonNow = () => SEASONS[P.season === 4 ? flowersSeason() : P.season] || SEASONS[1];   // 4 = takvime uyar
+const seasonNow = () => SEASONS[P.season === 4 ? islandsSeason() : P.season] || SEASONS[1];   // 4 = takvime uyar
 let atlasSeason;                                  // ağaçlar ve zemin aynı mevsimden boyanır
 const CELL_TW = 80, CELL_TH = 120, FOOT_X = 40, FOOT_Y = 108, ATLAS_W = CELL_TW * 6, ATLAS_H = CELL_TH * Math.ceil(KINDS.length / 6);
 
@@ -925,9 +925,9 @@ let lastT = 0, frameN = 0;
 let paused = false, loop;                              // ana programdan: öndeki pencere ekranı kapladı → duraklat
 let curMix = 1;
 let nightK = 0, nightOn = false;
-window.flowersNight = on => { nightOn = on; };    // daylight.js: bu tema geceyi kendisi boyar
+window.islandsNight = on => { nightOn = on; };    // daylight.js: bu tema geceyi kendisi boyar
 function step(now, prev) {
-  if (now - prev < FlowersHost.stepLimit(P.fps, P.cap30)) return false;   // shortcut: 60 kare modu ekran yenileme hızına yuvarlanır, gerçekte 45-75 olur; kesin olması gerekirse birikmiş zamana göre geçir
+  if (now - prev < IslandsHost.stepLimit(P.fps, P.cap30)) return false;   // shortcut: 60 kare modu ekran yenileme hızına yuvarlanır, gerçekte 45-75 olur; kesin olması gerekirse birikmiş zamana göre geçir
   const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0.03;
   const e = Math.min((now - morphT0) / morphDur, 1);
   curMix = e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
@@ -1000,12 +1000,12 @@ addEventListener('resize', () => {
 });
 
 /* ---------- Başlatma ---------- */
-FlowersHost.bindContextLoss(cv);
+IslandsHost.bindContextLoss(cv);
 {
   let lastDraw = 0;
-  loop = FlowersHost.createLoop(now => {
+  loop = IslandsHost.createLoop(now => {
     if (step(now, lastDraw)) lastDraw = now;
-  }, null, () => FlowersHost.stepLimit(P.fps, P.cap30));
+  }, null, () => IslandsHost.stepLimit(P.fps, P.cap30));
 }
 let atlasTex = makeTreeAtlas();
 setInterval(() => { if (seasonNow() !== atlasSeason) applyLook('season'); }, 36e5);   // shortcut: ay dönümünde en geç 1 saat gecikir
@@ -1019,13 +1019,13 @@ loop.start();
 
 /* ======================================================================
    Barındırılan mod: görüntüyü dışarıdan yönetirler
-   - duvar kâğıdı modu (?wallpaper=1): ana program host/Flowers.exe WebView2 ile ileti yollar
+   - duvar kâğıdı modu (?wallpaper=1): ana program host/Islands.exe WebView2 ile ileti yollar
    - önizleme modu (?preview=1): ayar penceresi (settings.html) iframe postMessage ile ileti yollar
    iletiler: icons (gerçek simge dikdörtgenleri, fiziksel piksel) / settings (ayarlar, kısmi) / reset (varsayılan) / pause
    ====================================================================== */
 // Ayarları uygula: yalnız bilinen anahtarlar; açıklık boyutu arazi alanını yeniden hesaplatır, kuş sayısı artar ya da azalır
 function applySettings(v) {
-  flowersSun(v.sun);                              // mevsimden önce: yarımküre bilinsin
+  islandsSun(v.sun);                              // mevsimden önce: yarımküre bilinsin
   if (typeof v.res === 'number' && v.res / 100 !== RES) { RES = v.res / 100; sizeCanvas(); if (paused && iconsSeen) draw(performance.now()); }   // yalnız tuval yeniden boyutlanır; duraklamışken boş kalmasın
   if (typeof v.fps === 'number') P.fps = v.fps;
   if (typeof v.cap30 === 'boolean') P.cap30 = v.cap30;     // genel kare hızı (ana program tercihe göre yollar, tema ayarı değil)
@@ -1038,7 +1038,7 @@ function applySettings(v) {
   }
   if (field && FB) refresh();
   if (bird) syncBirds();
-  flowersDaylight(P.time);                        // duraklamışken çizilen kare gece boyasını da alsın
+  islandsDaylight(P.time);                        // duraklamışken çizilen kare gece boyasını da alsın
   if (paused && iconsSeen) { settleNow(); ForestLife.frame(0, nightK, true); }
 }
 
@@ -1081,14 +1081,14 @@ function startHostedMode() {
     if (m.t !== 'icons') return;
     const k = window.devicePixelRatio || 1;       // fiziksel piksel → CSS pikseli
     icons = m.vis ? m.r.map(([l, t, r, b]) => ({ x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k })) : [];
-    if (PREVIEW) FlowersHost.drawGhosts(icons);
+    if (PREVIEW) IslandsHost.drawGhosts(icons);
     iconsSeen = true;
     commit(first);                                // ilk seferde ağaçlar çayırdan büyür; sonrakilerde açıklık yumuşakça kayar
     if (first) ForestLife.reset(); else ForestLife.setLively(P.lively);
     first = false;
     settlePaused();
   };
-  FlowersHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
+  IslandsHost.connect({ preview: PREVIEW, wantPointer: true, onMessage: handle });
 }
 </script>
 </body>

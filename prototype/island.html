@@ -3,14 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Ada</title>
+<title>Islands</title>
 <!--
-  Ada: ekranın üst ortasında duran küçük siyah hap. Çiçeğe basınca aynı hap tema menüsüne açılır.
-  - Temalar themes.json'dan, adları i18n'den gelir; yalnız hazır temalar listelenir, ambiyans videoları konmaz
+  Ada: ekranın üst ortasında duran küçük siyah hap. Basınca aynı hap menüye açılır.
+  - Dört sekme: İnteraktif ve Piksel (themes.json), Alive (hayvan türleri), Aura (efektler). Adlar ve sıra i18n'den gelir
+  - Çark: dil, Windows ile başlatma, güncelleme, sürüm yenilikleri, hesap ve eşitleme
   - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
-      gönderilen: hello, area {open,w,h} (tıklanabilir alan), theme {id}, sound / play / alive / aura {v}, settings
-      alınan: state {lang,theme,sound,play,alive,aura}, open {v}, area (boyu yeniden bildir)
-  - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive ve Aura düğmeleri yalnız görünür
+      gönderilen: hello, area {open,w,h} (tıklanabilir alan), theme {id}, sound / play / alive / aura {v}, pet / effect {id} (kapalıysa açar),
+                  lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut
+      alınan: state {lang,theme,sound,play,alive,aura,pet,coat,kitten,effect,autostart,isolated,version,update {version,status,error,percent},sync},
+              open {v}, area (boyu yeniden bildir)
+  - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive, Aura ve çarktaki düğmeler yalnız görünür
   - ?lang=tr|en dili, ?theme=<id> önizlemenin açılış temasını seçer
 -->
 <style>
@@ -46,57 +49,96 @@
   #panel { position: absolute; top: 0; left: 50%; width: 580px; translate: -50% 0; opacity: 0; transition: opacity .12s; }
   .open #panel { opacity: 1; transition: opacity .22s .1s; }
 
-  header { display: flex; align-items: center; justify-content: space-between; height: 50px; margin: 0 20px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
-  h1 { margin: 0; font-size: 14px; font-weight: 600; }
-  #acts { display: flex; gap: 6px; }
+  header { display: flex; align-items: center; justify-content: space-between; height: 50px; margin: 0 20px 0 14px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
+  #tabs, #acts { display: flex; gap: 4px; }
+  #tabs button { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px 0 8px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #a3aba8; transition: color .15s, background-color .2s; }
+  #tabs svg { width: 19px; height: 19px; flex: none; }
+  #tabs button:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+  #tabs [aria-pressed="true"] { color: #fff; background: rgba(255, 255, 255, .12); }
   #acts button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #e3e8e6; transition: color .15s, background-color .2s; }
   #acts button:hover { background: rgba(255, 255, 255, .09); }
-  #acts svg { width: 18px; height: 18px; transition: filter .25s, opacity .25s; }
-  #acts .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #acts svg { width: 18px; height: 18px; }
+  .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #sound[aria-pressed="false"], #play[aria-pressed="false"] { color: #949c99; }
+  #gear[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
   [aria-pressed="true"] > .line .off, [aria-pressed="false"] > .line .on { display: none; }
-  #alive[aria-pressed="false"] svg, #aura[aria-pressed="false"] svg { filter: grayscale(1); opacity: .5; }
 
   #scroll { max-height: 304px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }   /* alttan yarım görünen sıra kaydırılabildiğini gösterir */
   #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 10px; padding: 14px 20px 18px; }
-  h2 { grid-column: 1 / -1; margin: 0; font-size: 12px; font-weight: 600; color: #cfd6d3; }
-  .theme + h2 { margin-top: 8px; }
-  .theme { text-align: left; border-radius: 10px; min-width: 0; animation: pop .28s both cubic-bezier(.3, .9, .35, 1); }
+  .card { text-align: left; border-radius: 10px; min-width: 0; animation: pop .28s both cubic-bezier(.3, .9, .35, 1); }
   @keyframes pop { from { opacity: 0; scale: .94; } }
   .thumb { display: block; aspect-ratio: 16 / 10; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); transition: box-shadow .2s, filter .2s; }
-  .theme:hover .thumb { filter: brightness(1.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
-  .theme[aria-pressed="true"] .thumb { box-shadow: 0 0 0 2px #080b0a, 0 0 0 4px var(--accent), 0 0 18px 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .pet .thumb { background: radial-gradient(90% 40% at 50% 96%, #33453d, transparent), linear-gradient(#1b2421, #232e2a); }
+  .thumb img { display: block; width: 100%; height: 100%; }
+  .card:hover .thumb { filter: brightness(1.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+  .card[aria-pressed="true"] .thumb { box-shadow: 0 0 0 2px #080b0a, 0 0 0 4px var(--accent), 0 0 18px 2px color-mix(in srgb, var(--accent) 45%, transparent); }
   .name { display: block; margin: 6px 2px 0; font-size: 11.5px; color: #aab2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .theme:hover .name, .theme[aria-pressed="true"] .name { color: #fff; }
-  @media (max-width: 600px) { #panel { width: calc(100vw - 16px); } #grid { grid-template-columns: repeat(3, 1fr); } #acts { gap: 0; } }
+  .card:hover .name, .card[aria-pressed="true"] .name { color: #fff; }
+
+  /* Çark menüsü ve Alive / Aura sekmesinin açma satırı */
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; text-align: left; }
+  .row + .row { border-top: 1px solid rgba(255, 255, 255, .07); }
+  #grid .row { grid-column: 1 / -1; min-height: 24px; }
+  #grid[hidden] { display: none; }
+  #cfg { padding: 4px 20px 10px; }
+  .txt { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; }
+  .txt small { display: block; font-size: 11.5px; font-weight: 400; color: #9aa3a0; overflow-wrap: anywhere; }
+  .btn { flex: none; min-height: 28px; padding: 0 12px; border-radius: 9px; background: rgba(255, 255, 255, .1); font-size: 12px; font-weight: 600; transition: background-color .2s; }
+  .btn:hover:enabled { background: rgba(255, 255, 255, .18); }
+  .btn.hot { background: var(--accent); color: #06110e; }
+  .btn:disabled { cursor: default; color: #9aa3a0; }
+  .btn.busy { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent) var(--p), rgba(255, 255, 255, .1) var(--p)); color: #fff; }
+  .flag { width: 34px; height: 24px; border-radius: 6px; overflow: hidden; opacity: .55; transition: opacity .2s; }
+  .flag svg { display: block; width: 100%; height: 100%; }
+  .flag:hover, .flag[aria-pressed="true"] { opacity: 1; }
+  .flag[aria-pressed="true"] { box-shadow: 0 0 0 2px #080b0a, 0 0 0 4px var(--accent); }
+  .sw { flex: none; width: 38px; height: 22px; padding: 3px; border-radius: 11px; background: rgba(255, 255, 255, .18); transition: background-color .2s; }
+  .sw::after { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: translate .2s; }
+  .sw[aria-checked="true"] { background: var(--accent); }
+  .sw[aria-checked="true"]::after { translate: 16px 0; }
+  .sw:disabled { opacity: .4; cursor: default; }
+  .face { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+  .chev { width: 16px; height: 16px; color: #9aa3a0; transition: rotate .2s; }
+  [aria-expanded="true"] > .chev { rotate: 90deg; }
+  #notes { margin: 0; padding: 0 0 8px; list-style: none; font-size: 12px; color: #c3cac7; }
+  #notes li { padding: 2px 0 2px 16px; position: relative; }
+  #notes li:not(.ver)::before { content: "•"; position: absolute; left: 4px; color: #7c8582; }
+  #notes li.top::before { content: "★"; left: 1px; color: #ffc94d; }
+  #notes .ver { padding: 6px 0 2px; font-weight: 600; color: #fff; }
+  @media (max-width: 600px) { #panel { width: calc(100vw - 16px); } #grid { grid-template-columns: repeat(3, 1fr); } #tabs button { padding: 0 8px; } #tabs span { display: none; } }
   @media (prefers-reduced-motion: reduce) { *, #isle, #isle.open { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <div id="isle">
-  <button type="button" id="pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="gFl" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#ffc2dc"/><stop offset="1" stop-color="#ff5d9e"/></radialGradient><radialGradient id="gFc" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff2a8"/><stop offset="1" stop-color="#ffb81f"/></radialGradient></defs><g fill="url(#gFl)" stroke="#d93a7d" stroke-width=".6"><circle cx="12" cy="6.2" r="3.9"/><circle cx="17.9" cy="10.5" r="3.9"/><circle cx="15.7" cy="17.4" r="3.9"/><circle cx="8.3" cy="17.4" r="3.9"/><circle cx="6.1" cy="10.5" r="3.9"/></g><circle cx="12" cy="12.2" r="3.2" fill="url(#gFc)" stroke="#e08a00" stroke-width=".6"/></svg><span id="pillName"></span></button>
-  <section id="panel" role="dialog" aria-labelledby="title" inert>
-    <header><h1 id="title"></h1><div id="acts">
+  <button type="button" id="pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9be8"/><stop offset="1" stop-color="#bdf0ff"/></linearGradient><linearGradient id="gSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fd6cf"/><stop offset="1" stop-color="#0b6f9c"/></linearGradient><clipPath id="cIsl"><circle cx="12" cy="12" r="11.4"/></clipPath></defs><g clip-path="url(#cIsl)"><path fill="url(#gSky)" d="M0 0h24v17H0z"/><circle cx="6.3" cy="8" r="2.500" fill="#ffd95a"/><path fill="url(#gSea)" d="M0 15.800h24V24H0z"/><path fill="#f7dc9a" d="M3.600 17.800C6 14.900 9 13.900 12.300 13.900s6.300 1.200 8.100 3.900c-4 1.500-12.600 1.500-16.800 0z"/><path fill="none" stroke="#8a5a2f" stroke-width="1.500" stroke-linecap="round" d="M11.700 14.900c.2-2.900.8-5.200 2.200-7.300"/><g fill="#23a455" stroke="#136b36" stroke-width=".35" stroke-linejoin="round"><path d="M14 7.700C11.700 5.300 9 5.500 7.300 8.200c2.300-1 4.300-1 6.700-.5z"/><path d="M14 7.700c-.6-3 .8-4.900 3.600-5.200-1.300 1.400-2.200 2.900-3.600 5.200z"/><path d="M14 7.700c2-2.500 5-2.600 6.900.2-2.500-.8-4.500-.8-6.900-.2z"/><path d="M14 7.700c-2.700.2-4.200 1.900-4 4.700 1-2 2.200-3.200 4-4.700z"/><path d="M14 7.700c2.700.3 4.200 2.200 3.700 5-.9-2.200-2-3.500-3.700-5z"/></g></g></svg><span id="pillName"></span></button>
+  <section id="panel" role="dialog" aria-label="Islands" inert>
+    <header><nav id="tabs">
+      <button type="button" data-tab="interactive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gHa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cfe4ff"/></linearGradient></defs><g fill="none" stroke="#4fb8ff" stroke-width="1.7" stroke-linecap="round"><path d="M5.6 11.6a5.2 5.2 0 1 1 8.800-3.200"/><path d="M3 13.800A8.700 8.700 0 1 1 17.900 8" opacity=".45"/></g><path d="M8.700 7.900 20.300 13l-5 1.700-2.200 4.900z" fill="url(#gHa)" stroke="#2f6fb5" stroke-width=".9" stroke-linejoin="round"/></svg><span></span></button>
+      <button type="button" data-tab="pixel"><svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path fill="#33447f" d="M3 3h18v18H3z"/><path fill="#ffd34d" d="M14 5h4v1h1v4h-1v1h-4v-1h-1V6h1z"/><path fill="#8fa6e8" d="M8 9h2v2h2v2h2v2h2v3H3v-5h1v-2h2z"/><path fill="#fff" d="M8 9h2v2h1v1H7v-1h1z"/><path fill="#46c46b" d="M3 16h4v-1h5v1h5v-1h4v6H3z"/><path fill="#2b8f4a" d="M3 19h6v-1h5v1h7v2H3z"/></svg><span></span></button>
+      <button type="button" data-tab="alive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gCt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6b"/><stop offset="1" stop-color="#f58a2a"/></linearGradient></defs><g fill="url(#gCt)" stroke="#b85a10" stroke-width=".7" stroke-linejoin="round"><path d="M3.6 2.8 10 7.4 4 12.6Z"/><path d="M20.4 2.8 14 7.4 20 12.6Z"/><ellipse cx="12" cy="14" rx="9" ry="7.9"/></g><path d="M5.3 5.6 8.4 7.9 5.4 10.4ZM18.7 5.6 15.6 7.9 18.6 10.4Z" fill="#ffb3c4"/><path d="M12 7.6v2.4M9.6 8.2l.5 1.8M14.4 8.2l-.5 1.8" stroke="#c4601a" stroke-width=".9" stroke-linecap="round"/><ellipse cx="12" cy="17.4" rx="3.9" ry="2.8" fill="#fff0d6"/><g fill="#2b1708"><ellipse cx="8.3" cy="13.2" rx="1.35" ry="1.8"/><ellipse cx="15.7" cy="13.2" rx="1.35" ry="1.8"/></g><g fill="#fff"><circle cx="8.8" cy="12.5" r=".5"/><circle cx="16.2" cy="12.5" r=".5"/></g><path d="M10.9 15.9h2.2l-1.1 1.3Z" fill="#ff6f8d"/><path d="M12 17.2v.9M12 18.1c-.6.7-1.4.7-2 .2M12 18.1c.6.7 1.4.7 2 .2" fill="none" stroke="#7a3d12" stroke-width=".6" stroke-linecap="round"/></svg><span>Alive</span></button>
+      <button type="button" data-tab="aura"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gAu" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#d6f5ff"/><stop offset="1" stop-color="#4fb4ec"/></linearGradient></defs><g fill="none" stroke="url(#gAu)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.4 4.6 12 7l2.6-2.4M9.4 19.4 12 17l2.6 2.4M4.1 11.2l3.4-.4-.9-3.3M19.9 12.8l-3.4.4.9 3.3M4.1 12.8l3.4.4-.9 3.3M19.9 11.2l-3.4-.4.9-3.3"/></g></svg><span>Aura</span></button>
+    </nav><div id="acts">
       <button type="button" id="sound"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
       <button type="button" id="play"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path class="on" d="M8.5 6v12M15.5 6v12" stroke-width="3.2"/><path class="off" d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
-      <button type="button" id="alive" title="Alive" aria-label="Alive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gCt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6b"/><stop offset="1" stop-color="#f58a2a"/></linearGradient></defs><g fill="url(#gCt)" stroke="#b85a10" stroke-width=".7" stroke-linejoin="round"><path d="M3.6 2.8 10 7.4 4 12.6Z"/><path d="M20.4 2.8 14 7.4 20 12.6Z"/><ellipse cx="12" cy="14" rx="9" ry="7.9"/></g><path d="M5.3 5.6 8.4 7.9 5.4 10.4ZM18.7 5.6 15.6 7.9 18.6 10.4Z" fill="#ffb3c4"/><path d="M12 7.6v2.4M9.6 8.2l.5 1.8M14.4 8.2l-.5 1.8" stroke="#c4601a" stroke-width=".9" stroke-linecap="round"/><ellipse cx="12" cy="17.4" rx="3.9" ry="2.8" fill="#fff0d6"/><g fill="#2b1708"><ellipse cx="8.3" cy="13.2" rx="1.35" ry="1.8"/><ellipse cx="15.7" cy="13.2" rx="1.35" ry="1.8"/></g><g fill="#fff"><circle cx="8.8" cy="12.5" r=".5"/><circle cx="16.2" cy="12.5" r=".5"/></g><path d="M10.9 15.9h2.2l-1.1 1.3Z" fill="#ff6f8d"/><path d="M12 17.2v.9M12 18.1c-.6.7-1.4.7-2 .2M12 18.1c.6.7 1.4.7 2 .2" fill="none" stroke="#7a3d12" stroke-width=".6" stroke-linecap="round"/></svg></button>
-      <button type="button" id="aura" title="Aura" aria-label="Aura"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gAu" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#d6f5ff"/><stop offset="1" stop-color="#4fb4ec"/></linearGradient></defs><g fill="none" stroke="url(#gAu)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.4 4.6 12 7l2.6-2.4M9.4 19.4 12 17l2.6 2.4M4.1 11.2l3.4-.4-.9-3.3M19.9 12.8l-3.4.4.9 3.3M4.1 12.8l3.4.4-.9 3.3M19.9 11.2l-3.4-.4.9-3.3"/></g></svg></button>
-      <button type="button" id="settings"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
+      <button type="button" id="gear"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
     </div></header>
-    <div id="scroll"><div id="grid"></div></div>
+    <div id="scroll"><div id="grid"></div><div id="cfg" hidden></div></div>
   </section>
 </div>
 <script>
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
-// Menünün bölümleri, ayar sayfasındakiyle aynı
-const SECS = [['collectionTitle', t => t.cat !== 'cozy'], ['pixelTitle', t => t.cat === 'cozy']];
-const host = window.chrome?.webview, send = (t, o) => host.postMessage(JSON.stringify({ t, ...o }));
-const on = { sound: false, play: true, alive: false, aura: false };
-let all, themes, ui, names, theme, areaTimer;   // all: ambiyans videoları da; programda seçili tema onlardan biri olabilir
+const host = window.chrome?.webview, send = (t, o) => host?.postMessage(JSON.stringify({ t, ...o }));
+// Durum: programda ana programdan gelir, tarayıcıda yalnız burada yaşar
+const S = { sound: false, play: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', autostart: false, isolated: false, version: '', update: {}, sync: {} };
+let themes, ui, names, pets, effects, theme, areaTimer, sent = 0, tab, cfg = false, notes = '';
 
 const nameOf = t => names[t.id]?.name || t.name;
-const esc = s => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
+const t = (k, o = {}) => ui[k].replace(/\{(\w+)\}/g, (_, x) => o[x]);
+const json = f => fetch(f).then(r => r.json());
+const isPixel = th => th.cat === 'cozy';
 
 // Hap tema adına, menü içeriğine göre boyutlanır
 function size() {
@@ -105,53 +147,136 @@ function size() {
   $('isle').style.height = from.offsetHeight + 'px';
   if (!host) return;
   // Büyürken alan önce, küçülürken animasyon bitince değişir: şekil yarıda kesilmez
-  const o = { open: +open, w: from.offsetWidth, h: from.offsetHeight };
+  const o = { open: +open, w: from.offsetWidth, h: from.offsetHeight }, tell = () => { sent = o.h; send('area', o); };
   clearTimeout(areaTimer);
-  if (open) send('area', o); else areaTimer = setTimeout(send, 350, 'area', o);
+  if (open && o.h >= sent) tell(); else areaTimer = setTimeout(tell, open ? 480 : 350);
 }
+const card = (id, name, thumb, pet) => `<button type="button" class="card${pet ? ' pet' : ''}" data-id="${id}" title="${esc(name)}"><span class="thumb"${thumb ? ` style="background:${esc(thumb)}"` : ''}></span><span class="name">${esc(name)}</span></button>`;
+const sw = (id, on, off) => `<button type="button" class="sw" role="switch" id="${id}" aria-checked="${!!on}" aria-labelledby="${id}L"${off ? ' disabled' : ''}></button>`;
 function render() {
-  const cards = f => themes.filter(f).map(t => `<button type="button" class="theme" data-id="${t.id}" aria-pressed="${t === theme}" title="${esc(nameOf(t))}"><span class="thumb" style="background:${esc(t.thumb)}"></span><span class="name">${esc(nameOf(t))}</span></button>`).join('');
-  $('grid').innerHTML = SECS.map(([k, f]) => `<h2>${esc(ui[k])}</h2>` + cards(f)).join('');
+  $('grid').hidden = cfg; $('cfg').hidden = !cfg;
+  if (cfg) renderCfg();
+  else if (tab === 'alive' || tab === 'aura') {
+    const list = tab === 'alive' ? pets.map(p => card(p.id, p.name, '', true)) : effects.map(p => card(p.id, p.name, `url(aura/thumbs/${p.id}.png) center / cover`));
+    $('grid').innerHTML = `<div class="row"><span class="txt" id="showL">${esc(t(tab === 'alive' ? 'aliveShow' : 'auraShow'))}</span>${sw('show', S[tab])}</div>` + list.join('');
+    if (tab === 'alive') drawPets();
+  } else $('grid').innerHTML = themes.filter(th => isPixel(th) === (tab === 'pixel')).map(th => card(th.id, nameOf(th), th.thumb)).join('');
+  mark();
 }
+// Seçili kart, anahtarlar ve düğmeler duruma uyar; kartlar yeniden kurulmaz
+function mark() {
+  const now = tab === 'alive' ? S.alive && S.pet : tab === 'aura' ? S.aura && S.effect : theme?.id;
+  document.querySelectorAll('.card').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === now));
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', !cfg && b.dataset.tab === tab));
+  $('gear').setAttribute('aria-pressed', cfg);
+  $('show')?.setAttribute('aria-checked', !!S[tab]);
+  for (const k of ['sound', 'play']) $(k).setAttribute('aria-pressed', S[k]);
+  $('sound').title = t(S.sound ? 'soundMute' : 'soundOn');
+}
+function go(next, set) {
+  tab = next; cfg = set;
+  if (!cfg) notes = '';
+  render(); size();
+  $('scroll').scrollTop = 0;
+}
+
+/* ---------- Hayvan resimleri: thumbs.png şeridinden ilk cinsin (seçili türde kullanıcının cinsinin) karesi ---------- */
+const pics = {};
+async function petPic(id, coat, kitten) {
+  const def = await json(`alive/pets/${id}/pet.json`), img = new Image();
+  img.src = `alive/pets/${id}/thumbs.png`;
+  await img.decode();
+  const cv = document.createElement('canvas'), w = cv.width = 300, h = cv.height = 188, s = h * (kitten ? 1.04 : 1.1), sc = s / def.logical, c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  if (def.move) c.translate((w - s) / 2 + def.feet[0] * sc, (h - s) / 2 + def.feet[1] * sc);   // uçan ve yüzen ortalanır
+  else c.translate(w / 2, h - 10);
+  c.drawImage(img, Math.max(0, def.coats.indexOf(coat)) * def.cell, kitten && def.kitten ? def.cell : 0, def.cell, def.cell, -def.feet[0] * sc, -def.feet[1] * sc, s, s);
+  return cv.toDataURL();
+}
+function drawPets() {
+  document.querySelectorAll('.pet').forEach(async b => {
+    const id = b.dataset.id, mine = id === S.pet, key = id + (mine ? '/' + S.coat + S.kitten : '');
+    const src = await (pics[key] ??= petPic(id, mine ? S.coat : '', mine && S.kitten)).catch(() => { delete pics[key]; });
+    if (src) b.firstChild.innerHTML = `<img src="${src}" alt="">`;
+  });
+}
+
+/* ---------- Çark ---------- */
+const FLAGS = {
+  tr: ['Türkçe', '<svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#e30a17" d="M0 0h30v20H0z"/><circle cx="10" cy="10" r="5" fill="#fff"/><circle cx="11.25" cy="10" r="4" fill="#e30a17"/><path fill="#fff" d="M13.9 10l4.52-1.47-2.79 3.85V7.62l2.79 3.85z"/></svg>'],
+  en: ['English', '<svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="m0 0 60 30m0-30L0 30"/><path stroke="#c8102e" stroke-width="2.4" d="m0 0 60 30m0-30L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg>'],
+};
+function renderCfg() {
+  const u = S.update, y = S.sync, busy = u.status === 'installing', checking = u.status === 'checking', failed = u.status === 'error' && !!u.version, offer = u.status === 'available';
+  const row = (title, note, rest) => `<div class="row"><span class="txt"${rest.includes('autoL') ? ' id="autoL"' : ''}>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}</span>${rest}</div>`;
+  const btn = (id, label, cls = '', off = false) => `<button type="button" class="btn ${cls}" id="${id}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
+  const upNote = busy ? t('updateInstalling') : failed ? t({ local: 'updateFailedLocal', net: 'updateFailedNet' }[u.error] || 'updateFailed') : offer ? t('updateVersion', u)
+    : u.status === 'error' ? t('updateCheckFailedTitle') : u.status === 'latest' ? t('updateLatest', { version: S.version }) : S.version && t('versionLabel', { version: S.version });
+  const upText = checking ? t('updateChecking') : busy ? t('updateWorking') + (u.percent == null ? '' : ' ' + t('pct', { n: u.percent })) : t(offer ? 'updateProgram' : failed ? 'updateRetry' : 'checkUpdates');
+  const syncing = y.status === 'syncing' || y.status === 'signing_in', state = syncing ? t('syncWorking') : y.status === 'error' ? t('syncError') : y.lastSync ? t('syncSyncedAt', { time: y.lastSync }) : t('syncSynced');
+  const html = row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
+    + row(t('autostart'), '', sw('auto', S.autostart, S.isolated))
+    + row(t('update'), upNote, btn('upd', upText, offer || failed ? 'hot' : busy ? 'busy' : '', busy || checking))
+    + (y.signedIn ? `<div class="row">${y.photo ? `<img class="face" src="${esc(y.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="txt">${esc(y.name || y.email)}<small>${esc(state)}</small></span>${btn('syncNow', t('syncNow'), '', syncing)}${btn('syncSignOut', t('syncSignOut'))}</div>`
+      : row(t('syncTitle'), y.status === 'error' || y.error ? t('syncSignInFail') : '', btn('syncSignIn', t(y.status === 'signing_in' ? 'syncWaiting' : 'syncSignIn'), '', y.status === 'signing_in')))
+    + `<button type="button" class="row" id="hist" aria-expanded="${!!notes}"><span class="txt">${esc(t('whatsNewHistoryTitle'))}</span><svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` + notes;
+  if (renderCfg.last === html) return;
+  renderCfg.last = html;
+  const focus = document.activeElement?.id;
+  $('cfg').innerHTML = html;
+  $('cfg').style.setProperty('--p', (u.percent || 0) + '%');
+  if (focus && $('cfg').querySelector('#' + focus)) $(focus).focus({ preventScroll: true });
+}
+async function toggleNotes() {
+  notes = notes ? '' : '<ul id="notes">' + Object.entries(await json('whatsnew.json')).slice(-5).reverse().map(([v, e]) =>
+    `<li class="ver">${esc(t('versionLabel', { version: v }))}</li>` + (e[lang] || e.en || []).map((x, i) => `<li${e.major && !i ? ' class="top"' : ''}>${esc(x)}</li>`).join('')).join('') + '</ul>';
+  renderCfg(); size();
+}
+$('cfg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.lang) { if (b.dataset.lang !== lang) host ? send('lang', { v: b.dataset.lang }) : location.replace('?lang=' + b.dataset.lang); }
+  else if (b.id === 'hist') toggleNotes();
+  else if (b.id === 'auto') { S.autostart = !S.autostart; renderCfg(); send('pref', { key: 'autostart', v: +S.autostart }); }
+  else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
+  else send(b.id);
+});
+
 function setOpen(on) {
   if (on === $('isle').classList.contains('open')) return;
-  if (on) render();
+  if (on) { tab ??= isPixel(theme) ? 'pixel' : 'interactive'; render(); } else cfg = false;
   $('isle').classList.toggle('open', on);
   $('pill').setAttribute('aria-expanded', on);
   $('pill').inert = on;
   $('panel').inert = !on;
   size();
   if (!on) return $('pill').focus({ preventScroll: true });
-  const card = document.querySelector('.theme[aria-pressed="true"]') || document.querySelector('.theme');
-  $('scroll').scrollTop = card.offsetTop - $('scroll').offsetTop - 110;
-  card.focus({ preventScroll: true });
-}
-function showActs() {
-  for (const k in on) $(k).setAttribute('aria-pressed', on[k]);
-  $('sound').title = ui[on.sound ? 'soundMute' : 'soundOn'];
+  const at = document.querySelector('.card[aria-pressed="true"]') || document.querySelector('.card');
+  $('scroll').scrollTop = at.offsetTop - $('scroll').offsetTop - 110;
+  at.focus({ preventScroll: true });
 }
 // Yalnız önizleme: programda sesi ve duraklatmayı ana program iletiyle yönetir, burada iframe'e doğrudan uygulanır
 function applyTo(wall) {
   const w = wall.contentWindow;
-  if (!w.flowersSound && on.sound) {               // ambient.js sesi yalnız ?wallpaper adresinde açar
+  if (!w.islandsSound && S.sound) {               // ambient.js sesi yalnız ?wallpaper adresinde açar
     w.history.replaceState(null, '', '?wallpaper');
     const s = w.document.createElement('script');
-    s.src = 'ambient.js'; s.onload = () => w.flowersSound(on.sound ? 60 : 0);
+    s.src = 'ambient.js'; s.onload = () => w.islandsSound(S.sound ? 60 : 0);
     w.document.body.append(s);
-  } else w.flowersSound?.(on.sound ? 60 : 0);
-  if (!on.play && !w.held) { w.raf = w.requestAnimationFrame; w.held = []; w.requestAnimationFrame = f => (w.held.push(f), 0); }
-  else if (on.play && w.held) { const h = w.held; w.held = null; w.requestAnimationFrame = w.raf; h.forEach(f => w.requestAnimationFrame(f)); }
+  } else w.islandsSound?.(S.sound ? 60 : 0);
+  if (!S.play && !w.held) { w.raf = w.requestAnimationFrame; w.held = []; w.requestAnimationFrame = f => (w.held.push(f), 0); }
+  else if (S.play && w.held) { const h = w.held; w.held = null; w.requestAnimationFrame = w.raf; h.forEach(f => w.requestAnimationFrame(f)); }
 }
 function show(next) {
   theme = next;
   document.documentElement.style.setProperty('--accent', theme.accent);
   $('pillName').textContent = nameOf(theme);
-  $('pill').setAttribute('aria-label', ui.themes + ': ' + nameOf(theme));
-  document.querySelectorAll('.theme').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === theme.id));
+  $('pill').setAttribute('aria-label', 'Islands: ' + nameOf(theme));
+  mark();
   size();
 }
 function pick(id) {
-  const next = themes.find(t => t.id === id);
+  const next = themes.find(th => th.id === id);
   if (!next || next === theme) return;
   show(next);
   if (host) return send('theme', { id });
@@ -167,27 +292,35 @@ function pick(id) {
 }
 
 $('pill').addEventListener('click', () => setOpen(true));
-$('acts').addEventListener('click', e => {
-  const k = e.target.closest('button')?.id;
-  if (k === 'settings') return host ? (setOpen(false), send('settings')) : open('app.html');
-  if (!k) return;
-  on[k] = !on[k]; showActs();
-  if (host) return send(k, { v: +on[k] });
-  if (k === 'sound' || k === 'play') document.querySelectorAll('.wall.on').forEach(applyTo);
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab, false); });
+$('gear').addEventListener('click', () => go(tab, !cfg));
+for (const k of ['sound', 'play']) $(k).addEventListener('click', () => {
+  S[k] = !S[k]; mark();
+  if (host) return send(k, { v: +S[k] });
+  document.querySelectorAll('.wall.on').forEach(applyTo);
 });
-$('grid').addEventListener('click', e => { const c = e.target.closest('.theme'); if (c) pick(c.dataset.id); });
+$('grid').addEventListener('click', e => {
+  if (e.target.closest('#show')) { S[tab] = !S[tab]; mark(); return send(tab, { v: +S[tab] }); }
+  const id = e.target.closest('.card')?.dataset.id;
+  if (!id) return;
+  if (tab !== 'alive' && tab !== 'aura') return pick(id);
+  const k = tab === 'alive' ? 'pet' : 'effect';
+  S[tab] = true; S[k] = id; mark();
+  send(k, { id });
+});
 document.addEventListener('pointerdown', e => { document.documentElement.classList.remove('kbd'); if (!$('isle').contains(e.target)) setOpen(false); });
 addEventListener('resize', size);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); else document.documentElement.classList.add('kbd'); });
 
-const json = f => fetch(f).then(r => r.json());
-Promise.all([json('themes.json'), json(`i18n/${lang}.json`)]).then(([reg, dict]) => {
+Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aura/i18n/${lang}.json`].map(json)).then(([reg, dict, al, au]) => {
   document.documentElement.lang = lang;
-  all = reg.themes; themes = all.filter(t => t.status === 'ready' && !t.video);
+  themes = reg.themes.filter(th => th.status === 'ready');
   ui = dict.ui; names = dict.themes || {};
-  $('title').textContent = ui.themes;
-  $('play').title = ui.play; $('settings').title = ui.settings;
-  showActs();
+  const listOf = (d, re) => Object.keys(d.ui).filter(k => re.test(k)).map(k => ({ id: k.split('_')[1], name: d.ui[k] }));
+  pets = listOf(al, /^pet_[a-z]+$/); effects = listOf(au, /^effect_[a-z]+$/);
+  document.querySelector('[data-tab="interactive"] span').textContent = t('tabInteractive');
+  document.querySelector('[data-tab="pixel"] span').textContent = t('tabPixel');
+  $('play').title = t('play'); $('gear').title = t('sideTitle');
   if (host) {
     document.documentElement.classList.add('host');
     host.addEventListener('message', e => {
@@ -196,14 +329,16 @@ Promise.all([json('themes.json'), json(`i18n/${lang}.json`)]).then(([reg, dict])
       if (m.t === 'area') return size();
       if (m.t !== 'state') return;
       if (m.lang !== lang) return location.replace('?lang=' + m.lang);
-      for (const k in on) on[k] = m[k];
-      showActs();
-      const now = all.find(t => t.id === m.theme);
-      if (now && now !== theme) show(now);
+      const coat = S.pet + S.coat + S.kitten, open = $('isle').classList.contains('open');
+      for (const k in S) S[k] = m[k];
+      const now = themes.find(th => th.id === m.theme);
+      if (now && now !== theme) show(now); else mark();
+      if (open && cfg) { renderCfg(); size(); }
+      if (open && !cfg && tab === 'alive' && coat !== S.pet + S.coat + S.kitten) drawPets();
     });
     return send('hello');
   }
-  pick(themes.some(t => t.id === q.get('theme')) ? q.get('theme') : themes[0].id);
+  pick(themes.some(th => th.id === q.get('theme')) ? q.get('theme') : themes[0].id);
 });
 </script>
 </body>

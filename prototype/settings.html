@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers</title>
+<title>Islands</title>
 <!--
-  Flowers ayar penceresi
-  - Ana program (host/Flowers.exe) WebView2 içinde app.html kabuğunun bir iframe'i olarak açar (?embedded=1&relay=1): sayfa iletilerini parent.postMessage({app:'flowers', m}) ile
+  Islands ayar penceresi
+  - Ana program (host/Islands.exe) WebView2 içinde app.html kabuğunun bir iframe'i olarak açar (?embedded=1&relay=1): sayfa iletilerini parent.postMessage({app:'islands', m}) ile
     kabuğa verir, ana programdan gelenleri {host: metin} olarak alır; kabuk "app":"alive" taşıyanları Alive sayfasına yönlendirir. Alive sekmesindeyken pencere oranı serbesttir (fitOff).
     Tarayıcıda tek başına açılınca arayüzü denemek için sahte veri kullanır
   - Tema ve parametreler themes.json'dan gelir, denetimler listeye göre kendiliğinden üretilir
   - Canlı önizleme: iframe tema sayfasını ?preview=1 ile açar ve masaüstündeki gerçek simge yerlerini verir
   - Ana programla iletiler (JSON metni):
       gönderilen: hello / set {theme,key,value} / reset {theme} / theme {id,screen} (screen yalnız "Tüm ekranlar" seçiliyken: "*" hepsi, "" birincil, ekran kimliği) / pref {key,v} / favs {v} / pause {v} / autostartWarnSeen / lang {v}
-      alınan: init {theme,themeOf {ekran: tema},params,screen,monitors,monitor,autostartWarn,autostartSw,fps,res,vol,mute,sun,shade,duck,interact,favs,cachedVideos,autostart,isolated,paused,version,langEff,langSys} / themeChanged {id,themeOf} (istek reddedildi) / lang {eff} / sound {vol,mute} / paused {v} / refit (pencere başka ölçekli ekrana geçti) / cache {cachedVideos}
-              / icons {vis,r} / load {p}
+      alınan: init {theme,themeOf {ekran: tema},params,screen,monitors,monitor,autostartWarn,autostartSw,fps,res,vol,mute,sun,shade,duck,interact,favs,autostart,isolated,paused,version,langEff,langSys} / themeChanged {id,themeOf} (istek reddedildi) / lang {eff} / sound {vol,mute} / paused {v} / refit (pencere başka ölçekli ekrana geçti)
+              / icons {vis,r}
               (updateState, stats ve whatsNew iletilerini kabuk (app.html) alır; üst çubuk, ortak genel ayarlar, güncelleme ve yenilikler kabukta)
 -->
 <style>
@@ -90,7 +90,7 @@
   .collection-head { display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; padding: 3px; margin: -3px; flex-wrap: wrap; row-gap: 4px; }   /* odak halkası kırpılmasın */
   .collection-head h1, .collection-head h2 { font-size: 15px; font-weight: 650; }
   .sub-row { margin-top: 4px; }
-  /* Üç satırın kartı aynıdır: küçük resim üstte, ad altta; video boyutu resmin köşesinde */
+  /* İki satırın kartı aynıdır: küçük resim üstte, ad altta */
   .theme-list { --thumb-h: 41px; }
   .theme-list .theme-item { flex-basis: 86px; }
   .theme-list .theme .thumb { height: var(--thumb-h); }
@@ -101,7 +101,6 @@
   .theme-list .theme.on .badge::before { content: "✓"; width: auto; height: auto; background: none; font-size: 11px; font-weight: 700; line-height: 1; }
   .theme-list .fav { width: 20px; height: 20px; top: 3px; right: 3px; }
   .theme-list .fav svg { width: 12px; height: 12px; }
-  .theme-list .theme .mb { position: absolute; right: 4px; top: calc(var(--thumb-h) - 18px); padding: 0 5px; border-radius: 6px; background: rgba(6, 18, 30, .62); color: #fff; font-size: 10px; line-height: 15px; opacity: 1; }
   .theme-list { position: relative; display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 10px 2px 8px; scroll-padding-inline: 60px; }
   .theme-list.fade-r { mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
   .theme-list.fade-l { mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent); }
@@ -172,8 +171,6 @@
   .preview { position: relative; flex: none; overflow: hidden; border-radius: 14px; background: var(--panel-2); }
   .preview-tag { position: absolute; left: 10px; top: 10px; z-index: 1; padding: 3px 9px; border-radius: 8px; pointer-events: none; font-size: 12px; font-weight: 600;
     color: var(--text); background: rgba(8, 16, 28, .62); backdrop-filter: blur(6px); }
-  .preview-load { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 18px; font-weight: 650; color: #fff; text-shadow: 0 2px 10px #000; background: rgba(0, 0, 0, .45); pointer-events: none; }
-  .preview-load[hidden] { display: none; }
   .preview iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
   .preview.interactive { cursor: pointer; }
 
@@ -351,7 +348,7 @@
   </aside>
 
   <section class="card preview-card" id="previewCard">
-    <div class="stage" id="stage"><div class="preview" id="previewBox"><iframe id="preview" data-i18n-title="livePreview" title="Live preview" tabindex="-1"></iframe><span class="preview-tag" id="previewTag" data-i18n="previewLabel">Desktop preview</span><span class="preview-load" id="previewLoad" hidden></span></div></div>
+    <div class="stage" id="stage"><div class="preview" id="previewBox"><iframe id="preview" data-i18n-title="livePreview" title="Live preview" tabindex="-1"></iframe><span class="preview-tag" id="previewTag" data-i18n="previewLabel">Desktop preview</span></div></div>
   </section>
 
   <section class="themes">
@@ -370,7 +367,6 @@
     <div class="sub-row" id="pixelRow" hidden><div class="collection-head"><h2 data-i18n="pixelTitle">Pixel themes</h2>
       <div class="pref" data-i18n-title="fpsTitle"><span data-i18n="fps">FPS</span><div class="dd" id="pixelFpsDD" data-pref="fps"></div></div>
       <span class="fps-note" id="pixelFpsNote" role="status" hidden></span></div><div class="theme-list" id="pixels"></div></div>
-    <div class="sub-row" id="videoRow" hidden><div class="collection-head"><h2 data-i18n="catCozy">Ambience videos</h2></div><div class="theme-list" id="videos"></div></div>
   </section>
 </main>
 
@@ -387,9 +383,9 @@
 'use strict';
 const query = new URLSearchParams(location.search);
 if (query.has('embedded')) document.documentElement.classList.add('embedded');
-// app.html kabuğunda (?embedded=1&relay=1) iletiler üst sayfa üzerinden gider: sayfa parent.postMessage({app:'flowers', m}) gönderir, gelenleri {host: metin} olarak alır
+// app.html kabuğunda (?embedded=1&relay=1) iletiler üst sayfa üzerinden gider: sayfa parent.postMessage({app:'islands', m}) gönderir, gelenleri {host: metin} olarak alır
 const host = query.has('relay')
-  ? { postMessage: m => parent.postMessage({ app: 'flowers', m }, '*'),
+  ? { postMessage: m => parent.postMessage({ app: 'islands', m }, '*'),
       addEventListener: (type, fn) => addEventListener('message', e => { if (e.source === parent && e.data && typeof e.data.host === 'string') fn({ data: e.data.host }); }) }
   : window.chrome && window.chrome.webview;
 const send = m => { if (host) host.postMessage(JSON.stringify(m)); };
@@ -398,7 +394,7 @@ const state = { registry0: null, registry: null, theme: 'beach', params: {}, scr
   langSys: 'en', paused: false, version: '', fps: 30, res: 100, vol: 20, mute: false, duck: true, interact: true,
   autostartWarn: false, autostartSw: '',
   mainTheme: 'beach', themeOf: {}, where: '*',   // where: seçilen temanın gideceği ekran ("*" hepsi); theme o ekranın teması
-  monitor: '', monitors: [], cachedVideos: [], load: {} };
+  monitor: '', monitors: [] };
 const $ = id => document.getElementById(id);
 const frame = $('preview');
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -510,7 +506,7 @@ function renderPrefDD(id, items, val, label) {
       `<li role="option" id="do-${id}-${i}" data-val="${esc(x.v)}" aria-selected="${String(x.v) === String(cur.v)}"><span>${esc(x.label)}</span>${TICK}</li>`).join('')}</ul>`;
 }
 function renderTopPrefs() {
-  // Kare hızı tek ayardır, iki satırda da aynı değer görünür. Piksel temaların çözünürlüğü sabit, videoların ikisi de kendinden: orada menü yok
+  // Kare hızı tek ayardır, iki satırda da aynı değer görünür. Piksel temaların çözünürlüğü sabittir: orada menü yok
   for (const [id, head] of [['fpsDD', 'collectionTitle'], ['pixelFpsDD', 'pixelTitle']]) renderPrefDD(id, [15, 30, 60].map(v => ({ v, label: v + ' fps' })), state.fps, t(head) + ': ' + t('fps'));
   renderPrefDD('resDD', [[100, 'qualityHigh'], [75, 'qualityMid'], [50, 'qualityLow']].map(([v, k]) => ({ v, label: t(k) })), state.res, t('quality'));
 }
@@ -558,21 +554,11 @@ function setPrefDD(pref, raw) {
 }
 $('duck').addEventListener('change', e => { state.duck = e.target.checked; send({ t: 'pref', key: 'duck', v: +state.duck }); flashSaved(); });
 // Duvar kâğıdını aç/kapa (kapalı = duraklatılmış; kaydedilmez, tepsideki gibi). Durum kabuğa da bildirilir: sekmedeki açık/kapalı noktası
-function showPlay() { $('playSw').checked = !state.paused; if (parent !== window) parent.postMessage({ app: 'flowers', power: !state.paused }, '*'); }
+function showPlay() { $('playSw').checked = !state.paused; if (parent !== window) parent.postMessage({ app: 'islands', power: !state.paused }, '*'); }
 $('playSw').addEventListener('change', e => { state.paused = !e.target.checked; send({ t: 'pause', v: +state.paused }); showPlay(); });
 
 /* ---------- Tema listesi ---------- */
 const themeById = id => state.registry.themes.find(t => t.id === id);
-// Video iniyorsa ana program {dosya: yüzde} gönderir: kartta boyut yerine, önizlemenin ortasında yüzde
-const loadOf = th => th && th.video ? state.load[th.video.split('/').pop()] : undefined;
-const isVideoCached = th => !!(th && th.video && state.cachedVideos.includes(th.video.split('/').pop()));
-const mbText = th => loadOf(th) != null ? t('pct', { n: loadOf(th) }) : isVideoCached(th) ? t('videoCached', { mb: th.mb }) : th.mb + ' MB';   // kartta yer dar: yalnız yüzde
-function paintLoad() {
-  document.querySelectorAll('.theme[data-id] .mb').forEach(el => { const th = themeById(el.closest('.theme').dataset.id); if (th) el.textContent = mbText(th); });
-  const n = loadOf(themeById(shownTheme()));
-  $('previewLoad').hidden = n == null;
-  if (n != null) $('previewLoad').textContent = t('loadingPct', { n });
-}
 function defaultsOf(theme) {
   const d = {};
   for (const g of theme.groups || []) for (const p of g.params) d[p.key] = p.default;
@@ -595,12 +581,12 @@ function themeCard(th, usable) {
   return `<div class="theme-item"><button class="theme${on ? ' on' : ''}" data-id="${th.id}" aria-pressed="${on}" title="${esc(tip)}" ${usable ? '' : 'disabled'}>
       <div class="theme-copy">${usable ? `<div class="theme-meta"><span class="badge">${t(on ? 'badgeOn' : 'badgeReady')}</span>
         <svg class="theme-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></div>` : ''}
-        <div class="name">${th.name}</div>${th.mb ? `<small class="mb">${mbText(th)}</small>` : ''}</div>
+        <div class="name">${th.name}</div></div>
       <div class="thumb" style="background:${th.thumb || '#ccc'}">${img ? `<img src="${img}" alt="" decoding="async">` : ''}</div></button>
     ${usable ? `<button type="button" class="fav${fav ? ' on' : ''}" data-fav="${th.id}" aria-pressed="${fav}" title="${t(fav ? 'favRemove' : 'favAdd')}" aria-label="${t(fav ? 'favRemove' : 'favAdd')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.700 5.500 6 .9-4.400 4.200 1 6-5.300-2.800-5.300 2.800 1-6L3.300 9.900l6-.9z"/></svg></button>` : ''}</div>`;
 }
 // Favoriler settings.json içinde tutulur; ana program yokken tarayıcı deposu yedektir
-const FAV_KEY = 'flowers.favs';
+const FAV_KEY = 'islands.favs';
 state.favs = (() => { try { const a = JSON.parse(localStorage.getItem(FAV_KEY)); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch { return []; } })();
 function toggleFav(id) {
   const i = state.favs.indexOf(id);
@@ -626,8 +612,8 @@ function cardFocus() {
 function renderThemes() {
   const back = cardFocus();
   const all = state.registry.themes.filter(th => th.status === 'ready'), cozy = all.filter(th => th.cat === 'cozy'), fav = th => state.favs.includes(th.id);
-  // Piksel temalar ve ambiyans videoları kendi satırlarında; üç satırın kuralı aynı
-  for (const [row, id, l] of [['', 'themes', all.filter(th => th.cat !== 'cozy')], ['pixelRow', 'pixels', cozy.filter(th => !th.video)], ['videoRow', 'videos', cozy.filter(th => th.video)]]) {
+  // Piksel temalar kendi satırında; iki satırın kuralı aynı
+  for (const [row, id, l] of [['', 'themes', all.filter(th => th.cat !== 'cozy')], ['pixelRow', 'pixels', cozy]]) {
     if (row) $(row).hidden = !l.length;
     const list = $(id);
     list.innerHTML = l.filter(fav).concat(l.filter(th => !fav(th))).map(th => themeCard(th, true)).join('');   // favoriler başa
@@ -656,8 +642,8 @@ function renderGallery() {
   const match = inCat;
   const all = state.registry.themes, ready = all.filter(th => th.status === 'ready' && match(th)), soon = all.filter(th => th.status !== 'ready' && match(th));
   const grid = l => `<div class="gal-grid">${l.map(th => themeCard(th, true)).join('')}</div>`;
-  // Piksel temalar ve ambiyans videoları en altta kendi bölümlerinde
-  const secs = [['', ready.filter(th => th.cat !== 'cozy')], ['pixelTitle', ready.filter(th => th.cat === 'cozy' && !th.video)], ['catCozy', ready.filter(th => th.cat === 'cozy' && th.video)]].filter(s => s[1].length);
+  // Piksel temalar en altta kendi bölümünde
+  const secs = [['', ready.filter(th => th.cat !== 'cozy')], ['pixelTitle', ready.filter(th => th.cat === 'cozy')]].filter(s => s[1].length);
   $('galBody').innerHTML = (secs.map(([k, l]) => (k ? `<h3 class="gal-sec">${t(k)}</h3>` : '') + grid(l)).join('') || `<p class="gal-empty">${t(state.cat === 'fav' ? 'favEmpty' : 'catAll')}</p>`) +
     (soon.length ? `<h3 class="gal-sec">${t('badgeSoon')}</h3><div class="gal-grid">${soon.map(th => themeCard(th, false)).join('')}</div>` : '');
   fitNames(); back();
@@ -707,7 +693,7 @@ $('gallery').addEventListener('click', e => {
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('gallery').hidden) { e.preventDefault(); closeGallery(); } });
 // Tema şeridi yataydır: fare tekerleği sağa sola kaydırır
 // Şerit taşıyorsa kenarda solma: daha fazla tema olduğunu gösterir
-const LISTS = ['themes', 'pixels', 'videos'].map($);
+const LISTS = ['themes', 'pixels'].map($);
 const fadeThemes = () => { for (const l of LISTS) { l.classList.toggle('fade-l', l.scrollLeft > 2); l.classList.toggle('fade-r', l.scrollLeft + l.clientWidth < l.scrollWidth - 2); } };
 addEventListener('resize', fadeThemes);
 const fadeSide = () => { const s = $('menu'); s.classList.toggle('more', s.scrollTop + s.clientHeight < s.scrollHeight - 4); };
@@ -918,7 +904,7 @@ function flashSaved() {}
 
 // Pilde / boşta kare hızı 15'e iner: neden olduğu seçilen sınırın yanında yazılır (sınır zaten 15 ise yazılmaz)
 function showSlow() {
-  const th = themeById(state.theme), on = !!state.slowWhy && state.fps > 15 && !th?.video, px = th?.cat === 'cozy';
+  const th = themeById(state.theme), on = !!state.slowWhy && state.fps > 15, px = th?.cat === 'cozy';
   $('fpsNote').hidden = !on || px; $('pixelFpsNote').hidden = !on || !px;
   if (on) $(px ? 'pixelFpsNote' : 'fpsNote').textContent = t('fpsSlow', { fps: 15, why: t(state.slowWhy === 'battery' ? 'slowBattery' : 'slowIdle') });
 }
@@ -975,7 +961,7 @@ new ResizeObserver(layoutPreview).observe($('stage'));
 {
   let lastPtrT = 0;
   const sendPtr = (e, on, down) => {
-    if (!state.interact || !state.screen || themeById(shownTheme())?.video) return;
+    if (!state.interact || !state.screen) return;
     const now = performance.now();
     if (on && !down && now - lastPtrT < 33) return;
     lastPtrT = now;
@@ -1001,7 +987,6 @@ addEventListener('message', e => {
   if (m.t === 'ready') {                 // önizleme sayfası hazır: önce ayarlar, sonra simgeler
     toPreview({ t: 'settings', v: Object.assign(valuesOf(themeById(shownTheme())), { sun: state.sun, shade: +state.shade, lang }) });
     if (state.icons) toPreview(state.icons);
-    if (Object.keys(state.load).length) toPreview({ t: 'load', p: state.load });
   }
 });
 function renderHead() {
@@ -1013,7 +998,7 @@ function renderHead() {
   document.documentElement.style.setProperty('--accent-soft', `color-mix(in srgb, ${accent} 16%, transparent)`);
   const bg = thumbUrl(th.thumb);   // cam görünümünün arka planı: seçili temanın resmi
   document.documentElement.style.setProperty('--glass-bg', bg ? `url("${bg}")` : 'none');
-  $('previewBox').classList.toggle('interactive', !!(state.interact && !th.video));
+  $('previewBox').classList.toggle('interactive', !!state.interact);
   showSlow();
 }
 const shownTheme = () => state.peek || state.theme;   // önizlemede oynayan tema
@@ -1051,7 +1036,6 @@ function onHost(m) {
     state.shade = !!m.shade;
     state.screen = m.screen;
     state.monitors = m.monitors || []; state.monitor = m.monitor || '';
-    state.cachedVideos = Array.isArray(m.cachedVideos) ? m.cachedVideos : [];
     if (Array.isArray(m.favs)) {
       state.favs = m.favs.filter(x => typeof x === 'string');   // boş liste de geçerlidir: başka bilgisayarda kaldırılan favori geri gelmesin
       try { localStorage.setItem(FAV_KEY, JSON.stringify(state.favs)); } catch { }
@@ -1096,14 +1080,6 @@ function onHost(m) {
   } else if (m.t === 'slow') {                                // pil / boşta: kare hızı düşüşünün nedeni
     state.slowWhy = m.why || '';
     showSlow();
-  } else if (m.t === 'cache') {
-    state.cachedVideos = Array.isArray(m.cachedVideos) ? m.cachedVideos : [];
-    renderThemes();
-    if (!$('gallery').hidden) renderGallery();
-  } else if (m.t === 'load') {
-    state.load = m.p && typeof m.p === 'object' ? m.p : {};
-    paintLoad();
-    toPreview({ t: 'load', p: state.load });
   } else if (m.t === 'icons') {
     state.icons = m;
     toPreview(m);
@@ -1118,7 +1094,7 @@ function mockHost() {
   for (const [c, row] of [[6, 0], [6, 1], [7, 3], [8, 3], [8, 4], [12, 1], [13, 1], [14, 1], [13, 2], [14, 2], [20, 0], [21, 0], [19, 5], [20, 5]]) cell(c, row);
   const bl = browserLang(), two = new URLSearchParams(location.search).get('monitors') === '2';
   const monitors = two ? [{ id: '', w: W * k, h: H * k, primary: true }, { id: '\\\\.\\DISPLAY2', w: 2560, h: 1440, primary: false }] : [];
-  onHost({ t: 'init', theme: 'beach', params: {}, screen: { w: W * k, h: H * k }, monitors, monitor: two ? '*' : '', fps: 30, vol: 20, mute: false, duck: true, interact: true, favs: [], cachedVideos: [], version: '0.0.0', langEff: bl, langSys: bl });
+  onHost({ t: 'init', theme: 'beach', params: {}, screen: { w: W * k, h: H * k }, monitors, monitor: two ? '*' : '', fps: 30, vol: 20, mute: false, duck: true, interact: true, favs: [], version: '0.0.0', langEff: bl, langSys: bl });
   onHost({ t: 'icons', vis: true, r });
 }
 

@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Greenhouse</title>
+<title>Islands · Greenhouse</title>
 <!--
   Piksel Sera: demir çatkılı eski bir cam kış bahçesinin içi (video yok, hepsi kod).
   - Bakış gerçek perspektiftir; her pikselin yeri ve yönü saklanır, güneş çatkının demirleri arasından hesaplanarak düşer, gölgesi gün boyunca yerde yürür
   - Saat bilgisayarın saatidir: güneş, ay, çiçeklerin açılıp kapanması ve ışıklar ona uyar. Dışarıda açık hava, kar, yağmur ve sis birbirine döner; kar birikir, erir
   - Yapraklar her biri kendi salınımıyla çizilir. Kedi, kelebekler, balıklar, kurbağa ve kuşlar kendi işlerindedir; bahçıvan evden gelir, sular, budar, tohum eker, çay içer, gider
-  Bütün ışık GPU'da, eşya açılışta, yaprak ve canlılar her karede işlemcide çizilir. Tuval ve ana program iletileri: pixel.js. Ses: ambient.js (window.flowersGreenhouse)
+  Bütün ışık GPU'da, eşya açılışta, yaprak ve canlılar her karede işlemcide çizilir. Tuval ve ana program iletileri: pixel.js. Ses: ambient.js (window.islandsGreenhouse)
 -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #10201c; }
@@ -426,7 +426,7 @@ PIX.run(P, (W, H, _, S) => {
   const nearest = (x, z) => ND.reduce((m, p, i) => hyp(p[0] - x, p[1] - z) < hyp(ND[m][0] - x, ND[m][1] - z) ? i : m, 0), wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   let rs = 11 + (STILL ? 0 : Date.now() % 9973); const rnd = () => { rs = (Math.imul(rs, 1103515245) + 12345) & 0x7fffffff; return rs / 0x80000000; }, rr = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.floor(rnd() * a.length)];
   // Ses: olayın karesinde çağrılır; yeri ekrandan, gücü uzaklıktan
-  const snd = (n, x, z, k = 1) => { const S0 = window.flowersGreenhouse; if (S0 && S0[n]) S0[n](clamp((scX(x, z) / W - .5) * 1.7, -.85, .85), k * clamp(4.6 / z, .3, 1.15)); };
+  const snd = (n, x, z, k = 1) => { const S0 = window.islandsGreenhouse; if (S0 && S0[n]) S0[n](clamp((scX(x, z) / W - .5) * 1.7, -.85, .85), k * clamp(4.6 / z, .3, 1.15)); };
   const POI = { bf: null };                                                      // kedinin gözünün takıldığı şey
 
   /* ================= Kedi: eklemli, üç boyutlu; her duruş aynı eklemlerin başka yerleşimidir ================= */
@@ -770,7 +770,7 @@ PIX.run(P, (W, H, _, S) => {
     fr++; drawPlants(t, h); T0 = t; TA.set(FA); TE.set(FE); TZ.set(FZ); TG.fill(0);
     for (const q of TR) q.g = Math.min(1, q.g + dt / 14400); for (const q of SLOT) if (q.g >= 0) q.g = Math.min(1, q.g + dt / 2400); for (let i = 1; i < 16; i++) WETZ[i] = Math.max(0, WETZ[i] - dt / 520);
     gStep(t, dt); catStep(t, dt, G); live = true; AO = 1; BL.length = 0; drawDoor(t); drawG(t); drawItems(t, dt); drawCat(t); fish(t, dt); frogStep(t, dt); flies(t, dt); bugStep(t, dt); birdStep(t, dt, w); air(t, dt, K, w, bulb); live = false; lightStep(t, dt, bulb); glassStep(t, dt, w);
-    if ((sigT -= dt) < 0) { sigT = .3; if (w[1] > .05) snd('rain', 0, 4.6, w[1]); window.flowersPhase = K.night > .5 ? 3 : 0; }
+    if ((sigT -= dt) < 0) { sigT = .3; if (w[1] > .05) snd('rain', 0, 4.6, w[1]); window.islandsPhase = K.night > .5 ? 3 : 0; }
     if (cat.y < .1) BL.push([cat.x, cat.z, .2, .5]); uBlob.fill(0); BL.forEach((b, i) => uBlob.set(b, i * 4)); uWet.set(WETZ); uRing.fill(0); for (let i = RINGS.length; i--;) if ((RINGS[i][2] += dt) > 3.5) RINGS.splice(i, 1); RINGS.forEach((r, i) => uRing.set(r, i * 4));
     S2.fill(0); for (let i = 0; i < N; i++) if (TZ[i] < FZ[i] && TZ[i] < RD) { const X = i % W, z = TZ[i], y = CY + (HZ - ((i / W) | 0) - .5) / F * z; splat(S2, 256, (X + .5 - OX) / F * z, y, z); } V.sub('tS2', 0, 256);
     if ((shT -= dt) < 0) { shT = 2; shadows(K.L); }

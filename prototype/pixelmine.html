@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowers · Pixel Dwarf Mine</title>
+<title>Islands · Pixel Dwarf Mine</title>
 <!--
   Piksel Cüce Madeni: dağın yandan kesiti (video yok, hepsi kod). En üstte karlı orman ve maden kapısı, altında kat kat galeriler, en dipte uyuyan ejderha.
   - Kaya katmanları, oyuklar ve eşyalar bir kez malzeme + yüzey yönü + derinlik olarak çizilir; her pikselin gördüğü en güçlü dört ışık da bir kez hesaplanır, ışık kayanın içinden geçmez
@@ -359,7 +359,7 @@ PIX.run(P, (W, H, _, S) => {
   const tree2 = (w, m, m2) => (u, v) => { const k = Math.floor(v / w), f = v / w - k, h = hash(k, 3, 91); return [h > .6 ? m2 : m, (.74 + .2 * h + .14 * (noise(u * .8, v * 3, 92) - .5)) * (f < .2 ? .62 : 1)]; }, pW = tree2(1.9, M.wood, M.wood2), pV = (u, v) => pW(v, u);
 
   const still = location.search.includes('still'); let rs = still ? 11 : Math.random() * 1e9 | 0; const rnd = () => hash(rs++, 7, 5), rr = (a, b) => a + (b - a) * rnd(), pick = a => a[rnd() * a.length | 0], chance = k => rnd() < k;
-  let DT = 0, now = 0, quiet = true; const snd = (n, k = 1, x = 0) => { const f = window.flowersMine; if (f && f[n] && !quiet) f[n](k, clamp(x / hw, -1, 1) * .7); };
+  let DT = 0, now = 0, quiet = true; const snd = (n, k = 1, x = 0) => { const f = window.islandsMine; if (f && f[n] && !quiet) f[n](k, clamp(x / hw, -1, 1) * .7); };
   // Gezen ışıklar: her karede yeniden toplanır
   const uDyn = new Float32Array(DN * 4), uDynC = new Float32Array(DN * 4); let dn = 0; const glow = (x, y, d, R, r, g, b, h = .3) => { if (dn < DN) { uDyn.set([x, y, d, R], dn * 4); uDynC.set([r, g, b, h], dn++ * 4); } };
 
@@ -722,7 +722,7 @@ PIX.run(P, (W, H, _, S) => {
   for (let i = 0; i < 1500; i++) { tick(1 / 15); if (i < 1380) PUFF.length = 0; else smoke(1 / 15); } quiet = false; let acc = 0, U = null;   // vardiya sürerken açılır
   return (t, d0) => {
     acc += d0; if (U && acc < .03) { smoke(d0); V.draw({ ...U, uT: t % 5120 }); return false; } const dt = Math.min(.1, acc); acc = 0; if (dt > 0) tick(dt);
-    const q = (t / DAY) % 1, D = dayAt(q), qs = q > .83 ? q - 1 : q, nt = qs < .5 ? 1 - smooth(-.06, .02, qs) : smooth(.6, .7, qs), sf = qs / .64, mf = (q < .4 ? q + .34 : q - .66) / .34, arc = f => [mix(-hw * 1.05, hw * 1.05, f), 45 - (42 + TOP) * Math.sin(clamp(f) * Math.PI)], sn = arc(sf), mo = arc(mf), L0 = [mix(sn[0], mo[0], smooth(.1, .9, nt))], sl = Math.hypot(L0[0] / hw * .8, .75, .6), snow = smooth(.6, .72, noise(t / 80, 4, 131)); window.flowersPhase = nt > .5 ? 3 : 1;
+    const q = (t / DAY) % 1, D = dayAt(q), qs = q > .83 ? q - 1 : q, nt = qs < .5 ? 1 - smooth(-.06, .02, qs) : smooth(.6, .7, qs), sf = qs / .64, mf = (q < .4 ? q + .34 : q - .66) / .34, arc = f => [mix(-hw * 1.05, hw * 1.05, f), 45 - (42 + TOP) * Math.sin(clamp(f) * Math.PI)], sn = arc(sf), mo = arc(mf), L0 = [mix(sn[0], mo[0], smooth(.1, .9, nt))], sl = Math.hypot(L0[0] / hw * .8, .75, .6), snow = smooth(.6, .72, noise(t / 80, 4, 131)); window.islandsPhase = nt > .5 ? 3 : 1;
     paint(t); uDyn.fill(0, dn * 4); V.sub('tD', 0, W); smoke(d0);
     LP.forEach((L, i) => { let k = 1 + L.fl * 2 * (noise(t * 5.5, i * 7, 132) - .5), c = L.c; if (i >= DAYL) c = [0, 1, 2].map(j => D[4][j] * 1.5 + D[3][j] * D[6] * .55); if (L.x > GATE && L.R === 46) k *= .3 + .7 * nt; if (L.x === OV.x && L.R === 88) k *= .62 + .5 * OC.heat; uLampC.set([c[0] * k, c[1] * k, c[2] * k, L.halo], i * 4); });
     uFl.set([OV.x, OV.y + 5.2, 6 + 6 * OC.heat, 4.6, HE.x, FB - 6 * TL - .4, 6.6, 5.4]); uFlC.set([1, 1, 1, 1, 1, 1, 1, 1]);
