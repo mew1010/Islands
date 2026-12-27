@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowers · Ada</title>
+<!--
+  Ada: ekranın üst ortasında duran küçük siyah hap. Çiçeğe basınca aynı hap tema menüsüne açılır.
+  - Temalar themes.json'dan, adları i18n'den gelir; yalnız hazır temalar listelenir, ambiyans videoları konmaz
+  - Şimdilik yalnız tarayıcı önizlemesidir: seçilen tema arkadaki iframe'de açılır, programa bağlı değildir
+  - Ses, durdur ve ayarlar düğmeleri önizlemede de çalışır; Alive ve Aura düğmeleri programa bağlanana dek yalnız görünür
+  - ?lang=tr|en dili, ?theme=<id> açılış temasını seçer
+-->
+<style>
+  :root { --accent: #2ad4c4; --spring: linear(0, .02, .08, .18, .31, .45, .59, .71, .81, .89, .945, .98, 1.003, 1.013, 1.015, 1.012, 1.007, 1.003, 1); color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0d0c; font: 13px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f4f6f5; user-select: none; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wall { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity .7s; }
+  .wall.on { opacity: 1; }
+
+  #isle {
+    position: fixed; top: 6px; left: 50%; width: 180px; height: 34px; translate: -50% 0; transform-origin: 50% 0; overflow: hidden;
+    background: #080b0a; border-radius: 17px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .09), 0 3px 10px rgba(0, 0, 0, .3);
+    transition: width .32s cubic-bezier(.3, .9, .35, 1), height .32s cubic-bezier(.3, .9, .35, 1), border-radius .32s, box-shadow .32s, scale .25s;
+  }
+  #isle:not(.open):hover { scale: 1.05; }
+  #isle:not(.open):active { scale: .98; }
+  #isle.open {
+    border-radius: 22px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .1), 0 14px 40px rgba(0, 0, 0, .45), 0 3px 10px rgba(0, 0, 0, .3);
+    transition: width .48s var(--spring), height .48s var(--spring), border-radius .4s, box-shadow .4s;
+  }
+
+  /* Şekil önce değişir, içerik ardından belirir; kapanırken içerik önce söner */
+  #pill { position: absolute; inset: 0 auto auto 50%; translate: -50% 0; height: 34px; min-width: 150px; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 0 14px 0 6px; white-space: nowrap; border-radius: 17px; transition: opacity .16s .16s; }
+  #pill:focus-visible { outline-offset: -2px; }
+  #pill svg { width: 24px; height: 24px; flex: none; transition: rotate .5s var(--spring); }
+  #pill:hover svg { rotate: 36deg; }
+  #pillName { font-size: 12px; font-weight: 600; color: #cfd6d3; }
+  .open #pill { opacity: 0; transition: opacity .08s; }
+  #panel { position: absolute; top: 0; left: 50%; width: 580px; translate: -50% 0; opacity: 0; transition: opacity .12s; }
+  .open #panel { opacity: 1; transition: opacity .22s .1s; }
+
+  header { display: flex; align-items: center; justify-content: space-between; height: 50px; margin: 0 20px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
+  h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  #acts { display: flex; gap: 6px; }
+  #acts button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #e3e8e6; transition: color .15s, background-color .2s; }
+  #acts button:hover { background: rgba(255, 255, 255, .09); }
+  #acts svg { width: 18px; height: 18px; transition: filter .25s, opacity .25s; }
+  #acts .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #sound[aria-pressed="false"], #play[aria-pressed="false"] { color: #949c99; }
+  [aria-pressed="true"] > .line .off, [aria-pressed="false"] > .line .on { display: none; }
+  #alive[aria-pressed="false"] svg, #aura[aria-pressed="false"] svg { filter: grayscale(1); opacity: .5; }
+
+  #scroll { max-height: 304px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }   /* alttan yarım görünen sıra kaydırılabildiğini gösterir */
+  #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 10px; padding: 14px 20px 18px; }
+  h2 { grid-column: 1 / -1; margin: 0; font-size: 12px; font-weight: 600; color: #cfd6d3; }
+  .theme + h2 { margin-top: 8px; }
+  .theme { text-align: left; border-radius: 10px; min-width: 0; animation: pop .28s both cubic-bezier(.3, .9, .35, 1); }
+  @keyframes pop { from { opacity: 0; scale: .94; } }
+  .thumb { display: block; aspect-ratio: 16 / 10; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); transition: box-shadow .2s, filter .2s; }
+  .theme:hover .thumb { filter: brightness(1.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+  .theme[aria-pressed="true"] .thumb { box-shadow: 0 0 0 2px #080b0a, 0 0 0 4px var(--accent), 0 0 18px 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .name { display: block; margin: 6px 2px 0; font-size: 11.5px; color: #aab2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .theme:hover .name, .theme[aria-pressed="true"] .name { color: #fff; }
+  @media (max-width: 600px) { #panel { width: calc(100vw - 16px); } #grid { grid-template-columns: repeat(3, 1fr); } #acts { gap: 0; } }
+  @media (prefers-reduced-motion: reduce) { *, #isle, #isle.open { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="isle">
+  <button type="button" id="pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="gFl" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#ffc2dc"/><stop offset="1" stop-color="#ff5d9e"/></radialGradient><radialGradient id="gFc" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff2a8"/><stop offset="1" stop-color="#ffb81f"/></radialGradient></defs><g fill="url(#gFl)" stroke="#d93a7d" stroke-width=".6"><circle cx="12" cy="6.2" r="3.9"/><circle cx="17.9" cy="10.5" r="3.9"/><circle cx="15.7" cy="17.4" r="3.9"/><circle cx="8.3" cy="17.4" r="3.9"/><circle cx="6.1" cy="10.5" r="3.9"/></g><circle cx="12" cy="12.2" r="3.2" fill="url(#gFc)" stroke="#e08a00" stroke-width=".6"/></svg><span id="pillName"></span></button>
+  <section id="panel" role="dialog" aria-labelledby="title" inert>
+    <header><h1 id="title"></h1><div id="acts">
+      <button type="button" id="sound"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <button type="button" id="play"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path class="on" d="M8.5 6v12M15.5 6v12" stroke-width="3.2"/><path class="off" d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
+      <button type="button" id="alive" title="Alive" aria-label="Alive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gCt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6b"/><stop offset="1" stop-color="#f58a2a"/></linearGradient></defs><g fill="url(#gCt)" stroke="#b85a10" stroke-width=".7" stroke-linejoin="round"><path d="M3.6 2.8 10 7.4 4 12.6Z"/><path d="M20.4 2.8 14 7.4 20 12.6Z"/><ellipse cx="12" cy="14" rx="9" ry="7.9"/></g><path d="M5.3 5.6 8.4 7.9 5.4 10.4ZM18.7 5.6 15.6 7.9 18.6 10.4Z" fill="#ffb3c4"/><path d="M12 7.6v2.4M9.6 8.2l.5 1.8M14.4 8.2l-.5 1.8" stroke="#c4601a" stroke-width=".9" stroke-linecap="round"/><ellipse cx="12" cy="17.4" rx="3.9" ry="2.8" fill="#fff0d6"/><g fill="#2b1708"><ellipse cx="8.3" cy="13.2" rx="1.35" ry="1.8"/><ellipse cx="15.7" cy="13.2" rx="1.35" ry="1.8"/></g><g fill="#fff"><circle cx="8.8" cy="12.5" r=".5"/><circle cx="16.2" cy="12.5" r=".5"/></g><path d="M10.9 15.9h2.2l-1.1 1.3Z" fill="#ff6f8d"/><path d="M12 17.2v.9M12 18.1c-.6.7-1.4.7-2 .2M12 18.1c.6.7 1.4.7 2 .2" fill="none" stroke="#7a3d12" stroke-width=".6" stroke-linecap="round"/></svg></button>
+      <button type="button" id="aura" title="Aura" aria-label="Aura"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gAu" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#d6f5ff"/><stop offset="1" stop-color="#4fb4ec"/></linearGradient></defs><g fill="none" stroke="url(#gAu)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.4 4.6 12 7l2.6-2.4M9.4 19.4 12 17l2.6 2.4M4.1 11.2l3.4-.4-.9-3.3M19.9 12.8l-3.4.4.9 3.3M4.1 12.8l3.4.4-.9 3.3M19.9 11.2l-3.4-.4.9-3.3"/></g></svg></button>
+      <button type="button" id="settings"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
+    </div></header>
+    <div id="scroll"><div id="grid"></div></div>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
+// Menünün bölümleri, ayar sayfasındakiyle aynı
+const SECS = [['collectionTitle', t => t.cat !== 'cozy'], ['pixelTitle', t => t.cat === 'cozy']];
+const on = { sound: false, play: true, alive: false, aura: false };
+let themes, ui, names, theme;
+
+const nameOf = t => names[t.id]?.name || t.name;
+const esc = s => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
+
+// Hap tema adına, menü içeriğine göre boyutlanır
+function size() {
+  const open = $('isle').classList.contains('open'), from = open ? $('panel') : $('pill');
+  $('isle').style.width = from.offsetWidth + 'px';
+  $('isle').style.height = from.offsetHeight + 'px';
+}
+function render() {
+  const cards = f => themes.filter(f).map(t => `<button type="button" class="theme" data-id="${t.id}" aria-pressed="${t === theme}" title="${esc(nameOf(t))}"><span class="thumb" style="background:${esc(t.thumb)}"></span><span class="name">${esc(nameOf(t))}</span></button>`).join('');
+  $('grid').innerHTML = SECS.map(([k, f]) => `<h2>${esc(ui[k])}</h2>` + cards(f)).join('');
+}
+function setOpen(on) {
+  if (on === $('isle').classList.contains('open')) return;
+  if (on) render();
+  $('isle').classList.toggle('open', on);
+  $('pill').setAttribute('aria-expanded', on);
+  $('pill').inert = on;
+  $('panel').inert = !on;
+  size();
+  if (!on) return $('pill').focus({ preventScroll: true });
+  const card = document.querySelector('.theme[aria-pressed="true"]') || document.querySelector('.theme');
+  $('scroll').scrollTop = card.offsetTop - $('scroll').offsetTop - 110;
+  card.focus({ preventScroll: true });
+}
+function showActs() {
+  for (const k in on) $(k).setAttribute('aria-pressed', on[k]);
+  $('sound').title = ui[on.sound ? 'soundMute' : 'soundOn'];
+}
+// Yalnız önizleme: programda sesi ve duraklatmayı ana program iletiyle yönetir, burada iframe'e doğrudan uygulanır
+function applyTo(wall) {
+  const w = wall.contentWindow;
+  if (!w.flowersSound && on.sound) {               // ambient.js sesi yalnız ?wallpaper adresinde açar
+    w.history.replaceState(null, '', '?wallpaper');
+    const s = w.document.createElement('script');
+    s.src = 'ambient.js'; s.onload = () => w.flowersSound(on.sound ? 60 : 0);
+    w.document.body.append(s);
+  } else w.flowersSound?.(on.sound ? 60 : 0);
+  if (!on.play && !w.held) { w.raf = w.requestAnimationFrame; w.held = []; w.requestAnimationFrame = f => (w.held.push(f), 0); }
+  else if (on.play && w.held) { const h = w.held; w.held = null; w.requestAnimationFrame = w.raf; h.forEach(f => w.requestAnimationFrame(f)); }
+}
+function pick(id) {
+  const next = themes.find(t => t.id === id);
+  if (!next || next === theme) return;
+  theme = next;
+  document.documentElement.style.setProperty('--accent', theme.accent);
+  $('pillName').textContent = nameOf(theme);
+  $('pill').setAttribute('aria-label', ui.themes + ': ' + nameOf(theme));
+  document.querySelectorAll('.theme').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === id));
+  size();
+  // Yeni tema yüklenince eskisinin üstünde belirir; araya giren seçimlerin iframe'i de böylece temizlenir
+  const wall = document.createElement('iframe');
+  wall.className = 'wall'; wall.tabIndex = -1; wall.src = theme.page;
+  wall.onload = () => {
+    if (theme !== next) return wall.remove();
+    wall.classList.add('on');
+    setTimeout(() => { if (theme === next) applyTo(wall); while (wall.previousElementSibling?.classList.contains('wall')) wall.previousElementSibling.remove(); }, 750);
+  };
+  $('isle').before(wall);
+}
+
+$('pill').addEventListener('click', () => setOpen(true));
+$('acts').addEventListener('click', e => {
+  const k = e.target.closest('button')?.id;
+  if (k === 'settings') return open('app.html');
+  if (!k) return;
+  on[k] = !on[k]; showActs();
+  if (k === 'sound' || k === 'play') document.querySelectorAll('.wall.on').forEach(applyTo);
+});
+$('grid').addEventListener('click', e => { const c = e.target.closest('.theme'); if (c) pick(c.dataset.id); });
+document.addEventListener('pointerdown', e => { if (!$('isle').contains(e.target)) setOpen(false); });
+addEventListener('resize', size);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+
+const json = f => fetch(f).then(r => r.json());
+Promise.all([json('themes.json'), json(`i18n/${lang}.json`)]).then(([reg, dict]) => {
+  document.documentElement.lang = lang;
+  themes = reg.themes.filter(t => t.status === 'ready' && !t.video);
+  ui = dict.ui; names = dict.themes || {};
+  $('title').textContent = ui.themes;
+  $('play').title = ui.play; $('settings').title = ui.settings;
+  showActs();
+  pick(themes.some(t => t.id === q.get('theme')) ? q.get('theme') : themes[0].id);
+});
+</script>
+</body>
+</html>
