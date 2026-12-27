@@ -15,8 +15,8 @@ Derleme betiği Windows ile gelen C# derleyicisini kullanır; ilk derlemede sabi
 
 | Parametre | Davranış |
 | --- | --- |
-| yok | Duvar kâğıdını başlatır ve ayarları açar; program açıksa ayarları açar |
-| `--autostart` | Arka planda başlar, ayar penceresi açılmaz |
+| yok | Duvar kâğıdını ve adayı başlatır, ayar penceresi açılmaz; program açıksa adanın menüsünü açar |
+| `--autostart` | Oturum açılışında kullanılır; program zaten açıksa sessizce çıkar |
 | `--settings` | Ayarları açar |
 | `--menu` | Tepsi menüsünü açar |
 | `--exit` | Düzgün kapanır, sistem duvar kâğıdını geri getirir |
@@ -39,6 +39,8 @@ Derleme betiği Windows ile gelen C# derleyicisini kullanır; ilk derlemede sabi
 Deneme için `FLOWERS_PROFILE_DIR` ortam değişkenine tam yol verilebilir: ayarlar, WebView2 önbelleği ve tek örnek olayları ayrılır, açılışta başlatma kaydı yazılmaz. Normal kullanımda bu değişken ayarlanmaz.
 
 ## Sayfa iletişimi
+
+Ada (`Island.cs`, `prototype/island.html`) ekranın üst ortasındaki küçük haptır; tema menüsü, ses, durdurma, Alive, Aura ve ayarlar düğmeleri oradadır. Tam ekran uygulamada, kilitte ve ekran kapalıyken gizlenir. İletileri `island.html`'in başındaki yorumda listelidir.
 
 Ayar sayfası `hello`, `set`, `reset`, `theme`, `lang`, `pref` gibi iletiler gönderir; ana program başlangıç ayarlarını ve simge dikdörtgenlerini yollar.
 

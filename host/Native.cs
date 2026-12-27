@@ -99,6 +99,17 @@ static class Native
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)] struct DWM_BLURBEHIND { public int Flags; public bool Enable; public IntPtr Region; public bool OnMaximized; }
+    [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr h, ref DWM_BLURBEHIND b);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int x1, int y1, int x2, int y2);
+    // Pencerenin çizilmeyen yerleri saydam olur (Ada): boş bölgeli "bulanıklık" yalnız alfa kanalını açar
+    public static void MakeTransparent(IntPtr h)
+    {
+        var b = new DWM_BLURBEHIND { Flags = 3 /* DWM_BB_ENABLE | DWM_BB_BLURREGION */, Enable = true, Region = CreateRectRgn(0, 0, -1, -1) };
+        DwmEnableBlurBehindWindow(h, ref b);
+        DeleteObject(b.Region);
+    }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);

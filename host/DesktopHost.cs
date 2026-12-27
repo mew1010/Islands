@@ -7,6 +7,7 @@
 //   4. Tepsi simgesinden duraklatma, güncelleme, ayar açma ve çıkış
 //   5. Canlı (Alive, Pets.cs): görev çubuğunda dolaşan kedi; tepsi menüsü, güncelleme ve ayar penceresi bu programınkini kullanır
 //   6. Aura (Aura.cs): bütün pencerelerin üstünde kar, yağmur, yaprak gibi ekran efektleri; tam ekran oyun ve videoda durur
+//   7. Ada (Island.cs): ekranın üst ortasında tema menüsüne açılan küçük hap; program açılınca ayar penceresi yerine yalnız o görünür
 //
 // Windows'taki .NET Framework derleyicisiyle derlenir (C# 5), bkz. build.ps1.
 
@@ -29,9 +30,10 @@ static class Program
     public static readonly string ExitEventName = "FlowersHost_Exit" + InstallProfile.Suffix;
     public static readonly string MenuEventName = "FlowersHost_Menu" + InstallProfile.Suffix;
     public static readonly string SettingsEventName = "FlowersHost_Settings" + InstallProfile.Suffix;
+    public static readonly string IslandEventName = "FlowersHost_Island" + InstallProfile.Suffix;
     public static bool DevMode;
 
-    // Çalışan örneğe haber ver (çık / menü aç / ayarlar)
+    // Çalışan örneğe haber ver (çık / menü aç / ayarlar / ada)
     static void Signal(string name)
     {
         Native.AllowSetForegroundWindow(-1);            // çalışan örnek menüyü öne getirebilsin
@@ -51,7 +53,7 @@ static class Program
         var mutex = new Mutex(true, "FlowersHost_Singleton" + InstallProfile.Suffix, out created);
         if (!created)
         {
-            if (!fromAutostart) Signal(SettingsEventName); // zaten çalışıyor: yeniden açmak ayarları gösterir (oturum açılışında sessizce çıkar)
+            if (!fromAutostart) Signal(IslandEventName); // zaten çalışıyor: yeniden açmak adayı açar (oturum açılışında sessizce çıkar)
             return;
         }
         Log.Rotate();
@@ -65,7 +67,7 @@ static class Program
         string exeDir = AppDomain.CurrentDomain.BaseDirectory;
         string pageDir = Path.GetFullPath(Path.Combine(exeDir, @"..\..\prototype"));
         string attach = "progman";
-        bool autostart = false;                           // --autostart: oturum açılışı; ayar penceresi açılmaz
+        bool autostart = false;                           // --autostart: oturum açılışı
         foreach (string a in args)
         {
             if (a == "--legacy") attach = "legacy";
@@ -173,12 +175,14 @@ class HostContext : ApplicationContext
     readonly AudioWatch audio = new AudioWatch();
     readonly AudioGate audioGate = new AudioGate();
     readonly System.Windows.Forms.Timer watch;
-    readonly EventWaitHandle exitEvent, menuEvent, settingsEvent;
+    readonly EventWaitHandle exitEvent, menuEvent, settingsEvent, islandEvent;
     readonly HotkeyWindow hotkey = new HotkeyWindow();
     readonly Queue<DateTime> restarts = new Queue<DateTime>();
     readonly List<WallpaperForm> forms = new List<WallpaperForm>();
     readonly List<WallpaperForm> deadForms = new List<WallpaperForm>();
     SettingsForm settingsWin;
+    IslandWindow island;                                    // ada; WebView2 kapanırsa null, Watch yeniden açar
+    DateTime nextIsland = DateTime.MinValue;
     DateTime nextStart = DateTime.MaxValue, saveDue = DateTime.MaxValue;
     bool manualPause, exiting, planned, waitingDesktop;
     static readonly string[] Falling = { "snow", "leaves", "blossom", "dandelion" };   // kedinin patiyle yakalamaya çalıştığı Aura efektleri
@@ -221,11 +225,11 @@ class HostContext : ApplicationContext
         }
     }
 
-    public HostContext(string pageDir, bool showSettings)
+    public HostContext(string pageDir, bool byUser)
     {
         this.pageDir = pageDir;
-        Log.Write("Başladı, sayfa klasörü: " + pageDir + (showSettings ? "" : " (otomatik başlatma)"));
-        if (showSettings) autoStartSw = AutoStartCheck.Detect(IsAutoStart());
+        Log.Write("Başladı, sayfa klasörü: " + pageDir + (byUser ? "" : " (otomatik başlatma)"));
+        if (byUser) autoStartSw = AutoStartCheck.Detect(IsAutoStart());
         Settings.Load();
         I18n.Load(pageDir, Settings.Lang);
         PrepareWhatsNew();
@@ -233,6 +237,7 @@ class HostContext : ApplicationContext
         exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ExitEventName);
         menuEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.MenuEventName);
         settingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.SettingsEventName);
+        islandEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.IslandEventName);
 
         bool hotkeyOk = hotkey.Register(Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, Keys.H);
         hotkey.Pressed += delegate { ShowMenu(); };
@@ -282,7 +287,7 @@ class HostContext : ApplicationContext
         if (pet != null) pet.SetMenu(menu);             // kediye sağ tık aynı menüyü açar
         menu.Opening += delegate { autoStartItem.Checked = IsAutoStart(); };
         tray.ContextMenuStrip = menu;
-        tray.MouseUp += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
+        tray.MouseUp += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenIsland(); };
         tray.Visible = true;
         ShowWelcomeOnce(hotkeyOk);
 
@@ -297,7 +302,7 @@ class HostContext : ApplicationContext
         updateTimer.Start();
         StartForms();
         CloudSync.Load();
-        if (showSettings) OpenSettings();
+        TickIsland();
     }
 
     void OnDisplayChanged(object sender, EventArgs e)
@@ -414,6 +419,69 @@ class HostContext : ApplicationContext
         settingsWin.Show();
         Native.ShowWindow(settingsWin.Handle, Native.SW_RESTORE);
         settingsWin.Activate();
+    }
+
+    // Ada açılamadıysa (WebView2 sorunu) ayar penceresi gösterilir
+    void OpenIsland()
+    {
+        if (island != null) island.SetOpen(true); else OpenSettings();
+    }
+
+    void TickIsland()
+    {
+        if (exiting) return;
+        Screen screen = Settings.Pick();
+        if (island == null)
+        {
+            if (DateTime.UtcNow < nextIsland) return;
+            nextIsland = DateTime.UtcNow.AddSeconds(30);
+            var w = new IslandWindow(pageDir, screen, IslandState, OnIslandMessage);
+            w.FormClosed += delegate { if (island == w) island = null; };
+            island = w;
+            w.Show();
+        }
+        if (island.Area.DeviceName != screen.DeviceName) { island.Area = screen; island.Place(); }
+        island.Tick(hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(screen));
+    }
+
+    string IslandState()
+    {
+        return Json.Stringify(Json.Obj("t", "state", "lang", I18n.Code, "theme", ThemeOn(Settings.Pick().Primary ? "" : Settings.Pick().DeviceName),
+            "sound", !Settings.Mute && Settings.Vol > 0, "play", !manualPause && !panic,
+            "alive", pet != null && !PetSettings.Hidden, "aura", aura != null && AuraSettings.On));
+    }
+
+    // Adadan gelen iletiler (island.html): theme {id}, sound / play / alive / aura {v: 0 | 1}, settings
+    void OnIslandMessage(Dictionary<string, object> m)
+    {
+        object v;
+        string t = m["t"] as string;
+        bool on = m.TryGetValue("v", out v) && v is int && (int)v == 1;
+        var pref = Json.Obj("t", "pref", "key", t == "aura" ? "on" : "show", "v", on ? 1 : 0);
+        switch (t)
+        {
+            case "settings": OpenSettings(); return;
+            case "play": if (on) SetPanic(false); SetPause(!on); return;
+            case "alive": OnPetMessage(pref); return;
+            case "aura":
+                OnAuraMessage(pref);
+                if (settingsWin != null) OnAuraMessage(Json.Obj("t", "hello"));
+                return;
+            case "sound":
+                Settings.Mute = !on;
+                if (on && Settings.Vol == 0) Settings.Vol = 20;
+                SaveSoon();
+                BroadcastSettings();
+                Log.Write("Tercih: mute = " + (on ? 0 : 1));
+                break;
+            case "theme":
+                string id = m["id"] as string;
+                if (id == null || Themes.PageFor(pageDir, id) == null) return;
+                SwitchTheme(id, Settings.Monitor != "*" ? null : Settings.ThemeOf.Count > 0 ? "" : "*");   // ekranlara ayrı tema verildiyse öteki ekranlar korunur
+                break;
+            default: return;
+        }
+        OnSettingsMessage("{\"t\":\"hello\"}");         // açıksa ayar penceresi de yeni durumu göstersin
     }
 
     string SettingsMessage(WallpaperForm f)
@@ -1185,15 +1253,18 @@ class HostContext : ApplicationContext
             RebuildForms();
             if (pet != null) pet.ScreensChanged();
             if (aura != null) aura.ScreensChanged();
+            if (island != null) { island.Area = Settings.Pick(); island.Place(); }
             Log.Write("Ekran düzeni değişti; duvar kâğıdı yeniden kuruluyor");
         }
         PumpStats();
         if (pet != null) pet.Tick(settingsWin != null);
         if (aura != null) aura.Tick(settingsWin != null);
+        TickIsland();
         CloudSync.Tick(ApplySyncedSettings, PostSyncState);
         PostSettingsLoad();
         PollAudio();
         if (settingsEvent.WaitOne(0)) OpenSettings();
+        if (islandEvent.WaitOne(0)) OpenIsland();
         if (DateTime.UtcNow >= saveDue) { saveDue = DateTime.MaxValue; Settings.Save(); }
         if (forms.Count == 0 && !exiting && DateTime.UtcNow >= nextStart) StartForms();
     }
@@ -1207,6 +1278,7 @@ class HostContext : ApplicationContext
         if (saveDue != DateTime.MaxValue) Settings.Save();
         CloudSync.Dispose();
         if (settingsWin != null) { try { settingsWin.Close(); } catch { } }
+        if (island != null) { try { island.Shutdown(); } catch { } }
         hotkey.Dispose();
         if (pet != null) pet.Dispose();
         if (aura != null) aura.Dispose();

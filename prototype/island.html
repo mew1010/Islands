@@ -7,9 +7,11 @@
 <!--
   Ada: ekranın üst ortasında duran küçük siyah hap. Çiçeğe basınca aynı hap tema menüsüne açılır.
   - Temalar themes.json'dan, adları i18n'den gelir; yalnız hazır temalar listelenir, ambiyans videoları konmaz
-  - Şimdilik yalnız tarayıcı önizlemesidir: seçilen tema arkadaki iframe'de açılır, programa bağlı değildir
-  - Ses, durdur ve ayarlar düğmeleri önizlemede de çalışır; Alive ve Aura düğmeleri programa bağlanana dek yalnız görünür
-  - ?lang=tr|en dili, ?theme=<id> açılış temasını seçer
+  - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
+      gönderilen: hello, area {open,w,h} (tıklanabilir alan), theme {id}, sound / play / alive / aura {v}, settings
+      alınan: state {lang,theme,sound,play,alive,aura}, open {v}, area (boyu yeniden bildir)
+  - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive ve Aura düğmeleri yalnız görünür
+  - ?lang=tr|en dili, ?theme=<id> önizlemenin açılış temasını seçer
 -->
 <style>
   :root { --accent: #2ad4c4; --spring: linear(0, .02, .08, .18, .31, .45, .59, .71, .81, .89, .945, .98, 1.003, 1.013, 1.015, 1.012, 1.007, 1.003, 1); color-scheme: dark; }
@@ -17,6 +19,8 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0d0c; font: 13px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f4f6f5; user-select: none; }
   button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :root:not(.kbd) :focus-visible { outline: none; }   /* ana program odağı verince fareyle açılışta da çerçeve çıkıyordu */
+  html.host, .host body { background: transparent; }
   .wall { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity .7s; }
   .wall.on { opacity: 1; }
 
@@ -87,8 +91,9 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
 // Menünün bölümleri, ayar sayfasındakiyle aynı
 const SECS = [['collectionTitle', t => t.cat !== 'cozy'], ['pixelTitle', t => t.cat === 'cozy']];
+const host = window.chrome?.webview, send = (t, o) => host.postMessage(JSON.stringify({ t, ...o }));
 const on = { sound: false, play: true, alive: false, aura: false };
-let themes, ui, names, theme;
+let all, themes, ui, names, theme, areaTimer;   // all: ambiyans videoları da; programda seçili tema onlardan biri olabilir
 
 const nameOf = t => names[t.id]?.name || t.name;
 const esc = s => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -98,6 +103,11 @@ function size() {
   const open = $('isle').classList.contains('open'), from = open ? $('panel') : $('pill');
   $('isle').style.width = from.offsetWidth + 'px';
   $('isle').style.height = from.offsetHeight + 'px';
+  if (!host) return;
+  // Büyürken alan önce, küçülürken animasyon bitince değişir: şekil yarıda kesilmez
+  const o = { open: +open, w: from.offsetWidth, h: from.offsetHeight };
+  clearTimeout(areaTimer);
+  if (open) send('area', o); else areaTimer = setTimeout(send, 350, 'area', o);
 }
 function render() {
   const cards = f => themes.filter(f).map(t => `<button type="button" class="theme" data-id="${t.id}" aria-pressed="${t === theme}" title="${esc(nameOf(t))}"><span class="thumb" style="background:${esc(t.thumb)}"></span><span class="name">${esc(nameOf(t))}</span></button>`).join('');
@@ -132,15 +142,19 @@ function applyTo(wall) {
   if (!on.play && !w.held) { w.raf = w.requestAnimationFrame; w.held = []; w.requestAnimationFrame = f => (w.held.push(f), 0); }
   else if (on.play && w.held) { const h = w.held; w.held = null; w.requestAnimationFrame = w.raf; h.forEach(f => w.requestAnimationFrame(f)); }
 }
-function pick(id) {
-  const next = themes.find(t => t.id === id);
-  if (!next || next === theme) return;
+function show(next) {
   theme = next;
   document.documentElement.style.setProperty('--accent', theme.accent);
   $('pillName').textContent = nameOf(theme);
   $('pill').setAttribute('aria-label', ui.themes + ': ' + nameOf(theme));
-  document.querySelectorAll('.theme').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === id));
+  document.querySelectorAll('.theme').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === theme.id));
   size();
+}
+function pick(id) {
+  const next = themes.find(t => t.id === id);
+  if (!next || next === theme) return;
+  show(next);
+  if (host) return send('theme', { id });
   // Yeni tema yüklenince eskisinin üstünde belirir; araya giren seçimlerin iframe'i de böylece temizlenir
   const wall = document.createElement('iframe');
   wall.className = 'wall'; wall.tabIndex = -1; wall.src = theme.page;
@@ -155,24 +169,40 @@ function pick(id) {
 $('pill').addEventListener('click', () => setOpen(true));
 $('acts').addEventListener('click', e => {
   const k = e.target.closest('button')?.id;
-  if (k === 'settings') return open('app.html');
+  if (k === 'settings') return host ? (setOpen(false), send('settings')) : open('app.html');
   if (!k) return;
   on[k] = !on[k]; showActs();
+  if (host) return send(k, { v: +on[k] });
   if (k === 'sound' || k === 'play') document.querySelectorAll('.wall.on').forEach(applyTo);
 });
 $('grid').addEventListener('click', e => { const c = e.target.closest('.theme'); if (c) pick(c.dataset.id); });
-document.addEventListener('pointerdown', e => { if (!$('isle').contains(e.target)) setOpen(false); });
+document.addEventListener('pointerdown', e => { document.documentElement.classList.remove('kbd'); if (!$('isle').contains(e.target)) setOpen(false); });
 addEventListener('resize', size);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); else document.documentElement.classList.add('kbd'); });
 
 const json = f => fetch(f).then(r => r.json());
 Promise.all([json('themes.json'), json(`i18n/${lang}.json`)]).then(([reg, dict]) => {
   document.documentElement.lang = lang;
-  themes = reg.themes.filter(t => t.status === 'ready' && !t.video);
+  all = reg.themes; themes = all.filter(t => t.status === 'ready' && !t.video);
   ui = dict.ui; names = dict.themes || {};
   $('title').textContent = ui.themes;
   $('play').title = ui.play; $('settings').title = ui.settings;
   showActs();
+  if (host) {
+    document.documentElement.classList.add('host');
+    host.addEventListener('message', e => {
+      const m = JSON.parse(e.data);
+      if (m.t === 'open') return setOpen(!!m.v);
+      if (m.t === 'area') return size();
+      if (m.t !== 'state') return;
+      if (m.lang !== lang) return location.replace('?lang=' + m.lang);
+      for (const k in on) on[k] = m[k];
+      showActs();
+      const now = all.find(t => t.id === m.theme);
+      if (now && now !== theme) show(now);
+    });
+    return send('hello');
+  }
   pick(themes.some(t => t.id === q.get('theme')) ? q.get('theme') : themes[0].id);
 });
 </script>
