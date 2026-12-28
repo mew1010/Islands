@@ -419,6 +419,18 @@ static class CloudSync
         return nextTok;
     }
 
+    // Bulut Claude oturumlarının belgesi (ClaudeCloud.cs): sahibinin kimliğiyle okunur, kurulur, silinir. code 0: ağ ya da giriş yok
+    public static string ClaudeDoc(string method, string channel, out int code)
+    {
+        code = 0;
+        bool offline;
+        string tok = SignedIn ? EnsureIdToken(out offline) : null, owner;
+        if (string.IsNullOrEmpty(tok)) return null;
+        lock (Gate) owner = uid;
+        string url = "https://firestore.googleapis.com/v1/projects/" + ProjectId + "/databases/" + DatabaseId + "/documents/claudeStatus/" + channel + (method == "PATCH" ? "?currentDocument.exists=false" : "");
+        return HttpRequestStatus(method, url, "application/json", tok, method == "PATCH" ? Json.Stringify(Json.Obj("fields", Json.Obj("ownerId", Json.Obj("stringValue", owner)))) : null, out code);
+    }
+
     static string DocUrl(string curUid)
     {
         return "https://firestore.googleapis.com/v1/projects/" + ProjectId + "/databases/" + DatabaseId + "/documents/userSettings/" + Uri.EscapeDataString(curUid);

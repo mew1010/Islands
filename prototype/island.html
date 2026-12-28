@@ -21,14 +21,14 @@
                   lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
                   Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
                   radio {id: wifi|bt, v}, winSettings {v: focus|night}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
-                  Live.cs'e: drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeSeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
+                  Live.cs'e: drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
       alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,tuck,autostart,isolated,version,update {version,status,error,percent},sync},
               open {v}, area (boyu yeniden bildir), tuck {v: ada bir başlık çubuğunu örtüyor};
               Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {wifi,bt,vol,bright} (null: yok), vol {master,apps [{id,name,vol,icon}]},
               sys {cpu,cores,ram,ramUsed,ramTotal,disks [{name,used: %,free,total: GB}],battery,charging,upMin}, clip {items},
               location {lat,lon} ya da {fail:true}
               Live.cs'ten: hud {k: vol|bright, v}, inUse {mic,cam: [uygulama]}, batt {items [{id,name,kind,pct,charging}]}, dl {items [{name,mb}]}, shelf {items [{id,name,kind: drop|dl|shot,thumb,dir}]},
-              fresh {id: az önce rafa eklenen}, dragEnd, claude {on,error,items [{id,name,note,state: run|ask|done,seen,at}]}, ics {state: none|ok|bad, text}
+              fresh {id: az önce rafa eklenen}, dragEnd, claude {on,cloud: ''|wait|ok ya da kurulamadıysa signin|rules|net, error,items [{id,name,note,state: run|ask|done,seen,cloud,at}]}, ics {state: none|ok|bad, text}
   - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive, Aura, çarktaki düğmeler ve Windows'tan gelen bölümler yalnız görünür
   - ?lang=tr|en dili, ?theme=<id> önizlemenin açılış temasını seçer
 -->
@@ -571,7 +571,7 @@ const wi = k => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><use hre
 const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, ics: { state: 'none' } };   // ana programdan gelen son iletiler
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-let hide = stored('hide', []), calOff = 0, wx = stored('wx', null), wxEdit = false, wxNote = '', locating = false, copied = -1, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
+let hide = stored('hide', []), calOff = 0, wx = stored('wx', null), wxEdit = false, wxNote = '', locating = false, copied = -1, cloudCopied = false, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
 const TM = Object.assign({ total: 1500, left: 1500, end: 0, run: false, done: false }, stored('timer', {}));   // end: bitiş anı (ms); program kapanıp açılsa da sürer
 const open_ = () => $('isle').classList.contains('open');
 const date = (o, d = new Date()) => d.toLocaleDateString(lang, o), clock = () => new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
@@ -636,10 +636,13 @@ const M = {
       `<div class="file"><button type="button" data-a="shelfOpen:${f.id}" data-file="${f.id}" title="${esc(f.name)}"><span class="pic">${f.thumb ? `<img src="${f.thumb}" alt=""${f.thumb.startsWith('data:image/png') ? ' class="small"' : ''}>` : ic(f.dir ? 'folder' : 'file')}</span><b class="ell">${esc(f.name)}</b></button><span class="do">${tool('shelfShow:' + f.id, t('filesShow'), 'folder')}${tool('shelfDel:' + f.id, t('filesDel'), 'x')}</span></div>`).join('') + '</div>' : '');
   }],
   claude: [() => 'Claude', () => {
-    const c = D.claude, err = c.error ? `<small role="status" style="margin:0 2px 10px;color:#ffb27a">${esc(t(c.error === 'port' ? 'clPort' : 'clSettings'))}</small>` : '';
-    if (!c.on) return err + `<div class="none"><b>${esc(t('clOff'))}</b><small style="margin:6px auto 14px;max-width:430px">${esc(t('clOffNote'))}</small>${btnA('claudeLink:1', t('clLink'), 'hot')}</div>`;
-    const row = s => { const [k, color] = { run: ['clRun', '#f0a183'], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state]; return `<div><span class="sp"><b class="ell">${esc(s.name || 'Claude')}</b><small class="ell">${esc([s.state === 'done' && ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(k))}</span></div>`; };
-    return err + (c.items.length ? `<div class="c rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t('clNoneNote'))) + `<div class="r" style="margin-top:12px"><small class="sp">${esc(t('clLocal'))}</small>${btnA('claudeLink:0', t('clUnlink'))}</div>`;
+    const c = { ...D.claude }, why = { signin: t('clCloudSignin'), rules: t('clCloudRules'), net: t('clCloudNet') }[c.cloud];
+    if (why) c.cloud = '';
+    const err = (why ? `<small role="status" style="margin:0 2px 10px;color:#ffb27a">${esc(why)}</small>` : '') + (c.error ? `<small role="status" style="margin:0 2px 10px;color:#ffb27a">${esc(t(c.error === 'port' ? 'clPort' : 'clSettings'))}</small>` : '');
+    const wait = c.cloud === 'wait' ? `<div class="c" style="margin-top:12px"><b>${esc(t('clCloudWait'))}</b><small style="margin:5px 0 12px">${esc(t('clCloudHow'))}</small><div class="r">${btnA('cloudCopy', t(cloudCopied ? 'clipDone' : 'clCloudCopy'), 'hot')}${btnA('claudeCloud:0', t('clCloudOff'))}</div></div>` : '';
+    if (!c.on && !c.cloud) return err + `<div class="none"><b>${esc(t('clOff'))}</b><small style="margin:6px auto 14px;max-width:430px">${esc(t('clOffNote'))}</small><div class="r" style="justify-content:center">${btnA('claudeLink:1', t('clLink'), 'hot')}${btnA('claudeCloud:1', t('clCloud'))}</div></div>`;
+    const row = s => { const [k, color] = { run: ['clRun', '#f0a183'], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state]; return `<div><span class="sp"><b class="ell">${esc(s.name || 'Claude')}</b><small class="ell">${esc([s.cloud && t('clCloudTag'), s.state === 'done' && ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(k))}</span></div>`; };
+    return err + (c.items.length ? `<div class="c rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t('clNoneNote'))) + wait + `<div class="r" style="margin-top:12px"><span class="sp"></span>${c.on ? btnA('claudeLink:0', t('clLocalOff')) : btnA('claudeLink:1', t('clLocalOn'))}${c.cloud === '' ? btnA('claudeCloud:1', t('clCloud')) : c.cloud === 'ok' ? btnA('cloudCopy', t(cloudCopied ? 'clipDone' : 'clCloudCopy')) + btnA('claudeCloud:0', t('clCloudOff')) : ''}</div>`;
   }],
   sys: [() => t('secSys'), () => {
     const s = D.sys, box = (name, v, note) => `<div class="c"><div class="r"><b class="sp">${esc(name)}</b><b class="num" style="font-size:21px">${v < 0 ? '…' : t('pct', { n: v })}</b></div><small>${esc(note)}</small><div class="meter" style="--v:${Math.max(0, v)}%"></div></div>`;
@@ -737,7 +740,7 @@ function drawBuds() {
 function news(k, old) {
   if (k === 'claude') for (const x of D.claude.items) {
     const o = old.items.find(y => y.id === x.id);
-    if (old.on && x.state !== 'run' && x.state !== o?.state && !x.seen) announce('claude', x.state === 'ask' ? 8000 : 5000);
+    if ((old.on || ['wait', 'ok'].includes(old.cloud)) && x.state !== 'run' && x.state !== o?.state && !x.seen) announce('claude', x.state === 'ask' ? 8000 : 5000);
   }
   if (k === 'claude' && open_() && sec === 'claude' && D.claude.items.some(x => x.state === 'done' && !x.seen)) send('claudeSeen');
   if (k === 'batt' && old.t) for (const d of D.batt.items) {
@@ -897,6 +900,8 @@ const act = {
   shelfDel: id => { D.shelf.items = D.shelf.items.filter(f => f.id !== id); send('shelfDel', { id }); drawBuds(); },
   shelfClear: () => { D.shelf.items = []; send('shelfClear'); drawBuds(); },
   claudeLink: v => send('claudeLink', { v: +v }),
+  claudeCloud: v => { cloudCopied = false; send('claudeCloud', { v: +v }); },
+  cloudCopy: () => { cloudCopied = true; send('cloudCopy'); },
   calEdit: () => { calEdit = true; },
   calDrop: () => { soon = []; send('calUrl', { v: '' }); drawBuds(); },
   join: v => send('join', { v }),

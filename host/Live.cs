@@ -54,6 +54,8 @@ sealed class IslandLive : IDisposable
                 ThreadPool.QueueUserWorkItem(delegate { LoadCalendar(); });
                 return false;                              // IslandFeeds de görsün
             case "claudeLink": claude.Set(v is int && (int)v == 1); return true;
+            case "claudeCloud": bool cloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { claude.SetCloud(cloudOn); }); return true;
+            case "cloudCopy": if (claude.CloudLine != "") try { Clipboard.SetText(claude.CloudLine); } catch (ExternalException) { } return true;
             case "claudeSeen": claude.Seen(); return true;
             case "drop":
                 object paths;

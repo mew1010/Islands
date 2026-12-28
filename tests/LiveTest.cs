@@ -76,6 +76,14 @@ static class LiveTest
         }
         finally { Directory.Delete(dir, true); }
 
+        using (var key = new System.Security.Cryptography.RSACryptoServiceProvider(2048) { PersistKeyInCsp = false })
+        {
+            var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("node", "tools/claude-bulut.mjs dene kanal " + ClaudeCloud.PublicKey(key)) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true });
+            p.StandardInput.Write("{\"i\":\"a\",\"s\":\"run\",\"t\":1,\"n\":\"proje\",\"p\":\"" + string.Concat(System.Linq.Enumerable.Repeat("\\u015f", 90)) + "\"}"); p.StandardInput.Close();
+            Dictionary<string, object> o = ClaudeCloud.Open(key, p.StandardOutput.ReadToEnd().Trim());
+            Is("şifreli ileti", o["n"] + " " + ((string)o["p"]).StartsWith("\u015f\u015f"), "proje True");
+        }
+
         Is("kulaklık", IslandLive.KindOf(0x240404), "head"); Is("fare", IslandLive.KindOf(0x002580), "mouse"); Is("klavye", IslandLive.KindOf(0x002540), "keyboard"); Is("kol", IslandLive.KindOf(0x002508), "pad");
         Is("zoom", IslandLive.MeetingLink("https://uni.zoom.us/j/1"), true);
         foreach (string s in new[] { "https://evilzoom.us/j", "http://zoom.us/j", "https://zoom.us.x.com/", "file:///c:/x.exe", "calc.exe", null }) Is("açılmaz " + s, IslandLive.MeetingLink(s), false);

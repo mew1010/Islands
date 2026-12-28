@@ -19,7 +19,7 @@ sealed class ClaudeLink : IDisposable
     static readonly string[,] Events = { { "UserPromptSubmit", null }, { "PreToolUse", "AskUserQuestion|ExitPlanMode" }, { "PostToolUse", null }, { "PermissionRequest", null },
         { "Notification", "permission_prompt|elicitation_dialog|agent_needs_input" }, { "Stop", null }, { "SessionEnd", null } };
 
-    sealed class Session { public string Id, Name, Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen; }
+    sealed class Session { public string Id, Name, Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -27,9 +27,12 @@ sealed class ClaudeLink : IDisposable
     string error = "";
     static readonly string Marker = Path.Combine(Log.DataDir, "claude-link");   // kullanıcı bağladıysa vardır
 
+    readonly ClaudeCloud cloud;                            // bulut oturumları, ayrı açılır
+
     public ClaudeLink(Action<Dictionary<string, object>> send)
     {
         this.send = send;
+        cloud = new ClaudeCloud(OnCloud, Send);
         if (File.Exists(Marker)) Set(true); else Send();
     }
 
@@ -54,7 +57,32 @@ sealed class ClaudeLink : IDisposable
             on = listening;
         }
         catch (Exception ex) { error = "settings"; Log.Write("Claude ayarı değiştirilemedi: " + ex.GetType().Name); }
-        if (!on) { Close(); lock (sessions) sessions.Clear(); }
+        if (!on) { Close(); Forget(false); }
+        Send();
+    }
+
+    void Forget(bool clouds) { lock (sessions) foreach (Session s in new List<Session>(sessions.Values)) if (s.Cloud == clouds) sessions.Remove(s.Id); }
+
+    public void SetCloud(bool want)
+    {
+        try { cloud.Set(want); if (!want) Forget(true); }
+        catch (Exception ex) { Log.Write("Bulut bağlantısı kurulamadı: " + ex.GetType().Name); }
+        Send();
+    }
+    public string CloudLine { get { return cloud.Line; } }
+
+    // İletiler sırasız gelebilir: eskisi yenisini ezmez. Program açılırken okunan eski "bitti" haber sayılmaz
+    void OnCloud(string id, string state, string name, string note, DateTime at)
+    {
+        if (at > DateTime.UtcNow) at = DateTime.UtcNow;
+        lock (sessions)
+        {
+            Session s;
+            if (sessions.TryGetValue(id, out s) && s.At > at) return;
+            if (state == "end") sessions.Remove(id);
+            else sessions[id] = new Session { Id = id, Name = name, Note = note, State = state, At = at, Cloud = true, Seen = state == "done" && (DateTime.UtcNow - at).TotalMinutes > 2 };
+        }
+        Tick();                                            // çoktan eskimişse hemen düşer
         Send();
     }
 
@@ -63,6 +91,7 @@ sealed class ClaudeLink : IDisposable
     {
         if (on) try { Install(SettingsPath, false); } catch (Exception ex) { Log.Write("Claude kancaları silinemedi: " + ex.GetType().Name); }
         on = false;
+        cloud.Dispose();
         Close();
     }
     void Close() { HttpListener l = listener; listener = null; if (l != null) try { l.Close(); } catch (Exception) { } }
@@ -249,13 +278,12 @@ sealed class ClaudeLink : IDisposable
     // 5 sn'de bir: Esc ile kesilen ve API hatasıyla duran oturum olay yollamaz, kaydının sonundan anlaşılır. Eskiyenler düşer
     public void Tick()
     {
-        if (!on) return;
         bool changed = false;
         lock (sessions)
             foreach (Session s in new List<Session>(sessions.Values))
             {
                 double old = (DateTime.UtcNow - s.At).TotalMinutes;
-                bool drop = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > 180 || Stopped(s);
+                bool drop = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > (s.Cloud && s.State == "run" ? 30 : 180) || Stopped(s);   // çalışan bulut oturumu 10 dakikada bir haber verir
                 if (drop) { sessions.Remove(s.Id); changed = true; }
             }
         if (changed) Send();
@@ -287,8 +315,8 @@ sealed class ClaudeLink : IDisposable
             var all = new List<Session>(sessions.Values);
             all.Sort(delegate(Session a, Session b) { return b.At.CompareTo(a.At); });
             foreach (Session s in all)
-                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "", "note", s.Note, "state", s.State, "seen", s.Seen, "at", (s.At - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds));
-            send(Json.Obj("on", on, "error", error, "items", items));   // kilit içinde: sonra kurulan liste önce gitmesin
+                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "", "note", s.Note, "state", s.State, "seen", s.Seen, "cloud", s.Cloud, "at", (s.At - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds));
+            send(Json.Obj("on", on, "cloud", cloud == null ? "" : cloud.State, "error", error, "items", items));   // kilit içinde: sonra kurulan liste önce gitmesin
         }
     }
 }

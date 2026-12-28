@@ -81,5 +81,13 @@
     "en": [
       "Desktop monitor brightness can now be set from the Control section (DDC/CI must be on in the monitor)"
     ]
+  },
+  "1.4.0": {
+    "tr": [
+      "Buluttaki Claude oturumları da adada: claude.ai'dan ve telefondan açtıkların çalışırken, onay beklerken ve bitince haber verir (Claude bölümü, Bulutu bağla)"
+    ],
+    "en": [
+      "Cloud Claude sessions show up too: the island tells you when sessions started from claude.ai or your phone are working, need you or are done (Claude section, Connect cloud)"
+    ]
   }
 }
