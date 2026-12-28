@@ -7,11 +7,13 @@
 <!--
   Ada: ekranın üst ortasında duran küçük siyah hap. Basınca aynı hap menüye açılır.
   - Dört sekme: İnteraktif ve Piksel (themes.json), Alive (hayvan türleri), Aura (efektler). Adlar ve sıra i18n'den gelir
-  - Çark: dil, Windows ile başlatma, güncelleme, sürüm yenilikleri, hesap ve eşitleme
+  - Her sekmenin altında küçük açma düğmesi: Alive ve Aura kendi başına, İnteraktif ve Piksel duvar kâğıdı olarak (aynı anda biri) açılır, kapanır
+  - Hayvan kartı cins penceresini, hoparlör ses kaydırıcısını açar
+  - Çark: hesap ve eşitleme, dil, Windows ile başlatma, en altta güncelleme ve sürüm yenilikleri
   - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
-      gönderilen: hello, area {open,w,h} (tıklanabilir alan), theme {id}, sound / play / alive / aura {v}, pet / effect {id} (kapalıysa açar),
+      gönderilen: hello, area {open,w,h} (tıklanabilir alan), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, vol {v:0-100},
                   lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut
-      alınan: state {lang,theme,sound,play,alive,aura,pet,coat,kitten,effect,autostart,isolated,version,update {version,status,error,percent},sync},
+      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,autostart,isolated,version,update {version,status,error,percent},sync},
               open {v}, area (boyu yeniden bildir)
   - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive, Aura ve çarktaki düğmeler yalnız görünür
   - ?lang=tr|en dili, ?theme=<id> önizlemenin açılış temasını seçer
@@ -49,19 +51,46 @@
   #panel { position: absolute; top: 0; left: 50%; width: 580px; translate: -50% 0; opacity: 0; transition: opacity .12s; }
   .open #panel { opacity: 1; transition: opacity .22s .1s; }
 
-  header { display: flex; align-items: center; justify-content: space-between; height: 50px; margin: 0 20px 0 14px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
+  header { display: flex; align-items: center; justify-content: space-between; height: 66px; margin: 0 20px 0 14px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
   #tabs, #acts { display: flex; gap: 4px; }
-  #tabs button { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px 0 8px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #a3aba8; transition: color .15s, background-color .2s; }
+  #tabs > div { display: flex; flex-direction: column; align-items: center; }
+  #tabs [data-tab] { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px 0 8px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #a3aba8; transition: color .15s, background-color .2s; }
   #tabs svg { width: 19px; height: 19px; flex: none; }
-  #tabs button:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+  #tabs [data-tab]:hover { color: #fff; background: rgba(255, 255, 255, .06); }
   #tabs [aria-pressed="true"] { color: #fff; background: rgba(255, 255, 255, .12); }
+  #tabs .pw { width: 44px; height: 20px; display: grid; place-items: center; }   /* görünen anahtar küçük, basılan yer geniş */
+  .pw i { width: 24px; height: 12px; padding: 2px; border-radius: 6px; background: rgba(255, 255, 255, .2); transition: background-color .2s; }
+  .pw i::after { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; background: #fff; transition: translate .2s; }
+  .pw:hover i { background: rgba(255, 255, 255, .32); }
+  .pw[aria-checked="true"] i { background: var(--accent); }
+  .pw[aria-checked="true"] i::after { translate: 12px 0; }
   #acts button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #e3e8e6; transition: color .15s, background-color .2s; }
   #acts button:hover { background: rgba(255, 255, 255, .09); }
   #acts svg { width: 18px; height: 18px; }
   .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #sound[aria-pressed="false"], #play[aria-pressed="false"] { color: #949c99; }
-  #gear[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
-  [aria-pressed="true"] > .line .off, [aria-pressed="false"] > .line .on { display: none; }
+  #sound.off { color: #949c99; }
+  #sound[aria-expanded="true"], #gear[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  #sound:not(.off) .off, #sound.off .on { display: none; }
+
+  /* Küçük pencereler: ses kaydırıcısı ve hayvanın cinsleri */
+  .pop { position: absolute; z-index: 2; border-radius: 14px; background: #1a201e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 12px 32px rgba(0, 0, 0, .6); animation: pop .18s cubic-bezier(.3, .9, .35, 1); }
+  .pop[hidden] { display: none; }
+  #volPop { top: 54px; right: 47px; width: 44px; padding: 12px 0 9px; text-align: center; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #vol { appearance: none; writing-mode: vertical-lr; direction: rtl; display: block; width: 24px; height: 118px; margin: 0 auto 7px; background: none; cursor: pointer; }
+  #vol::-webkit-slider-runnable-track { width: 6px; border-radius: 3px; background: linear-gradient(to top, var(--accent) var(--v), rgba(255, 255, 255, .18) var(--v)); }
+  #vol::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-left: -5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+  #coatPop { max-width: calc(100% - 16px); padding: 11px 12px 12px; transform-origin: var(--ox) 0; }
+  #coatPop header { height: auto; margin: 0 2px 8px; border: 0; font-size: 12.5px; font-weight: 600; }
+  #coatPop header button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; color: #aab2af; }
+  #coatPop header button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  #coatPop header svg { width: 14px; height: 14px; }
+  #breeds { display: grid; grid-template-columns: repeat(auto-fill, 78px); gap: 8px; max-height: 168px; margin: 0 -4px; padding: 4px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+  #furs { display: flex; gap: 8px; margin: 0 -4px; padding: 4px 4px 6px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+  #furs .card { flex: 0 0 66px; }
+  #coatPop h3 { margin: 9px 2px 4px; font-size: 11.5px; font-weight: 600; color: #9aa3a0; }
+  #coatPop .card { animation: none; }
+  #coatPop .name { margin-top: 5px; font-size: 11px; }
+  .dim #grid { opacity: .35; transition: opacity .15s; }
 
   #scroll { max-height: 304px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }   /* alttan yarım görünen sıra kaydırılabildiğini gösterir */
   #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 10px; padding: 14px 20px 18px; }
@@ -75,19 +104,33 @@
   .name { display: block; margin: 6px 2px 0; font-size: 11.5px; color: #aab2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card:hover .name, .card[aria-pressed="true"] .name { color: #fff; }
 
-  /* Çark menüsü ve Alive / Aura sekmesinin açma satırı */
+  /* Çark menüsü */
   .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; text-align: left; }
   .row + .row { border-top: 1px solid rgba(255, 255, 255, .07); }
-  #grid .row { grid-column: 1 / -1; min-height: 24px; }
   #grid[hidden] { display: none; }
-  #cfg { padding: 4px 20px 10px; }
+  #cfg { padding: 4px 20px 16px; }
   .txt { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; }
   .txt small { display: block; font-size: 11.5px; font-weight: 400; color: #9aa3a0; overflow-wrap: anywhere; }
   .btn { flex: none; min-height: 28px; padding: 0 12px; border-radius: 9px; background: rgba(255, 255, 255, .1); font-size: 12px; font-weight: 600; transition: background-color .2s; }
   .btn:hover:enabled { background: rgba(255, 255, 255, .18); }
   .btn.hot { background: var(--accent); color: #06110e; }
-  .btn:disabled { cursor: default; color: #9aa3a0; }
-  .btn.busy { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent) var(--p), rgba(255, 255, 255, .1) var(--p)); color: #fff; }
+  .btn:disabled { cursor: default; background: rgba(255, 255, 255, .1); color: #b9c2bf; }
+  /* Güncelleme kartı: her zaman vurgu renginde, yeni sürüm varken parlar */
+  #up { position: relative; margin-top: 8px; padding: 14px; border-radius: 16px; overflow: hidden; background: radial-gradient(120% 160% at 0 0, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%), linear-gradient(120deg, #18211f, #141a19); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); }
+  #up.new { background: radial-gradient(120% 170% at 0 0, color-mix(in srgb, var(--accent) 62%, transparent), transparent 70%), linear-gradient(120deg, #18211f, #141a19); box-shadow: inset 0 0 0 1px var(--accent), 0 0 22px color-mix(in srgb, var(--accent) 28%, transparent); }
+  #up.bad { --accent: #ff9b5e; }
+  .main { display: flex; align-items: center; gap: 13px; }
+  .orb { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; color: #06110e; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 65%, #fff), var(--accent)); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .orb svg { width: 22px; height: 22px; stroke-width: 2.2; }
+  .spin svg { animation: spin 1.1s linear infinite; }
+  @keyframes spin { to { rotate: 360deg; } }
+  #up .txt { font-size: 14px; }
+  #up .txt small { margin-top: 1px; font-size: 12px; color: #b9c2bf; }
+  #up .btn { min-height: 34px; padding: 0 16px; border-radius: 11px; }
+  .bar { height: 5px; margin-top: 12px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), rgba(255, 255, 255, .14) var(--p)); }
+  #hist { display: flex; align-items: center; gap: 5px; margin-top: 11px; font-size: 12px; font-weight: 600; color: #b9c2bf; }
+  #hist:hover { color: #fff; }
+  #hist .chev { width: 13px; height: 13px; }
   .flag { width: 34px; height: 24px; border-radius: 6px; overflow: hidden; opacity: .55; transition: opacity .2s; }
   .flag svg { display: block; width: 100%; height: 100%; }
   .flag:hover, .flag[aria-pressed="true"] { opacity: 1; }
@@ -100,12 +143,12 @@
   .face { width: 28px; height: 28px; border-radius: 50%; flex: none; }
   .chev { width: 16px; height: 16px; color: #9aa3a0; transition: rotate .2s; }
   [aria-expanded="true"] > .chev { rotate: 90deg; }
-  #notes { margin: 0; padding: 0 0 8px; list-style: none; font-size: 12px; color: #c3cac7; }
+  #notes { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: #c3cac7; }
   #notes li { padding: 2px 0 2px 16px; position: relative; }
   #notes li:not(.ver)::before { content: "•"; position: absolute; left: 4px; color: #7c8582; }
   #notes li.top::before { content: "★"; left: 1px; color: #ffc94d; }
   #notes .ver { padding: 6px 0 2px; font-weight: 600; color: #fff; }
-  @media (max-width: 600px) { #panel { width: calc(100vw - 16px); } #grid { grid-template-columns: repeat(3, 1fr); } #tabs button { padding: 0 8px; } #tabs span { display: none; } }
+  @media (max-width: 600px) { #panel { width: calc(100vw - 16px); } #grid { grid-template-columns: repeat(3, 1fr); } #tabs [data-tab] { padding: 0 8px; } #tabs span { display: none; } }
   @media (prefers-reduced-motion: reduce) { *, #isle, #isle.open { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; } }
 </style>
 </head>
@@ -114,16 +157,17 @@
   <button type="button" id="pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9be8"/><stop offset="1" stop-color="#bdf0ff"/></linearGradient><linearGradient id="gSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fd6cf"/><stop offset="1" stop-color="#0b6f9c"/></linearGradient><clipPath id="cIsl"><circle cx="12" cy="12" r="11.4"/></clipPath></defs><g clip-path="url(#cIsl)"><path fill="url(#gSky)" d="M0 0h24v17H0z"/><circle cx="6.3" cy="8" r="2.500" fill="#ffd95a"/><path fill="url(#gSea)" d="M0 15.800h24V24H0z"/><path fill="#f7dc9a" d="M3.600 17.800C6 14.900 9 13.900 12.300 13.900s6.300 1.200 8.100 3.900c-4 1.500-12.600 1.500-16.800 0z"/><path fill="none" stroke="#8a5a2f" stroke-width="1.500" stroke-linecap="round" d="M11.700 14.900c.2-2.900.8-5.200 2.200-7.300"/><g fill="#23a455" stroke="#136b36" stroke-width=".35" stroke-linejoin="round"><path d="M14 7.700C11.700 5.300 9 5.500 7.300 8.200c2.300-1 4.300-1 6.700-.5z"/><path d="M14 7.700c-.6-3 .8-4.900 3.600-5.200-1.300 1.400-2.200 2.900-3.600 5.200z"/><path d="M14 7.700c2-2.500 5-2.600 6.900.2-2.500-.8-4.500-.8-6.900-.2z"/><path d="M14 7.700c-2.700.2-4.200 1.900-4 4.700 1-2 2.200-3.200 4-4.700z"/><path d="M14 7.700c2.700.3 4.200 2.200 3.700 5-.9-2.200-2-3.500-3.700-5z"/></g></g></svg><span id="pillName"></span></button>
   <section id="panel" role="dialog" aria-label="Islands" inert>
     <header><nav id="tabs">
-      <button type="button" data-tab="interactive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gHa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cfe4ff"/></linearGradient></defs><g fill="none" stroke="#4fb8ff" stroke-width="1.7" stroke-linecap="round"><path d="M5.6 11.6a5.2 5.2 0 1 1 8.800-3.200"/><path d="M3 13.800A8.700 8.700 0 1 1 17.900 8" opacity=".45"/></g><path d="M8.700 7.900 20.300 13l-5 1.700-2.200 4.900z" fill="url(#gHa)" stroke="#2f6fb5" stroke-width=".9" stroke-linejoin="round"/></svg><span></span></button>
-      <button type="button" data-tab="pixel"><svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path fill="#33447f" d="M3 3h18v18H3z"/><path fill="#ffd34d" d="M14 5h4v1h1v4h-1v1h-4v-1h-1V6h1z"/><path fill="#8fa6e8" d="M8 9h2v2h2v2h2v2h2v3H3v-5h1v-2h2z"/><path fill="#fff" d="M8 9h2v2h1v1H7v-1h1z"/><path fill="#46c46b" d="M3 16h4v-1h5v1h5v-1h4v6H3z"/><path fill="#2b8f4a" d="M3 19h6v-1h5v1h7v2H3z"/></svg><span></span></button>
-      <button type="button" data-tab="alive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gCt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6b"/><stop offset="1" stop-color="#f58a2a"/></linearGradient></defs><g fill="url(#gCt)" stroke="#b85a10" stroke-width=".7" stroke-linejoin="round"><path d="M3.6 2.8 10 7.4 4 12.6Z"/><path d="M20.4 2.8 14 7.4 20 12.6Z"/><ellipse cx="12" cy="14" rx="9" ry="7.9"/></g><path d="M5.3 5.6 8.4 7.9 5.4 10.4ZM18.7 5.6 15.6 7.9 18.6 10.4Z" fill="#ffb3c4"/><path d="M12 7.6v2.4M9.6 8.2l.5 1.8M14.4 8.2l-.5 1.8" stroke="#c4601a" stroke-width=".9" stroke-linecap="round"/><ellipse cx="12" cy="17.4" rx="3.9" ry="2.8" fill="#fff0d6"/><g fill="#2b1708"><ellipse cx="8.3" cy="13.2" rx="1.35" ry="1.8"/><ellipse cx="15.7" cy="13.2" rx="1.35" ry="1.8"/></g><g fill="#fff"><circle cx="8.8" cy="12.5" r=".5"/><circle cx="16.2" cy="12.5" r=".5"/></g><path d="M10.9 15.9h2.2l-1.1 1.3Z" fill="#ff6f8d"/><path d="M12 17.2v.9M12 18.1c-.6.7-1.4.7-2 .2M12 18.1c.6.7 1.4.7 2 .2" fill="none" stroke="#7a3d12" stroke-width=".6" stroke-linecap="round"/></svg><span>Alive</span></button>
-      <button type="button" data-tab="aura"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gAu" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#d6f5ff"/><stop offset="1" stop-color="#4fb4ec"/></linearGradient></defs><g fill="none" stroke="url(#gAu)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.4 4.6 12 7l2.6-2.4M9.4 19.4 12 17l2.6 2.4M4.1 11.2l3.4-.4-.9-3.3M19.9 12.8l-3.4.4.9 3.3M4.1 12.8l3.4.4-.9 3.3M19.9 11.2l-3.4-.4.9-3.3"/></g></svg><span>Aura</span></button>
+      <div><button type="button" data-tab="interactive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gHa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cfe4ff"/></linearGradient></defs><g fill="none" stroke="#4fb8ff" stroke-width="1.7" stroke-linecap="round"><path d="M5.6 11.6a5.2 5.2 0 1 1 8.800-3.200"/><path d="M3 13.800A8.700 8.700 0 1 1 17.900 8" opacity=".45"/></g><path d="M8.700 7.900 20.300 13l-5 1.700-2.200 4.900z" fill="url(#gHa)" stroke="#2f6fb5" stroke-width=".9" stroke-linejoin="round"/></svg><span></span></button><button type="button" class="pw" role="switch" data-pw="interactive"><i></i></button></div>
+      <div><button type="button" data-tab="pixel"><svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path fill="#33447f" d="M3 3h18v18H3z"/><path fill="#ffd34d" d="M14 5h4v1h1v4h-1v1h-4v-1h-1V6h1z"/><path fill="#8fa6e8" d="M8 9h2v2h2v2h2v2h2v3H3v-5h1v-2h2z"/><path fill="#fff" d="M8 9h2v2h1v1H7v-1h1z"/><path fill="#46c46b" d="M3 16h4v-1h5v1h5v-1h4v6H3z"/><path fill="#2b8f4a" d="M3 19h6v-1h5v1h7v2H3z"/></svg><span></span></button><button type="button" class="pw" role="switch" data-pw="pixel"><i></i></button></div>
+      <div><button type="button" data-tab="alive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gCt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6b"/><stop offset="1" stop-color="#f58a2a"/></linearGradient></defs><g fill="url(#gCt)" stroke="#b85a10" stroke-width=".7" stroke-linejoin="round"><path d="M3.6 2.8 10 7.4 4 12.6Z"/><path d="M20.4 2.8 14 7.4 20 12.6Z"/><ellipse cx="12" cy="14" rx="9" ry="7.9"/></g><path d="M5.3 5.6 8.4 7.9 5.4 10.4ZM18.7 5.6 15.6 7.9 18.6 10.4Z" fill="#ffb3c4"/><path d="M12 7.6v2.4M9.6 8.2l.5 1.8M14.4 8.2l-.5 1.8" stroke="#c4601a" stroke-width=".9" stroke-linecap="round"/><ellipse cx="12" cy="17.4" rx="3.9" ry="2.8" fill="#fff0d6"/><g fill="#2b1708"><ellipse cx="8.3" cy="13.2" rx="1.35" ry="1.8"/><ellipse cx="15.7" cy="13.2" rx="1.35" ry="1.8"/></g><g fill="#fff"><circle cx="8.8" cy="12.5" r=".5"/><circle cx="16.2" cy="12.5" r=".5"/></g><path d="M10.9 15.9h2.2l-1.1 1.3Z" fill="#ff6f8d"/><path d="M12 17.2v.9M12 18.1c-.6.7-1.4.7-2 .2M12 18.1c.6.7 1.4.7 2 .2" fill="none" stroke="#7a3d12" stroke-width=".6" stroke-linecap="round"/></svg><span>Alive</span></button><button type="button" class="pw" role="switch" data-pw="alive"><i></i></button></div>
+      <div><button type="button" data-tab="aura"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gAu" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#d6f5ff"/><stop offset="1" stop-color="#4fb4ec"/></linearGradient></defs><g fill="none" stroke="url(#gAu)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.4 4.6 12 7l2.6-2.4M9.4 19.4 12 17l2.6 2.4M4.1 11.2l3.4-.4-.9-3.3M19.9 12.8l-3.4.4.9 3.3M4.1 12.8l3.4.4-.9 3.3M19.9 11.2l-3.4-.4.9-3.3"/></g></svg><span>Aura</span></button><button type="button" class="pw" role="switch" data-pw="aura"><i></i></button></div>
     </nav><div id="acts">
-      <button type="button" id="sound"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-      <button type="button" id="play"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path class="on" d="M8.5 6v12M15.5 6v12" stroke-width="3.2"/><path class="off" d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
+      <button type="button" id="sound" aria-expanded="false" aria-controls="volPop"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
       <button type="button" id="gear"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
     </div></header>
     <div id="scroll"><div id="grid"></div><div id="cfg" hidden></div></div>
+    <div id="volPop" class="pop" hidden><input type="range" id="vol" min="0" max="100"><span id="volNum"></span></div>
+    <div id="coatPop" class="pop" role="dialog" hidden></div>
   </section>
 </div>
 <script>
@@ -131,8 +175,8 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
 const host = window.chrome?.webview, send = (t, o) => host?.postMessage(JSON.stringify({ t, ...o }));
 // Durum: programda ana programdan gelir, tarayıcıda yalnız burada yaşar
-const S = { sound: false, play: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', autostart: false, isolated: false, version: '', update: {}, sync: {} };
-let themes, ui, names, pets, effects, theme, areaTimer, sent = 0, tab, cfg = false, notes = '';
+const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', autostart: false, isolated: false, version: '', update: {}, sync: {} };
+let themes, ui, al, names, pets, effects, theme, areaTimer, sent = 0, tab, cfg = false, notes = '';
 
 const nameOf = t => names[t.id]?.name || t.name;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -156,36 +200,44 @@ const sw = (id, on, off) => `<button type="button" class="sw" role="switch" id="
 function render() {
   $('grid').hidden = cfg; $('cfg').hidden = !cfg;
   if (cfg) renderCfg();
-  else if (tab === 'alive' || tab === 'aura') {
-    const list = tab === 'alive' ? pets.map(p => card(p.id, p.name, '', true)) : effects.map(p => card(p.id, p.name, `url(aura/thumbs/${p.id}.png) center / cover`));
-    $('grid').innerHTML = `<div class="row"><span class="txt" id="showL">${esc(t(tab === 'alive' ? 'aliveShow' : 'auraShow'))}</span>${sw('show', S[tab])}</div>` + list.join('');
-    if (tab === 'alive') drawPets();
+  else if (tab === 'alive') {
+    $('grid').innerHTML = pets.map(p => card(p.id, p.name, '', true)).join('');
+    drawPets();
+  } else if (tab === 'aura') {
+    $('grid').innerHTML = effects.map(p => card(p.id, p.name, `url(aura/thumbs/${p.id}.png?2) center / cover`)).join('');
   } else $('grid').innerHTML = themes.filter(th => isPixel(th) === (tab === 'pixel')).map(th => card(th.id, nameOf(th), th.thumb)).join('');
   mark();
 }
+const isOn = k => k === 'alive' || k === 'aura' ? S[k] : S.wall && !!theme && isPixel(theme) === (k === 'pixel');
 // Seçili kart, anahtarlar ve düğmeler duruma uyar; kartlar yeniden kurulmaz
 function mark() {
-  const now = tab === 'alive' ? S.alive && S.pet : tab === 'aura' ? S.aura && S.effect : theme?.id;
-  document.querySelectorAll('.card').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === now));
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', !cfg && b.dataset.tab === tab));
+  const now = isOn(tab) && (tab === 'alive' ? S.pet : tab === 'aura' ? S.effect : theme?.id);
+  $('grid').querySelectorAll('.card').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === now));
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', !cfg && b.dataset.tab === tab));
+  document.querySelectorAll('[data-pw]').forEach(b => b.setAttribute('aria-checked', isOn(b.dataset.pw)));
   $('gear').setAttribute('aria-pressed', cfg);
-  $('show')?.setAttribute('aria-checked', !!S[tab]);
-  for (const k of ['sound', 'play']) $(k).setAttribute('aria-pressed', S[k]);
-  $('sound').title = t(S.sound ? 'soundMute' : 'soundOn');
+  $('sound').classList.toggle('off', !S.vol);
+  if (!$('vol').matches(':active')) $('vol').value = S.vol;   // kaydırırken gecikmeli durum iletisi tutamağı geri çekmesin
+  $('vol').style.setProperty('--v', $('vol').value + '%');
+  $('volNum').textContent = $('vol').value;
 }
 function go(next, set) {
-  tab = next; cfg = set;
+  tab = next; cfg = set; closePops();
   if (!cfg) notes = '';
   render(); size();
   $('scroll').scrollTop = 0;
 }
 
 /* ---------- Hayvan resimleri: thumbs.png şeridinden ilk cinsin (seçili türde kullanıcının cinsinin) karesi ---------- */
-const pics = {};
-async function petPic(id, coat, kitten) {
+const pics = {}, sheets = {};
+const sheetOf = id => sheets[id] ??= (async () => {
   const def = await json(`alive/pets/${id}/pet.json`), img = new Image();
   img.src = `alive/pets/${id}/thumbs.png`;
   await img.decode();
+  return [def, img];
+})().catch(e => { delete sheets[id]; throw e; });
+async function petPic(id, coat, kitten) {
+  const [def, img] = await sheetOf(id);
   const cv = document.createElement('canvas'), w = cv.width = 300, h = cv.height = 188, s = h * (kitten ? 1.04 : 1.1), sc = s / def.logical, c = cv.getContext('2d');
   c.imageSmoothingEnabled = false;
   if (def.move) c.translate((w - s) / 2 + def.feet[0] * sc, (h - s) / 2 + def.feet[1] * sc);   // uçan ve yüzen ortalanır
@@ -193,13 +245,74 @@ async function petPic(id, coat, kitten) {
   c.drawImage(img, Math.max(0, def.coats.indexOf(coat)) * def.cell, kitten && def.kitten ? def.cell : 0, def.cell, def.cell, -def.feet[0] * sc, -def.feet[1] * sc, s, s);
   return cv.toDataURL();
 }
+const paintPet = async (b, id, coat, kitten) => {
+  const key = [id, coat, kitten].join('/'), src = await (pics[key] ??= petPic(id, coat, kitten)).catch(() => { delete pics[key]; });
+  if (src) b.firstChild.innerHTML = `<img src="${src}" alt="">`;
+};
 function drawPets() {
-  document.querySelectorAll('.pet').forEach(async b => {
-    const id = b.dataset.id, mine = id === S.pet, key = id + (mine ? '/' + S.coat + S.kitten : '');
-    const src = await (pics[key] ??= petPic(id, mine ? S.coat : '', mine && S.kitten)).catch(() => { delete pics[key]; });
-    if (src) b.firstChild.innerHTML = `<img src="${src}" alt="">`;
-  });
+  $('grid').querySelectorAll('.pet').forEach(b => { const mine = b.dataset.id === S.pet; paintPet(b, b.dataset.id, mine ? S.coat : '', mine && S.kitten); });
 }
+
+/* ---------- Hayvanın cinsleri: kartın üstünde açılan küçük pencere. Cinsin renkleri (pet.json groups) alttaki şerittedir ---------- */
+let coatFor = '', coatOf = {};
+async function openCoats(id) {
+  closePops();
+  coatFor = id;
+  const [def] = await sheetOf(id).catch(() => []);
+  if (!def || coatFor !== id || tab !== 'alive' || cfg) return;
+  if (!host) S.coat = coatOf[id] ?? def.coats[0];
+  drawCoats(def);
+  const p = $('coatPop'), b = $('grid').querySelector(`[data-id="${id}"]`).getBoundingClientRect(), box = $('panel').getBoundingClientRect();
+  p.hidden = false;
+  $('panel').classList.add('dim');
+  const left = Math.max(10, Math.min(box.width - p.offsetWidth - 10, b.left - box.left + b.width / 2 - p.offsetWidth / 2));
+  p.style.left = left + 'px';
+  p.style.top = '74px';
+  p.style.setProperty('--ox', b.left - box.left + b.width / 2 - left + 'px');
+  fitCoats();
+  p.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+  (p.querySelector('[aria-pressed="true"]') || p.querySelector('button')).focus({ preventScroll: true });
+}
+function drawCoats(def) {
+  const id = coatFor, groups = def.groups || {}, inGroup = new Set(Object.values(groups).flat());
+  const breeds = def.coats.filter(c => groups[c] || !inGroup.has(c)), of = c => (groups[c] || [c]).includes(S.coat), furs = groups[breeds.find(of)];
+  const head = al['coat_' + id + '_head'] ?? al.coat, name = pets.find(p => p.id === id).name, short = c => al['coat_' + c].split(' · ')[0];
+  const cards = (list, label, on) => list.map(c => card(c, label(c), '', true).replace('<button', `<button aria-pressed="${on(c)}"`)).join('');
+  $('coatPop').style.width = 26 + Math.max(breeds.length > 1 ? Math.min(5, breeds.length) * 86 : 0, furs ? Math.min(6, furs.length) * 74 : 0, 180) + 'px';
+  const p = $('coatPop'), at = [$('breeds')?.scrollTop, $('furs')?.scrollLeft], focus = p.contains(document.activeElement) && document.activeElement.dataset.id;
+  p.setAttribute('aria-label', name + ': ' + head);
+  p.innerHTML = `<header><span>${esc(name)} · ${esc(head)}</span><button type="button" id="coatX" title="${esc(t('close'))}" aria-label="${esc(t('close'))}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>`
+    + (breeds.length > 1 ? `<div id="breeds">${cards(breeds, short, of)}</div>` : '')
+    + (furs ? (breeds.length > 1 ? `<h3>${esc(al['furTitle_' + id] ?? al.furTitle)}</h3>` : '') + `<div id="furs">${cards(furs, c => al['fur_' + c] ?? al['coat_' + c], c => c === S.coat)}</div>` : '');
+  p.querySelectorAll('.card').forEach(b => {
+    const c = b.dataset.id;
+    paintPet(b, id, b.closest('#breeds') && of(c) ? S.coat : c, S.kitten);   // cins kartı seçili rengini gösterir
+  });
+  if ($('breeds')) $('breeds').scrollTop = at[0] || 0;
+  if ($('furs')) $('furs').scrollLeft = at[1] || 0;
+  if (focus) p.querySelector(`[data-id="${focus}"]`)?.focus({ preventScroll: true });
+}
+// Ana programdan ya da buradan cins değişince açık pencere yenilenir
+async function coatChanged() { drawPets(); if (!$('coatPop').hidden && coatFor === S.pet) { drawCoats((await sheetOf(coatFor))[0]); fitCoats(); } }
+function fitCoats() { $('panel').style.minHeight = $('coatPop').offsetHeight + 84 + 'px'; size(); }
+function closePops() {
+  const was = !$('coatPop').hidden || !$('volPop').hidden;
+  $('coatPop').hidden = $('volPop').hidden = true; coatFor = '';
+  $('sound').setAttribute('aria-expanded', false);
+  $('panel').classList.remove('dim');
+  if ($('panel').style.minHeight) { $('panel').style.minHeight = ''; size(); }
+  return was;
+}
+$('coatPop').addEventListener('click', async e => {
+  if (e.target.closest('#coatX')) { const id = coatFor; closePops(); return $('grid').querySelector(`[data-id="${id}"]`).focus({ preventScroll: true }); }
+  const c = e.target.closest('.card')?.dataset.id;
+  if (!c || c === S.coat) return;
+  const [def] = await sheetOf(coatFor);
+  if (e.target.closest('#breeds') && def.groups?.[c]?.includes(S.coat)) return;   // o cins zaten seçili: rengi sıfırlanmasın
+  S.coat = coatOf[S.pet] = c;
+  coatChanged();
+  send('coat', { id: c });
+});
 
 /* ---------- Çark ---------- */
 const FLAGS = {
@@ -214,12 +327,14 @@ function renderCfg() {
     : u.status === 'error' ? t('updateCheckFailedTitle') : u.status === 'latest' ? t('updateLatest', { version: S.version }) : S.version && t('versionLabel', { version: S.version });
   const upText = checking ? t('updateChecking') : busy ? t('updateWorking') + (u.percent == null ? '' : ' ' + t('pct', { n: u.percent })) : t(offer ? 'updateProgram' : failed ? 'updateRetry' : 'checkUpdates');
   const syncing = y.status === 'syncing' || y.status === 'signing_in', state = syncing ? t('syncWorking') : y.status === 'error' ? t('syncError') : y.lastSync ? t('syncSyncedAt', { time: y.lastSync }) : t('syncSynced');
-  const html = row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
-    + row(t('autostart'), '', sw('auto', S.autostart, S.isolated))
-    + row(t('update'), upNote, btn('upd', upText, offer || failed ? 'hot' : busy ? 'busy' : '', busy || checking))
-    + (y.signedIn ? `<div class="row">${y.photo ? `<img class="face" src="${esc(y.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="txt">${esc(y.name || y.email)}<small>${esc(state)}</small></span>${btn('syncNow', t('syncNow'), '', syncing)}${btn('syncSignOut', t('syncSignOut'))}</div>`
+  const icon = failed || u.status === 'error' ? '<path d="M12 6v7M12 17.5v.1"/>' : busy || offer ? '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>' : checking ? '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/>' : u.status === 'latest' ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/>';
+  const html = (y.signedIn ? `<div class="row">${y.photo ? `<img class="face" src="${esc(y.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="txt">${esc(y.name || y.email)}<small>${esc(state)}</small></span>${btn('syncNow', t('syncNow'), '', syncing)}${btn('syncSignOut', t('syncSignOut'))}</div>`
       : row(t('syncTitle'), y.status === 'error' || y.error ? t('syncSignInFail') : '', btn('syncSignIn', t(y.status === 'signing_in' ? 'syncWaiting' : 'syncSignIn'), '', y.status === 'signing_in')))
-    + `<button type="button" class="row" id="hist" aria-expanded="${!!notes}"><span class="txt">${esc(t('whatsNewHistoryTitle'))}</span><svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` + notes;
+    + row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
+    + row(t('autostart'), '', sw('auto', S.autostart, S.isolated))
+    + `<div id="up" class="${offer || busy ? 'new' : u.status === 'error' ? 'bad' : ''}"><div class="main"><span class="orb${checking ? ' spin' : ''}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span class="txt" role="status">${esc(t(offer ? 'updateAvailable' : 'update'))}<small>${esc(upNote)}</small></span>${btn('upd', upText, 'hot', busy || checking)}</div>`
+    + (busy ? '<div class="bar"></div>' : '')
+    + `<button type="button" id="hist" aria-expanded="${!!notes}">${esc(t('whatsNewHistoryTitle'))}<svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${notes}</div>`;
   if (renderCfg.last === html) return;
   renderCfg.last = html;
   const focus = document.activeElement?.id;
@@ -244,6 +359,7 @@ $('cfg').addEventListener('click', e => {
 
 function setOpen(on) {
   if (on === $('isle').classList.contains('open')) return;
+  closePops();
   if (on) { tab ??= isPixel(theme) ? 'pixel' : 'interactive'; render(); } else cfg = false;
   $('isle').classList.toggle('open', on);
   $('pill').setAttribute('aria-expanded', on);
@@ -251,33 +367,45 @@ function setOpen(on) {
   $('panel').inert = !on;
   size();
   if (!on) return $('pill').focus({ preventScroll: true });
-  const at = document.querySelector('.card[aria-pressed="true"]') || document.querySelector('.card');
+  const at = $('grid').querySelector('.card[aria-pressed="true"]') || $('grid').querySelector('.card');
   $('scroll').scrollTop = at.offsetTop - $('scroll').offsetTop - 110;
   at.focus({ preventScroll: true });
 }
-// Yalnız önizleme: programda sesi ve duraklatmayı ana program iletiyle yönetir, burada iframe'e doğrudan uygulanır
+// Yalnız önizleme: programda duvar kâğıdını ve sesi ana program iletiyle yönetir, burada iframe'e doğrudan uygulanır
 function applyTo(wall) {
-  const w = wall.contentWindow;
-  if (!w.islandsSound && S.sound) {               // ambient.js sesi yalnız ?wallpaper adresinde açar
+  const w = wall.contentWindow, vol = S.wall ? S.vol : 0;
+  wall.classList.toggle('on', S.wall);
+  if (!w.islandsSound && vol) {               // ambient.js sesi yalnız ?wallpaper adresinde açar
     w.history.replaceState(null, '', '?wallpaper');
     const s = w.document.createElement('script');
-    s.src = 'ambient.js'; s.onload = () => w.islandsSound(S.sound ? 60 : 0);
+    s.src = 'ambient.js'; s.onload = () => w.islandsSound(S.wall ? S.vol : 0);
     w.document.body.append(s);
-  } else w.islandsSound?.(S.sound ? 60 : 0);
-  if (!S.play && !w.held) { w.raf = w.requestAnimationFrame; w.held = []; w.requestAnimationFrame = f => (w.held.push(f), 0); }
-  else if (S.play && w.held) { const h = w.held; w.held = null; w.requestAnimationFrame = w.raf; h.forEach(f => w.requestAnimationFrame(f)); }
+  } else w.islandsSound?.(vol);
 }
+const lastOf = JSON.parse(localStorage.getItem('lastOf') || '{}');   // sekmenin düğmesi o sekmede son kullanılan temayı açar
 function show(next) {
   theme = next;
+  lastOf[tabOf(theme)] = theme.id;
+  localStorage.setItem('lastOf', JSON.stringify(lastOf));
   document.documentElement.style.setProperty('--accent', theme.accent);
   $('pillName').textContent = nameOf(theme);
   $('pill').setAttribute('aria-label', 'Islands: ' + nameOf(theme));
   mark();
   size();
 }
+const tabOf = th => isPixel(th) ? 'pixel' : 'interactive';
+function power(k, on) {
+  if (k === 'alive' || k === 'aura') { S[k] = on; mark(); return send(k, { v: +on }); }
+  if (on && tabOf(theme) !== k) return pick((themes.find(th => th.id === lastOf[k]) || themes.find(th => tabOf(th) === k)).id);
+  S.wall = on; mark();
+  if (host) return send('wall', { v: +on });
+  document.querySelectorAll('.wall').forEach(applyTo);
+}
 function pick(id) {
   const next = themes.find(th => th.id === id);
-  if (!next || next === theme) return;
+  if (!next || next === theme && S.wall) return;
+  if (next === theme) return power(tabOf(next), true);
+  S.wall = true;
   show(next);
   if (host) return send('theme', { id });
   // Yeni tema yüklenince eskisinin üstünde belirir; araya giren seçimlerin iframe'i de böylece temizlenir
@@ -292,35 +420,56 @@ function pick(id) {
 }
 
 $('pill').addEventListener('click', () => setOpen(true));
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab, false); });
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b?.dataset.tab) go(b.dataset.tab, false);
+  else if (b) { closePops(); power(b.dataset.pw, !isOn(b.dataset.pw)); }
+});
 $('gear').addEventListener('click', () => go(tab, !cfg));
-for (const k of ['sound', 'play']) $(k).addEventListener('click', () => {
-  S[k] = !S[k]; mark();
-  if (host) return send(k, { v: +S[k] });
+$('sound').addEventListener('click', () => {
+  const on = $('volPop').hidden;
+  closePops();
+  if (!on) return;
+  $('volPop').hidden = false;
+  $('sound').setAttribute('aria-expanded', true);
+  $('vol').focus({ preventScroll: true });
+});
+$('vol').addEventListener('input', () => {
+  S.vol = +$('vol').value; mark();
+  if (host) return send('vol', { v: S.vol });
   document.querySelectorAll('.wall.on').forEach(applyTo);
 });
 $('grid').addEventListener('click', e => {
-  if (e.target.closest('#show')) { S[tab] = !S[tab]; mark(); return send(tab, { v: +S[tab] }); }
   const id = e.target.closest('.card')?.dataset.id;
   if (!id) return;
   if (tab !== 'alive' && tab !== 'aura') return pick(id);
   const k = tab === 'alive' ? 'pet' : 'effect';
+  if (k === 'pet' && S.pet !== id) S.coat = '';          // cinsi ana program bildirir (o türde son seçilen)
   S[tab] = true; S[k] = id; mark();
   send(k, { id });
+  if (k === 'pet') openCoats(id);
 });
-document.addEventListener('pointerdown', e => { document.documentElement.classList.remove('kbd'); if (!$('isle').contains(e.target)) setOpen(false); });
+document.addEventListener('pointerdown', e => {
+  document.documentElement.classList.remove('kbd');
+  if (!$('isle').contains(e.target)) return setOpen(false);
+  if (!e.target.closest('.pop, #sound')) closePops();
+});
 addEventListener('resize', size);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); else document.documentElement.classList.add('kbd'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const from = coatFor ? $('grid').querySelector(`[data-id="${coatFor}"]`) : $('sound'); if (closePops()) from.focus({ preventScroll: true }); else setOpen(false); } else document.documentElement.classList.add('kbd'); });
 
-Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aura/i18n/${lang}.json`].map(json)).then(([reg, dict, al, au]) => {
+Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aura/i18n/${lang}.json`].map(json)).then(([reg, dict, pet, au]) => {
   document.documentElement.lang = lang;
   themes = reg.themes.filter(th => th.status === 'ready');
-  ui = dict.ui; names = dict.themes || {};
+  ui = dict.ui; al = pet.ui; names = dict.themes || {};
   const listOf = (d, re) => Object.keys(d.ui).filter(k => re.test(k)).map(k => ({ id: k.split('_')[1], name: d.ui[k] }));
-  pets = listOf(al, /^pet_[a-z]+$/); effects = listOf(au, /^effect_[a-z]+$/);
+  pets = listOf(pet, /^pet_[a-z]+$/); effects = listOf(au, /^effect_[a-z]+$/);
   document.querySelector('[data-tab="interactive"] span').textContent = t('tabInteractive');
   document.querySelector('[data-tab="pixel"] span').textContent = t('tabPixel');
-  $('play').title = t('play'); $('gear').title = t('sideTitle');
+  $('gear').title = t('sideTitle'); $('sound').title = t('soundVolume'); $('vol').setAttribute('aria-label', t('soundVolume'));
+  document.querySelectorAll('[data-pw]').forEach(b => {
+    b.title = t({ alive: 'aliveShow', aura: 'auraShow' }[b.dataset.pw] || 'play');
+    b.setAttribute('aria-label', b.previousSibling.textContent + ': ' + b.title);
+  });
   if (host) {
     document.documentElement.classList.add('host');
     host.addEventListener('message', e => {
@@ -334,7 +483,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
       const now = themes.find(th => th.id === m.theme);
       if (now && now !== theme) show(now); else mark();
       if (open && cfg) { renderCfg(); size(); }
-      if (open && !cfg && tab === 'alive' && coat !== S.pet + S.coat + S.kitten) drawPets();
+      if (open && !cfg && tab === 'alive' && coat !== S.pet + S.coat + S.kitten) coatChanged();
     });
     return send('hello');
   }

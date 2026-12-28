@@ -11,9 +11,9 @@ const COATS = {
   qinling_koyu: { kind: 'qinling', fur: '#e6dbc8', shade: '#bcab92', black: '#4d3427', pad: '#604838', claw: '#4c3c34', nose: '#2c1c18' },
   qinling_acik: { kind: 'qinling', fur: '#f2e8d4', shade: '#d2c2a4', black: '#9a7048', pad: '#a07c60', claw: '#6c5a4c', nose: '#54382c' },
   // Kızıl panda (Ailurus fulgens): pas rengi sırt, siyah karın ve bacaklar, ak yanaklar, halkalı kuyruk
-  kizilpanda: { kind: 'himalaya', fur: '#b5562a', shade: '#8e3f1e', black: '#33211c', face: '#f2e6d4', tear: '#9a4622', ring: '#dca468', pad: '#3a2a26', claw: '#cbb8a4' },
-  kizilpanda_acik: { kind: 'himalaya', fur: '#cf7c42', shade: '#a65e2e', black: '#4c3024', face: '#faf1e2', tear: '#b8662e', ring: '#ecc48e', pad: '#4a362e', claw: '#d8c8b4' },
-  kizilpanda_altin: { kind: 'himalaya', fur: '#d9a05c', shade: '#b47e42', black: '#6a4830', face: '#fdf6ea', tear: '#c48846', ring: '#f4dcb0', pad: '#6a5040', claw: '#e0d2c0' },
+  kizilpanda: { kind: 'kizilpanda', fur: '#b5562a', shade: '#8e3f1e', black: '#33211c', face: '#f2e6d4', tear: '#9a4622', ring: '#dca468', pad: '#3a2a26', claw: '#cbb8a4' },
+  kizilpanda_acik: { kind: 'kizilpanda', fur: '#cf7c42', shade: '#a65e2e', black: '#4c3024', face: '#faf1e2', tear: '#b8662e', ring: '#ecc48e', pad: '#4a362e', claw: '#d8c8b4' },
+  kizilpanda_altin: { kind: 'kizilpanda', fur: '#d9a05c', shade: '#b47e42', black: '#6a4830', face: '#fdf6ea', tear: '#c48846', ring: '#f4dcb0', pad: '#6a5040', claw: '#e0d2c0' },
   // Çin kızıl pandası (A. styani): daha koyu yüz, belirgin halkalar
   styani: { kind: 'styani', fur: '#9a3f20', shade: '#742c16', black: '#241816', face: '#dcc4a8', tear: '#742c16', ring: '#c98a56', pad: '#2c201e', claw: '#bcaa98' },
   styani_koyu: { kind: 'styani', fur: '#74321e', shade: '#532214', black: '#1e1514', face: '#c8ac90', tear: '#582414', ring: '#b07850', pad: '#241a18', claw: '#a89888' },
@@ -21,7 +21,7 @@ const COATS = {
 for (const k in COATS) { const c = COATS[k]; if (!c.kit) c.kit = { fur: mix(c.fur, '#e8d8c4', .14), black: mix(c.black, c.fur, .06) }; }
 const groups = {};
 for (const k in COATS) (groups[COATS[k].kind] = groups[COATS[k].kind] || []).push(k);
-const isRed = c => c.kind === 'himalaya' || c.kind === 'styani';
+const isRed = c => c.kind === 'kizilpanda' || c.kind === 'styani';
 
 const BIG_K = {
   zoom: .93,

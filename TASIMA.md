@@ -6,7 +6,8 @@ Biten işler adada çalışıyor. Kalanlar şimdilik yalnız eski ayar penceresi
 
 - [x] Ada, dört sekme: İnteraktif, Piksel, Alive, Aura
 - [x] Tema, hayvan türü ve efekt seçimi; hayvanı ve efekti açıp kapatma
-- [x] Ses ve durdurma düğmeleri
+- [x] Ses düzeyi kaydırıcısı; İnteraktif, Piksel, Alive ve Aura için ayrı açma düğmesi
+- [x] Cins ve renk (hayvana basınca açılan pencere)
 - [x] Çark: dil, Windows ile başlatma, güncelleme, sürüm yenilikleri, Google ile eşitleme
 - [x] Islands adı, simgesi, kurucusu ve güncelleyicisi
 - [x] Ambiyans videolarının kaldırılması
@@ -16,12 +17,12 @@ Biten işler adada çalışıyor. Kalanlar şimdilik yalnız eski ayar penceresi
 - [ ] Temanın kendi ayarları (gün saati, mevsim, canlılık, hava gibi)
 - [ ] Favori temalar
 - [ ] Ekran seçimi ve ekran başına ayrı tema
-- [ ] Ses düzeyi, başka ses çalarken kısma, gölge, masaüstüyle etkileşim
+- [ ] Başka ses çalarken kısma, gölge, masaüstüyle etkileşim
 - [ ] FPS ve kalite
 
 ## Alive
 
-- [ ] Cins ve renk, yavru hâli, ad
+- [ ] Yavru hâli, ad
 - [ ] Boy, hareketlilik, pencerelere çıkma, ekranla oynama, yazarken çekilme
 - [ ] İkinci hayvan
 - [ ] Hatırlatıcılar

@@ -40,7 +40,7 @@ Deneme için `ISLANDS_PROFILE_DIR` ortam değişkenine tam yol verilebilir: ayar
 
 ## Sayfa iletişimi
 
-Ada (`Island.cs`, `prototype/island.html`) ekranın üst ortasındaki küçük haptır; tema menüsü, ses, durdurma, Alive, Aura ve ayarlar düğmeleri oradadır. Tam ekran uygulamada, kilitte ve ekran kapalıyken gizlenir. İletileri `island.html`'in başındaki yorumda listelidir.
+Ada (`Island.cs`, `prototype/island.html`) ekranın üst ortasındaki küçük haptır; tema, Alive (cinsleriyle) ve Aura menüsü, her birinin açma düğmesi, ses düzeyi ve çark oradadır. Duvar kâğıdı kapatılınca pencereleri kapanır, altından Windows'un kendi duvar kâğıdı çıkar. Tam ekran uygulamada, kilitte ve ekran kapalıyken gizlenir. İletileri `island.html`'in başındaki yorumda listelidir.
 
 Ayar sayfası `hello`, `set`, `reset`, `theme`, `lang`, `pref` gibi iletiler gönderir; ana program başlangıç ayarlarını ve simge dikdörtgenlerini yollar.
 

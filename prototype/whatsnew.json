@@ -13,5 +13,21 @@
       "The gear holds language, start with Windows, updates, release notes and Google sync",
       "The ambience videos are gone"
     ]
+  },
+  "1.1.0": {
+    "tr": [
+      "Bir hayvana basınca cinsleri ve renkleri küçük bir pencerede açılır",
+      "İnteraktif, Piksel, Alive ve Aura sekmelerinin altında açma kapama düğmesi var; kapatılan duvar kâğıdının yerine Windows'unki gelir",
+      "Hoparlöre basınca ses düzeyi kaydırılarak ayarlanır, en altta ses kapanır",
+      "Aura efektlerinin resimleri büyüdü: kar taneleri, damlalar ve yapraklar artık seçiliyor",
+      "Çark menüsü yenilendi: eşitleme en üstte, güncelleme en altta"
+    ],
+    "en": [
+      "Click a pet to pick its breed and colour in a small window",
+      "Interactive, Pixel, Alive and Aura each have an on/off switch under their tab; turning the wallpaper off brings back the Windows one",
+      "Click the speaker to slide the volume; all the way down mutes it",
+      "Aura pictures are larger: snowflakes, drops and leaves are now easy to tell apart",
+      "The gear menu is reordered: sync at the top, updates at the bottom"
+    ]
   }
 }

@@ -196,7 +196,7 @@ class HostContext : ApplicationContext
         nightAt = DateTime.UtcNow.AddSeconds(30);
         Dictionary<string, object> p; object v;
         int mode = Settings.Params.TryGetValue(Settings.Theme, out p) && p.TryGetValue("time", out v) ? Convert.ToInt32(v) : 1;
-        return night = !manualPause && !panic && Place.Night(mode, DateTime.Now);
+        return night = Settings.Wall && !manualPause && !panic && Place.Night(mode, DateTime.Now);
     }
     bool panic;                                             // acil durdurma: duvar kâğıdı, Alive ve Aura birlikte durur (kaydedilmez)
     string autoStartSw;
@@ -343,8 +343,23 @@ class HostContext : ApplicationContext
 
     void SetPause(bool on)
     {
+        if (!on && !Settings.Wall) { SetWall(true); return; }
         manualPause = on;
         PostSettings(Json.Stringify(Json.Obj("t", "paused", "v", on)));
+    }
+
+    // Duvar kâğıdını açar ya da pencerelerini kapatır (altından Windows'un kendi duvar kâğıdı çıkar); seçim kalıcıdır
+    void SetWall(bool on)
+    {
+        manualPause = false;
+        if (Settings.Wall != on)
+        {
+            Settings.Wall = on;
+            SaveSoon();
+            Log.Write("Duvar kâğıdı " + (on ? "açıldı" : "kapatıldı"));
+            if (on == (forms.Count == 0)) RebuildForms();
+        }
+        PostSettings(Json.Stringify(Json.Obj("t", "paused", "v", !on)));
     }
 
     // Acil durdurma: Alive ve Aura hemen gizlenir, duvar kâğıdı yarım saniye içinde durur (WallpaperForm.PollForeground)
@@ -445,8 +460,8 @@ class HostContext : ApplicationContext
     string IslandState()
     {
         return Json.Stringify(Json.Obj("t", "state", "lang", I18n.Code, "theme", ThemeOn(Settings.Pick().Primary ? "" : Settings.Pick().DeviceName),
-            "sound", !Settings.Mute && Settings.Vol > 0, "play", !manualPause && !panic,
-            "alive", pet != null && !PetSettings.Hidden, "aura", aura != null && AuraSettings.On,
+            "vol", Settings.Mute ? 0 : Settings.Vol, "wall", Settings.Wall && !manualPause && !panic,
+            "alive", pet != null && !PetSettings.Hidden && !panic, "aura", aura != null && AuraSettings.On && !panic,
             "pet", PetSettings.Pet, "coat", PetSettings.Coat, "kitten", PetSettings.Kitten, "effect", AuraSettings.Effect,
             "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
             "update", Json.Obj("version", updateVersion, "status", updateStatus, "error", updateError,
@@ -454,22 +469,27 @@ class HostContext : ApplicationContext
             "sync", CloudSync.StateObj()));
     }
 
-    // Adadan gelen iletiler (island.html): theme {id}, sound / play / alive / aura {v: 0 | 1}, settings
+    // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura {v: 0 | 1}, vol {v: 0..100}
     void OnIslandMessage(Dictionary<string, object> m)
     {
         object v;
         string t = m["t"] as string;
         bool on = m.TryGetValue("v", out v) && v is int && (int)v == 1;
         var pref = Json.Obj("t", "pref", "key", t == "aura" ? "on" : "show", "v", on ? 1 : 0);
+        if (on && (t == "wall" || t == "alive" || t == "aura") || t == "theme" || t == "pet" || t == "effect") SetPanic(false);
         switch (t)
         {
             case "lang": case "pref": case "updateCheck": case "updateProgram": case "syncSignIn": case "syncNow": case "syncSignOut":
                 OnSettingsMessage(Json.Stringify(m));      // çark menüsü: ayar penceresinin iletileriyle aynı
                 return;
-            case "play": if (on) SetPanic(false); SetPause(!on); return;
+            case "wall": SetWall(on); return;
             case "pet":
                 OnPetMessage(Json.Obj("t", "pref", "key", "pet", "v", m["id"]));
                 OnPetMessage(Json.Obj("t", "pref", "key", "show", "v", 1));
+                if (settingsWin != null) OnPetMessage(Json.Obj("t", "hello"));
+                return;
+            case "coat":
+                OnPetMessage(Json.Obj("t", "pref", "key", "coat", "v", m["id"]));
                 if (settingsWin != null) OnPetMessage(Json.Obj("t", "hello"));
                 return;
             case "alive": OnPetMessage(pref); return;
@@ -482,16 +502,17 @@ class HostContext : ApplicationContext
                 OnAuraMessage(pref);
                 if (settingsWin != null) OnAuraMessage(Json.Obj("t", "hello"));
                 return;
-            case "sound":
-                Settings.Mute = !on;
-                if (on && Settings.Vol == 0) Settings.Vol = 20;
+            case "vol":                                    // 0 susturur; eski düzey ayar penceresi için durur
+                if (!(v is int) || (int)v < 0 || (int)v > 100) return;
+                Settings.Mute = (int)v == 0;
+                if ((int)v > 0) Settings.Vol = (int)v;
                 SaveSoon();
                 BroadcastSettings();
-                Log.Write("Tercih: mute = " + (on ? 0 : 1));
                 break;
             case "theme":
                 string id = m["id"] as string;
                 if (id == null || Themes.PageFor(pageDir, id) == null) return;
+                if (manualPause) SetWall(true);
                 SwitchTheme(id, Settings.Monitor != "*" ? null : Settings.ThemeOf.Count > 0 ? "" : "*");   // ekranlara ayrı tema verildiyse öteki ekranlar korunur
                 break;
             default: return;
@@ -509,6 +530,7 @@ class HostContext : ApplicationContext
 
     void SwitchTheme(string id, string screen)
     {
+        if (!Settings.Wall) SetWall(true);
         Settings.SetTheme(id, screen);
         SaveSoon();
         LoadThemes(false);
@@ -803,7 +825,7 @@ class HostContext : ApplicationContext
                     "fps", Settings.Fps, "res", Settings.Res, "vol", Settings.Vol, "mute", Settings.Mute, "sun", Place.Sun,
                     "shade", Settings.Shade, "duck", Settings.Duck, "interact", Settings.Interact, "favs", Settings.Favs,
                     "autostart", IsAutoStart(), "isolated", InstallProfile.Isolated,
-                    "paused", manualPause, "panic", panic, "version", CurrentVersion())));
+                    "paused", manualPause || !Settings.Wall, "panic", panic, "version", CurrentVersion())));
                 PostSettings(Settings.SlowMsg());
                 if (updateStatus != "") PostUpdateState();
                 WallpaperForm main = MainForm;
@@ -1100,7 +1122,7 @@ class HostContext : ApplicationContext
 
     void StartForms()
     {
-        if (forms.Count > 0 || exiting) return;
+        if (forms.Count > 0 || exiting || !Settings.Wall) return;
         nextStart = DateTime.MaxValue;
         if (!WallpaperForm.DesktopReady())
         {
