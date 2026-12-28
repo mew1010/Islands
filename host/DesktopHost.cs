@@ -45,6 +45,7 @@ static class Program
     static void Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--exit") { Signal(ExitEventName); return; }
+        if (args.Length > 0 && args[0] == "--claude-off") { try { ClaudeLink.Install(ClaudeLink.SettingsPath, false); } catch (Exception) { } return; }   // kaldırıcı çağırır
         if (args.Length > 0 && args[0] == "--menu") { Signal(MenuEventName); return; }
         if (args.Length > 0 && args[0] == "--settings") { Signal(SettingsEventName); return; }
         bool fromAutostart = Array.IndexOf(args, "--autostart") >= 0;
@@ -182,6 +183,7 @@ class HostContext : ApplicationContext
     readonly List<WallpaperForm> deadForms = new List<WallpaperForm>();
     SettingsForm settingsWin;
     IslandWindow island;                                    // ada; WebView2 kapanırsa null, Watch yeniden açar
+    readonly IslandLive live;                               // yan adalar (piller, indirmeler, raf, Claude)
     readonly IslandFeeds feeds;                             // adanın canlı verileri (müzik, sesler, sistem, pano)
     DateTime nextIsland = DateTime.MinValue;
     DateTime nextStart = DateTime.MaxValue, saveDue = DateTime.MaxValue;
@@ -301,7 +303,9 @@ class HostContext : ApplicationContext
         updateTimer.Start();
         StartForms();
         CloudSync.Load();
-        feeds = new IslandFeeds(delegate(string json) { IslandWindow w = island; if (w != null) w.Post(json); });
+        Action<string> post = delegate(string json) { IslandWindow w = island; if (w != null) w.Post(json); };
+        feeds = new IslandFeeds(post);
+        live = new IslandLive(post);
         TickIsland();
     }
 
@@ -460,6 +464,7 @@ class HostContext : ApplicationContext
         bool hide = hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(screen);
         island.Tick(hide);
         feeds.SetHidden(hide);
+        live.SetHidden(hide);
     }
 
     string IslandState()
@@ -468,18 +473,19 @@ class HostContext : ApplicationContext
             "vol", Settings.Mute ? 0 : Settings.Vol, "wall", Settings.Wall && !manualPause && !panic,
             "alive", pet != null && !PetSettings.Hidden && !panic, "aura", aura != null && AuraSettings.On && !panic,
             "pet", PetSettings.Pet, "coat", PetSettings.Coat, "kitten", PetSettings.Kitten, "effect", AuraSettings.Effect,
-            "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
+            "tuck", Settings.Tuck, "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
             "update", Json.Obj("version", updateVersion, "status", updateStatus, "error", updateError,
                 "percent", updateStatus == "installing" && updatePercent >= 0 ? (object)updatePercent : null),
             "sync", CloudSync.StateObj()));
     }
 
-    // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura {v: 0 | 1}, vol {v: 0..100}; canlı bölümlerinkiler Feeds.cs'te
+    // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura / tuck {v: 0 | 1}, vol {v: 0..100}; canlı bölümlerinkiler Feeds.cs'te
     void OnIslandMessage(Dictionary<string, object> m)
     {
         object v;
         string t = m["t"] as string;
-        if (feeds.OnPage(t, m)) return;
+        if (live.OnPage(t, m) || feeds.OnPage(t, m)) return;
+        if (t == "dragOut") { string path = live.PathOf(m["id"] as string); if (island != null) island.DragOut(path); return; }
         bool on = m.TryGetValue("v", out v) && v is int && (int)v == 1;
         var pref = Json.Obj("t", "pref", "key", t == "aura" ? "on" : "show", "v", on ? 1 : 0);
         if (on && (t == "wall" || t == "alive" || t == "aura") || t == "theme" || t == "pet" || t == "effect") SetPanic(false);
@@ -489,6 +495,7 @@ class HostContext : ApplicationContext
                 OnSettingsMessage(Json.Stringify(m));      // çark menüsü: ayar penceresinin iletileriyle aynı
                 return;
             case "wall": SetWall(on); return;
+            case "tuck": Settings.Tuck = on; SaveSoon(); return;
             case "pet":
                 OnPetMessage(Json.Obj("t", "pref", "key", "pet", "v", m["id"]));
                 OnPetMessage(Json.Obj("t", "pref", "key", "show", "v", 1));
@@ -1279,6 +1286,7 @@ class HostContext : ApplicationContext
         if (settingsWin != null) { try { settingsWin.Close(); } catch { } }
         if (island != null) { try { island.Shutdown(); } catch { } }
         feeds.Dispose();
+        live.Dispose();
         hotkey.Dispose();
         if (pet != null) pet.Dispose();
         if (aura != null) aura.Dispose();

@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 sealed class IslandWindow : Form
 {
-    const int W = 760, H = 500;                         // sayfanın boyu (mantıksal px): 640 px menü + yanlarda ve altta gölge payı
+    const int W = 900, H = 500;                         // sayfanın boyu (mantıksal px): 640 px menü, gölge payı ve yan adalar
     readonly WebView2 web;
     readonly string pageDir;
     readonly Action<Dictionary<string, object>> onMessage;
@@ -18,7 +18,8 @@ sealed class IslandWindow : Form
     string lastState;
     float scale = 1;
     IntPtr before;                                      // menü açılmadan önce çalışılan pencere: menü kapanınca ona dönülür
-    bool open, closing;
+    double pill = 180, side;                            // kapalı adanın ve sağındaki yan adaların genişliği (mantıksal px)
+    bool open, closing, tucked, covering;               // tucked: üst kenarda yalnız çizgi görünüyor; covering: ada bir pencerenin başlık çubuğunu örtüyor
 
     public Screen Area;
     public Action ClipChanged;                          // panoya yeni bir şey kopyalandı
@@ -60,17 +61,18 @@ sealed class IslandWindow : Form
         scale = Native.DpiAt(new Point(b.Left + b.Width / 2, b.Top + b.Height / 2)) / 96f;
         int w = Math.Min((int)(W * scale), b.Width), h = Math.Min((int)(H * scale), b.Height);
         Bounds = new Rectangle(b.Left + (b.Width - w) / 2, b.Top, w, h);
+        tucked = false;
         SetShape(180, 34);
         Send("{\"t\":\"area\"}");                       // sayfa şeklin boyunu yeniden bildirir
     }
 
-    // Tıklanabilen alan: şekil ve gölgesi (mantıksal px, üst ortadan)
+    // Tıklanabilen alan: şekil ve gölgesi (mantıksal px, üst ortadan); saklanmışken yalnız çizginin kendisi
     void SetShape(double w, double h)
     {
-        double m = open ? 56 : 15;
-        int pw = Math.Min(Width, (int)Math.Ceiling((w + 2 * m) * scale)), ph = Math.Min(Height, (int)Math.Ceiling((6 + h + m) * scale));
+        double m = tucked ? 0 : open ? 56 : 15, top = tucked ? 0 : 6;
+        int pw = Math.Min(Width, (int)Math.Ceiling((w + 2 * m) * scale)), ph = Math.Min(Height, (int)Math.Ceiling((top + h + m) * scale));
         Region old = Region;
-        Region = new Region(new Rectangle((Width - pw) / 2, 0, pw, ph));
+        Region = new Region(new Rectangle((Width - pw) / 2, 0, pw + (tucked || open ? 0 : (int)Math.Ceiling(side * scale)), ph));
         if (old != null) old.Dispose();
     }
 
@@ -102,7 +104,12 @@ sealed class IslandWindow : Form
             core.Settings.IsZoomControlEnabled = false;
             core.WebMessageReceived += delegate(object s, CoreWebView2WebMessageReceivedEventArgs a)
             {
-                try { OnPage(Json.Parse(a.TryGetWebMessageAsString()) as Dictionary<string, object>); }
+                try
+                {
+                    var m = Json.Parse(a.TryGetWebMessageAsString()) as Dictionary<string, object>;
+                    if (m != null && "drop".Equals(m["t"])) m["paths"] = Dropped(a);
+                    OnPage(m);
+                }
                 catch (Exception ex) { Log.Write("Ada iletisi işlenemedi: " + ex.Message); }
             };
             core.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs a)
@@ -110,7 +117,7 @@ sealed class IslandWindow : Form
                 Log.Write("Ada sayfası süreci: " + a.ProcessFailedKind);
                 if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke((Action)Shutdown);   // HostContext yeniden açar
                 else if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited
-                    || a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) { open = false; SetShape(180, 34); core.Reload(); }
+                    || a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) { open = tucked = false; SetShape(180, 34); core.Reload(); }
             };
             core.Navigate("https://app.local/island.html?lang=" + I18n.Code + "&v=" + Uri.EscapeDataString(Application.ProductVersion));
         }
@@ -121,10 +128,13 @@ sealed class IslandWindow : Form
     {
         object t;
         if (m == null || !m.TryGetValue("t", out t)) return;
-        if ("hello".Equals(t)) { lastState = null; Refresh(false); onMessage(m); return; }
+        if ("hello".Equals(t)) { lastState = null; Refresh(false); SendTuck(); onMessage(m); return; }
         if (!"area".Equals(t)) { onMessage(m); Refresh(false); return; }
         bool was = open;
         open = Convert.ToInt32(m["open"]) == 1;
+        tucked = Convert.ToInt32(m["tuck"]) == 1;
+        pill = Convert.ToDouble(m["pill"]);
+        side = Convert.ToDouble(m["side"]);
         SetShape(Convert.ToDouble(m["w"]), Convert.ToDouble(m["h"]));
         if (open && !was)                               // klavye ve dışarı tıklama için menü açıkken pencere öne alınır
         {
@@ -138,6 +148,26 @@ sealed class IslandWindow : Form
             if (Native.GetForegroundWindow() == Handle && Native.IsWindow(before)) Native.SetForegroundWindow(before);
             before = IntPtr.Zero;
         }
+    }
+
+    // Adaya bırakılan dosyalar. Yolu yalnız WebView2 verir, sayfa göremez
+    static string[] Dropped(CoreWebView2WebMessageReceivedEventArgs a)
+    {
+        var paths = new List<string>();
+        foreach (object o in a.AdditionalObjects) { var f = o as CoreWebView2File; if (f != null && !string.IsNullOrEmpty(f.Path)) paths.Add(f.Path); }
+        return paths.ToArray();
+    }
+
+    // Raftan dışarı sürükleme. İleti işleyicisinin içinde başlatılırsa sayfa sürükleme bitene dek donar; taşıma önerilmez, dosya yerinde kalır.
+    // Tuş bu arada bırakıldıysa hiç başlamaz: Windows bir sonraki fare olayına dek beklerdi
+    public void DragOut(string path)
+    {
+        BeginInvoke((Action)delegate
+        {
+            try { if (path != null && (Native.GetAsyncKeyState(1) & 0x8000) != 0) DoDragDrop(new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy | DragDropEffects.Link); }
+            catch (Exception ex) { Log.Write("Sürükleme başlatılamadı: " + ex.GetType().Name); }
+            Send("{\"t\":\"dragEnd\"}");
+        });
     }
 
     // open hemen düşer: sayfa kapanma animasyonu bitmeden yeniden açılırsa da pencere öne alınsın
@@ -165,7 +195,14 @@ sealed class IslandWindow : Form
         if (Native.GetForegroundWindow() != Handle) CloseMenu();   // Windows odağı vermediyse Esc ve dışarı tıklama kapatamaz
         Native.RaiseTopmost(Handle);
         Refresh(true);
+        Rectangle b = Area.Bounds;                      // adanın çekilmemiş, kapalı hâlinin yeri
+        int w = (int)(pill * scale);
+        bool cover = Settings.Tuck && Occlusion.OverTitle(new Rectangle(b.Left + (b.Width - w) / 2, b.Top + (int)(6 * scale), w + (int)(side * scale), (int)(34 * scale)), (int)(48 * scale));
+        if (cover != covering) { covering = cover; SendTuck(); }
     }
+
+    // Saklanma kararı buradan, fareyle inip çekilme sayfadan
+    void SendTuck() { Send(covering ? "{\"t\":\"tuck\",\"v\":1}" : "{\"t\":\"tuck\",\"v\":0}"); }
 
     void Refresh(bool onlyChanges)
     {

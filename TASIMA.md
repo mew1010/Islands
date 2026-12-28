@@ -36,8 +36,8 @@ Biten işler adada çalışıyor. Kalanlar şimdilik yalnız eski ayar penceresi
 ## Ada
 
 - [ ] Ev bölümü (Ev Paneli'nin adresi ve API yolları gerekiyor)
-- [ ] Takvimde etkinlikler, hapta Windows bildirimleri
-- [ ] Bölümlerin sırasını değiştirme
+- [ ] Hapta Windows bildirimleri
+- [ ] USB alıcılı fare ve klavyelerin pili (Windows bildirmiyor, marka marka protokol gerekir)
 
 ## Genel
 

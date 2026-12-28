@@ -1,0 +1,103 @@
+// Claude ayarına kanca ekleme ve silme, oturum durumları, Bluetooth türü ve toplantı bağlantısı. AudioTest çağırır
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Text;
+
+static class LiveTest
+{
+    static int fails;
+    static void Is(string what, object got, object want) { if (!Equals(got, want)) { fails++; Console.WriteLine("BAŞARISIZ: " + what + "\n  gelen: " + got + "\n  beklenen: " + want); } }
+
+    public static int Run()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "islands-live-" + Guid.NewGuid().ToString("N")), file = Path.Combine(dir, "settings.json");
+        Directory.CreateDirectory(dir);
+        Environment.SetEnvironmentVariable("ISLANDS_PROFILE_DIR", Path.Combine(dir, "profil"));
+        try
+        {
+            // Kullanıcının kendi kancaları ve ayarları olduğu gibi kalır, bizimkiler iki kez eklenmez, silince dosya eski hâline döner
+            string mine = "{\n  \"model\": \"opus\",\n  \"n\": 1.50,\n  \"note\": \"ş <&> \\\"q\\\" C:\\\\x\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"ding\"\n          }\n        ]\n      }\n    ]\n  },\n  \"empty\": []\n}\n";
+            File.WriteAllText(file, mine);
+            ClaudeLink.Install(file, true);
+            string once = File.ReadAllText(file);
+            ClaudeLink.Install(file, true);
+            Is("iki kez ekleme", File.ReadAllText(file), once);
+            var hooks = (Dictionary<string, object>)Json.Read(file)["hooks"];
+            Is("Stop grupları", ((object[])hooks["Stop"]).Length, 2);
+            Is("olay sayısı", hooks.Count, 7);
+            ClaudeLink.Install(file, false);
+            Is("silince eski hâli", File.ReadAllText(file), mine);
+            Is("yedek", File.ReadAllText(file + ".islands-yedek"), mine);
+
+            foreach (string bad in new[] { "{ // yorum\n}", "[]", "{\"hooks\": 5}" })
+            {
+                File.WriteAllText(file, bad);
+                bool threw = false;
+                try { ClaudeLink.Install(file, true); } catch (Exception) { threw = true; }
+                Is("okunamayan dosya " + bad, threw && File.ReadAllText(file) == bad, true);
+            }
+            File.Delete(file);
+            ClaudeLink.Install(file, false);
+            Is("olmayan dosya oluşmaz", File.Exists(file), false);
+
+            // Olaylar gerçek kapıdan gelir
+            Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", dir);
+            Dictionary<string, object> last = null;
+            using (var link = new ClaudeLink(delegate(Dictionary<string, object> o) { last = o; }))
+            {
+                Is("başta kapalı", last["on"], false);
+                link.Set(true);
+                string log = Path.Combine(dir, "a.jsonl");
+                File.WriteAllText(log, "{}\n");
+                Is("yanıt boş", Post("UserPromptSubmit", ",\"prompt\":\"ilk satır\\nikinci\",\"transcript_path\":\"" + log + "\"", null), "");
+                Is("çalışıyor", State(last), "run proje ilk satır");
+                Post("PermissionRequest", "", null); Is("onay", State(last), "ask proje ilk satır");
+                Post("Stop", "", "https://kotu.example"); Is("web sayfasının isteği sayılmaz", State(last), "ask proje ilk satır");
+                Post("Stop", "", null); Is("bitti", State(last), "done proje ilk satır");
+                Post("UserPromptSubmit", ",\"prompt\":\"x\"", null);
+                File.WriteAllText(log, "{\"message\":\"[Request interrupted by user]\"}\n");
+                File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddSeconds(2));
+                link.Tick(); Is("Esc ile kesilen düşer", State(last), "");
+                Post("UserPromptSubmit", "", null); Post("SessionEnd", "", null); Is("kapanan düşer", State(last), "");
+                link.Set(false);
+                Is("kapandı", File.ReadAllText(file).Trim(), "{}");
+                link.Set(true);
+            }
+            Is("program çıkınca kancalar silinir", File.ReadAllText(file).Trim(), "{}");
+            using (var link = new ClaudeLink(delegate(Dictionary<string, object> o) { last = o; }))
+            {
+                Is("açılınca yine bağlanır", (bool)last["on"] && File.ReadAllText(file).Contains("47821"), true);
+                new ClaudeLink(delegate(Dictionary<string, object> o) { last = o; });
+                Is("kapı doluysa bağlı sayılmaz", last["on"] + " " + last["error"], "False port");
+                link.Set(false);
+            }
+        }
+        finally { Directory.Delete(dir, true); }
+
+        Is("kulaklık", IslandLive.KindOf(0x240404), "head"); Is("fare", IslandLive.KindOf(0x002580), "mouse"); Is("klavye", IslandLive.KindOf(0x002540), "keyboard"); Is("kol", IslandLive.KindOf(0x002508), "pad");
+        Is("zoom", IslandLive.MeetingLink("https://uni.zoom.us/j/1"), true);
+        foreach (string s in new[] { "https://evilzoom.us/j", "http://zoom.us/j", "https://zoom.us.x.com/", "file:///c:/x.exe", "calc.exe", null }) Is("açılmaz " + s, IslandLive.MeetingLink(s), false);
+        Is("geçici ad", IslandLive.IsPartial("a.pdf.crdownload") && !IslandLive.IsPartial("a.pdf"), true);
+        return fails;
+    }
+
+    static string State(Dictionary<string, object> o)
+    {
+        var items = (List<object>)o["items"];
+        if (items.Count == 0) return "";
+        var s = (Dictionary<string, object>)items[0];
+        return s["state"] + " " + s["name"] + " " + s["note"];
+    }
+
+    static string Post(string ev, string more, string origin)
+    {
+        var r = (HttpWebRequest)WebRequest.Create("http://localhost:47821/islands/");
+        r.Method = "POST"; r.Proxy = null;
+        if (origin != null) r.Headers["Origin"] = origin;
+        byte[] b = Encoding.UTF8.GetBytes("{\"session_id\":\"a\",\"cwd\":\"C:\\\\kod\\\\proje\",\"hook_event_name\":\"" + ev + "\"" + more + "}");
+        using (Stream s = r.GetRequestStream()) s.Write(b, 0, b.Length);
+        using (var a = new StreamReader(r.GetResponse().GetResponseStream())) return a.ReadToEnd();
+    }
+}

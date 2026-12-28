@@ -5,7 +5,8 @@ namespace Microsoft.Web.WebView2.Core {
   public enum CoreWebView2HostResourceAccessKind { Allow, Deny, DenyCors }
   public enum CoreWebView2MemoryUsageTargetLevel { Normal, Low }
   public enum CoreWebView2BrowsingDataKinds { DiskCache }
-  public class CoreWebView2WebMessageReceivedEventArgs : EventArgs { public string TryGetWebMessageAsString() { return null; } }
+  public class CoreWebView2WebMessageReceivedEventArgs : EventArgs { public string TryGetWebMessageAsString() { return null; } public System.Collections.Generic.IReadOnlyList<object> AdditionalObjects { get { return null; } } }
+  public class CoreWebView2File { public string Path { get { return null; } } }
   public class CoreWebView2NavigationCompletedEventArgs : EventArgs { public bool IsSuccess; }
   public enum CoreWebView2ProcessFailedKind { BrowserProcessExited, RenderProcessExited, RenderProcessUnresponsive }
   public class CoreWebView2ProcessFailedEventArgs : EventArgs { public CoreWebView2ProcessFailedKind ProcessFailedKind; }

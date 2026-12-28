@@ -2,6 +2,7 @@
 // mcs -r:System.Drawing.dll host/Brain.cs host/Desktop.cs host/Native.cs host/Reminders.cs tests/BrainTest.cs -out:brain-test.exe && mono brain-test.exe
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 
 static class BrainTest
 {
@@ -55,6 +56,23 @@ static class BrainTest
     {
         for (double t = 0; t < secs; t += 1) { now = now.AddSeconds(1); Reminder r = rs.Tick(now, 1, idle); if (r != null) return r; }
         return null;
+    }
+
+    // Ada: başlık çubuğunun önünde kalınca saklanır (Desktop.OverTitle)
+    static void Tuck()
+    {
+        var isle = new Rectangle(870, 6, 180, 34);
+        Func<Rectangle[], bool> over = delegate(Rectangle[] w) { return Desktop.OverTitle(new List<Rectangle>(w), isle, 48); };
+        Rectangle max = new Rectangle(0, 0, 1920, 1040), low = new Rectangle(300, 40, 1300, 800), left = new Rectangle(0, 0, 870, 1040), above = new Rectangle(0, -600, 1920, 900);
+        Check(!over(new Rectangle[0]), "ada: pencere yokken durur");
+        Check(over(new[] { max }), "ada: büyütülmüş pencerede saklanır");
+        Check(over(new[] { new Rectangle(300, 39, 1300, 800) }) && !over(new[] { low }), "ada: üst kenarı adanın altından başlayan pencere sayılmaz");
+        Check(!over(new[] { left }) && over(new[] { new Rectangle(0, 0, 871, 1040) }), "ada: yanda kalan pencere sayılmaz");
+        Check(!over(new[] { above }), "ada: pencerenin gövdesi üstünde durur");
+        Check(!over(new[] { above, max }) && over(new[] { max, above }), "ada: üstteki pencerenin örttüğü başlık sayılmaz");
+        Check(over(new[] { new Rectangle(0, -600, 900, 900), max }), "ada: yarısı görünen başlık sayılır");
+        isle = new Rectangle(-1100, -1071, 270, 51);      // soldaki, yukarı taşan ekran, %150 ölçek
+        Check(Desktop.OverTitle(new List<Rectangle> { new Rectangle(-1920, -1080, 1920, 1040) }, isle, 72), "ada: negatif koordinat");
     }
 
     static void Reminders()
@@ -907,6 +925,7 @@ static class BrainTest
             }
         }
 
+        Tuck();
         Reminders();
         CatPlay();
         Species();

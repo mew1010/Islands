@@ -70,6 +70,21 @@ static class Desktop
         return true;
     }
 
+    // Ada bir pencerenin başlık şeridinin (üstten strip px) önünde mi. Pencereler üstten alta sıralıdır;
+    // şeridin adanın altındaki parçasını daha üstteki bir pencere örtüyorsa o şerit görünmez, sayılmaz
+    public static bool OverTitle(List<Rectangle> windows, Rectangle island, int strip)
+    {
+        for (int i = 0; i < windows.Count; i++)
+        {
+            Rectangle w = windows[i], part = Rectangle.Intersect(island, new Rectangle(w.Left, w.Top, w.Width, Math.Min(strip, w.Height)));
+            if (part.Width <= 0 || part.Height <= 0) continue;
+            bool hidden = false;
+            for (int j = 0; j < i && !hidden; j++) hidden = windows[j].Contains(part);
+            if (!hidden) return true;
+        }
+        return false;
+    }
+
     // [x1, x2] aralığından, y çizgisini örten dikdörtgenlerin kapladığı kısımlar çıkarılır
     public static List<double[]> Visible(double x1, double x2, double y, List<Rectangle> covers)
     {

@@ -46,5 +46,32 @@
       "The island tells you when the timer ends; text you copied stays in the clipboard section until Islands closes",
       "Interactive, Pixel, Alive and Aura now live under Themes; hide the sections you don't use in settings"
     ]
+  },
+  "1.3.0": {
+    "major": true,
+    "tr": [
+      "Yan adalar: adanın sağında Claude, indirme, yaklaşan toplantı, ekran görüntüsü ve pil için küçük yuvarlaklar çıkar",
+      "Claude Code çalışırken, onay beklerken ve bitince ada haber verir (Claude bölümünden bağlanır)",
+      "Dosyalar: dosyaları adaya bırak, istediğin yere sürükle; inenler ve ekran görüntüleri de orada",
+      "Google ya da Outlook takvimini bağla, derse ya da toplantıya 10 dakika kala haber versin",
+      "Bluetooth kulaklık ve farenin pili, ses ve parlaklık göstergesi, mikrofon ve kamera uyarısı",
+      "Ada artık sekmelerin üstünde kalmaz: pencerenin üstüne gelince saklanır, fareyi üst kenara götürünce iner (ayarlardan kapatılır)",
+      "Müzik çalarken adaya tıklayınca Müzik açılır; şarkıcı adı adada yazar, uygulamanın sesi oradan ayarlanır",
+      "Simgelere uzun bas, sallanınca sürükleyip sıralarını değiştir",
+      "Hava simgeleri renklendi; şehir Windows konumundan bulunur, bulunamazsa sorulur",
+      "Sistem bölümünde bütün diskler satır satır görünür"
+    ],
+    "en": [
+      "Side islands: small circles to the right of the island for Claude, downloads, upcoming meetings, screenshots and batteries",
+      "The island tells you when Claude Code is working, needs you or is done (connect it in the Claude section)",
+      "Files: drop files on the island and drag them anywhere; downloads and screenshots land there too",
+      "Connect Google or Outlook Calendar and get a heads-up 10 minutes before a class or meeting",
+      "Bluetooth headphone and mouse batteries, volume and brightness indicator, microphone and camera alerts",
+      "The island no longer covers your tabs: it hides over windows and comes down when you move the mouse to the top edge (you can turn this off in settings)",
+      "Click the island while music plays to open Music; it shows the artist and lets you set the app's volume",
+      "Press and hold the icons until they wiggle, then drag to reorder them",
+      "Weather icons are now in color; your city comes from Windows location, or you can type it",
+      "The System section lists all your drives"
+    ]
   }
 }

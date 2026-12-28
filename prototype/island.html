@@ -6,20 +6,29 @@
 <title>Islands</title>
 <!--
   Ada: ekranın üst ortasında duran küçük siyah hap. Basınca aynı hap menüye açılır.
-  - Üstteki simgeler bölümlerdir: müzik, kontrol, ses, takvim, sayaç, hava, pano, sistem, temalar, ayarlar. Son bakılan bölüm açılır; istenmeyen ayarlardan gizlenir
+  - Üstteki simgeler bölümlerdir: müzik, kontrol, ses, takvim, sayaç, hava, pano, sistem, temalar, ayarlar. Son bakılan bölüm açılır (hapta müzik çalıyorsa müzik); istenmeyen ayarlardan gizlenir.
+    Simgeye uzun basınca düzenleme kipi başlar, simgeler sürüklenerek (klavyede Alt+Sol/Sağ) sıralanır
   - Temalar: İnteraktif ve Piksel (themes.json), Alive (hayvan türleri), Aura (efektler). Alive ve Aura kendi başına, İnteraktif ve Piksel duvar kâğıdı olarak
     (aynı anda biri) açılır, kapanır; hayvan kartı cins penceresini açar
-  - Takvim, sayaç ve hava yalnız sayfadadır; hava Open-Meteo'dan gelir ve şehir yazılana dek hiçbir yere bağlanılmaz. Şehir, sayaç ve gizli bölümler localStorage'dadır
+  - Takvim, sayaç ve hava yalnız sayfadadır; hava Open-Meteo'dan gelir. Şehir seçilmemişken Hava açılınca Windows'tan konum istenir (bir kez; olmazsa şehir sorulur),
+    adı BigDataCloud'dan alınır; şehir ya da konum belli olana dek hiçbir yere bağlanılmaz. Şehir, sayaç, gizli bölümler ve sıraları localStorage'dadır
   - Hap: biten ya da çalışan sayaç, yoksa çalan müzik, yoksa hava, saat ve tarih
+  - Yan adalar: hapın sağında en çok iki yuvarlak (Claude, yaklaşan etkinlik, indirme, dosya, zayıf pil); haber verirken yazıyla genişler. Bölümü gizlenen çıkmaz.
+    Ses ve parlaklık değişince hap 2 sn göstergeye döner; kullanılan mikrofon turuncu, kamera yeşil noktadır. Dosyalar adaya bırakılır, raftan dışarı sürüklenir
+  - Ada bir pencerenin başlık çubuğunu örtüyorsa yukarı çekilir, üst kenarda ince bir çizgi kalır; fare çizgide durunca iner, uzaklaşınca yine çekilir
   - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
-      gönderilen: hello, area {open,w,h} (tıklanabilir alan), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, vol {v:0-100},
+      gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız çizgi görünüyor, pill: kapalı adanın, side: yan adaların genişliği), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, tuck {v} (saklanma ayarı), vol {v:0-100},
                   lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
                   Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
-                  radio {id: wifi|bt, v}, winSettings {v: focus|night}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0)
-      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,autostart,isolated,version,update {version,status,error,percent},sync},
-              open {v}, area (boyu yeniden bildir);
-              Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at}, ctrl {wifi,bt,vol,bright} (null: yok), vol {master,apps [{id,name,vol,icon}]},
-              sys {cpu,cores,ram,ramUsed,ramTotal,disk,diskFree,diskName,battery,charging,upMin}, clip {items}
+                  radio {id: wifi|bt, v}, winSettings {v: focus|night}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
+                  Live.cs'e: drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeSeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
+      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,tuck,autostart,isolated,version,update {version,status,error,percent},sync},
+              open {v}, area (boyu yeniden bildir), tuck {v: ada bir başlık çubuğunu örtüyor};
+              Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {wifi,bt,vol,bright} (null: yok), vol {master,apps [{id,name,vol,icon}]},
+              sys {cpu,cores,ram,ramUsed,ramTotal,disks [{name,used: %,free,total: GB}],battery,charging,upMin}, clip {items},
+              location {lat,lon} ya da {fail:true}
+              Live.cs'ten: hud {k: vol|bright, v}, inUse {mic,cam: [uygulama]}, batt {items [{id,name,kind,pct,charging}]}, dl {items [{name,mb}]}, shelf {items [{id,name,kind: drop|dl|shot,thumb,dir}]},
+              fresh {id: az önce rafa eklenen}, dragEnd, claude {on,error,items [{id,name,note,state: run|ask|done,seen,at}]}, ics {state: none|ok|bad, text}
   - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive, Aura, çarktaki düğmeler ve Windows'tan gelen bölümler yalnız görünür
   - ?lang=tr|en dili, ?theme=<id> önizlemenin açılış temasını seçer
 -->
@@ -37,13 +46,19 @@
   #isle {
     position: fixed; top: 6px; left: 50%; width: 180px; height: 34px; translate: -50% 0; transform-origin: 50% 0; overflow: hidden;
     background: #080b0a; border-radius: 17px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .09), 0 3px 10px rgba(0, 0, 0, .3);
-    transition: width .32s cubic-bezier(.3, .9, .35, 1), height .32s cubic-bezier(.3, .9, .35, 1), border-radius .32s, box-shadow .32s, scale .25s;
+    transition: width .32s cubic-bezier(.3, .9, .35, 1), height .32s cubic-bezier(.3, .9, .35, 1), border-radius .32s, box-shadow .32s, scale .25s, translate .3s cubic-bezier(.3, .9, .35, 1);
   }
+  #isle.up { translate: -50% -58px; transition-timing-function: ease-in; }
+  /* Saklanan adadan kalan çizgi: orta gri hem açık hem koyu zeminde seçilir. Yeri hep durur: inen adayla üst kenar arasında fare boşluğa düşmez */
+  #edge { position: fixed; top: 0; left: 50%; width: 90px; height: 6px; translate: -50% 0; }
+  #edge::before { content: ""; position: absolute; inset: 0 1px 2px; border-radius: 0 0 4px 4px; background: rgba(128, 135, 132, .85); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .35); opacity: 0; transition: opacity .2s; }
+  #edge.on::before { opacity: 1; transition-delay: .15s; }
+  #edge.hot::before { background: var(--accent); }
   #isle:not(.open):hover { scale: 1.05; }
   #isle:not(.open):active { scale: .98; }
   #isle.open {
     border-radius: 22px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .1), 0 14px 40px rgba(0, 0, 0, .45), 0 3px 10px rgba(0, 0, 0, .3);
-    transition: width .48s var(--spring), height .48s var(--spring), border-radius .4s, box-shadow .4s;
+    transition: width .48s var(--spring), height .48s var(--spring), border-radius .4s, box-shadow .4s, translate .3s;
   }
 
   /* Şekil önce değişir, içerik ardından belirir; kapanırken içerik önce söner */
@@ -51,21 +66,70 @@
   #pill:focus-visible { outline-offset: -2px; }
   #pill svg { width: 16px; height: 16px; flex: none; }
   #pill .art { width: 24px; height: 24px; margin-left: -9px; border-radius: 50%; background: #26302d center / cover; }
-  #pill .ttl { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+  #pill .ttl { display: flex; gap: 8px; max-width: 280px; }   /* kapak ve çubuklarla birlikte hap 380 px'i aşmaz */
+  #pill .ttl span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #pill .ttl .dim { flex: none; max-width: 125px; }
   #pill .dim { color: #a3aba8; font-weight: 500; }
   #pill .hot { color: var(--accent); }
   #pill .sep { width: 1px; height: 14px; background: rgba(255, 255, 255, .2); }
   .open #pill { opacity: 0; transition: opacity .08s; }
   #panel { position: absolute; top: 0; left: 50%; width: 640px; translate: -50% 0; opacity: 0; transition: opacity .12s; }
   .open #panel { opacity: 1; transition: opacity .22s .1s; }
+  #pill .hud { width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(255, 255, 255, .17) var(--v)); }
+  #pill .dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ff9f2e; }
+  #pill .dot.cam { background: #3ddc6b; }
+
+  /* Yan adalar: hapın sağındaki yuvarlaklar. Genişliği JS verir (içeriğin boyu), geçişi buradadır */
+  #buds { position: fixed; top: 6px; left: calc(50% + var(--pw, 180px) / 2 + 6px); display: flex; gap: 6px; transition: left .32s cubic-bezier(.3, .9, .35, 1), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
+  .up ~ #buds { translate: 0 -58px; transition-timing-function: ease-in; }
+  .open ~ #buds { opacity: 0; pointer-events: none; }
+  .bud { height: 34px; width: 34px; flex: none; overflow: hidden; border-radius: 17px; background: #080b0a; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .09), 0 3px 10px rgba(0, 0, 0, .3); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: left; transition: width .42s var(--spring), scale .25s, opacity .2s; }
+  .bud:hover { scale: 1.05; }
+  .bud.off { scale: .3; opacity: 0; }
+  @starting-style { .bud { scale: .3; opacity: 0; } }
+  .bud.ask { animation: ask 1.5s ease-in-out infinite; }
+  @keyframes ask { 50% { box-shadow: 0 0 0 1px #ffc94d, 0 0 12px 2px rgba(255, 201, 77, .5); } }
+  .bud .in { display: inline-flex; align-items: center; height: 34px; }
+  .bud .o { position: relative; width: 34px; height: 34px; flex: none; display: grid; place-items: center; font-size: 11.5px; }
+  .bud .o::before { content: ""; position: absolute; inset: 2.5px; border-radius: 50%; background: conic-gradient(var(--c) var(--p), rgba(255, 255, 255, .15) 0); mask: radial-gradient(closest-side, transparent calc(100% - 2.6px), #000 calc(100% - 2.1px)); }
+  .bud .o.turn::before { animation: spin 1.5s linear infinite; }
+  .bud .o svg { width: 16px; height: 16px; }
+  .bud .o img, .file img { object-fit: cover; }
+  .bud .o img { width: 24px; height: 24px; border-radius: 50%; }
+  .bud .tx { padding: 0 14px 0 3px; overflow: hidden; text-overflow: ellipsis; }
+  .bud em { position: absolute; right: 3px; top: 3px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--c); color: #10100c; font: 700 9.5px/14px "Segoe UI", sans-serif; text-align: center; }
+
+  .files { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .file { position: relative; border-radius: 13px; background: rgba(255, 255, 255, .07); }
+  .file:hover { background: rgba(255, 255, 255, .12); }
+  .file > button:first-child { display: block; width: 100%; padding: 10px; border-radius: 13px; cursor: grab; touch-action: none; }
+  .file .pic { display: grid; place-items: center; height: 66px; color: #a9b1ae; }
+  .file img { max-width: 100%; height: 66px; border-radius: 7px; pointer-events: none; }
+  .file img.small { width: 32px; height: 32px; }
+  .file b { display: block; margin-top: 7px; font-size: 12px; }
+  .file .do { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+  .file:hover .do, .file:focus-within .do { opacity: 1; }
+  .file .do button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; background: rgba(20, 26, 24, .88); }
+  .file .do svg { width: 14px; height: 14px; }
+  .c.rows { padding-block: 5px; }
+  .rows > div { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+  .rows > div:first-child { border-top: 0; }
+  .rows .sp { min-width: 0; }
+  .tag { flex: none; padding: 4px 10px; border-radius: 9px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); }
 
   #head { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px 0 22px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
   #ttl { width: 84px; flex: none; margin: 0; font-size: 15.5px; font-weight: 600; }
-  #nav { flex: 1; display: flex; justify-content: flex-end; gap: 12px; }
-  #nav button { width: 35px; height: 35px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #a9b1ae; transition: color .15s, background-color .2s; }
+  #nav { flex: 1; display: flex; justify-content: flex-end; gap: 5px; }
+  #nav button { width: 35px; height: 35px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #a9b1ae; transition: color .15s, background-color .2s, translate .22s, scale .2s; }
   #nav button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
   #nav button[aria-current="true"], #nav button[aria-current="true"]:hover { background: var(--accent); color: #06110e; }
   #nav button[hidden] { display: none; }
+  /* Düzenleme kipi: simgeler sallanır, tutulan parmağı izler */
+  #nav.edit button { cursor: grab; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); animation: wobble .14s ease-in-out infinite alternate; }
+  #nav.edit button:nth-child(2n) { animation-duration: .16s; animation-delay: -.09s; }
+  #nav.edit button.drag { z-index: 1; cursor: grabbing; scale: 1.14; animation: none; transition: scale .2s; }
+  #nav.edit button.drag:not([aria-current="true"]) { background: #2a312f; color: #fff; }
+  @keyframes wobble { from { rotate: -2.6deg; } to { rotate: 2.6deg; } }
   .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .line.i { width: 20px; height: 20px; flex: none; display: block; }
 
@@ -95,6 +159,7 @@
   .sp { flex: 1; min-width: 0; }
   .g { display: grid; gap: 10px; }
   .two { grid-template-columns: 1fr 1fr; }
+  .three { grid-template-columns: repeat(3, 1fr); }
   .c { border-radius: 15px; padding: 12px 14px; background: rgba(255, 255, 255, .065); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); }
   .num { font-variant-numeric: tabular-nums; }
   .none { padding: 34px 20px; text-align: center; }
@@ -115,7 +180,7 @@
   .mus > div { min-width: 0; }
   .cov { aspect-ratio: 1; display: grid; place-items: center; border-radius: 24px; background: #1b2321 center / cover; color: #5d6865; box-shadow: 0 0 34px color-mix(in srgb, var(--accent) 38%, transparent); }
   .cov svg { width: 54px !important; height: 54px !important; }
-  .src { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+  .src { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
   .mus h2 { font-size: 24px; line-height: 1.2; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .mus p { margin: 2px 0 10px; font-size: 14.5px; color: #a3aba8; }
   .time { display: flex; justify-content: space-between; font-size: 12px; color: #a3aba8; }
@@ -125,8 +190,10 @@
   .ctl .big { width: 52px; height: 52px; background: #fff; color: #0b0f10; }
   .ctl .big:hover { background: #fff; scale: 1.05; }
   .ctl svg { width: 21px; height: 21px; fill: currentColor; }
-  .ctl .eq { margin-left: auto; height: 40px; gap: 4px; }
-  .ctl .eq i { width: 6px; border-radius: 3px; transform-origin: 50% 100%; }
+  .ctl { flex-wrap: wrap; }
+  .ctl .v { flex: 1; min-width: 130px; display: grid; grid-template-columns: 20px 1fr 42px; gap: 10px; align-items: center; margin-left: 14px; color: #a3aba8; }
+  .ctl .v svg { width: 20px; height: 20px; fill: none; }
+  .ctl .v .num { text-align: right; }
 
   .tile { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; transition: background-color .2s, color .2s; }
   .tile:hover { background: rgba(255, 255, 255, .12); }
@@ -152,6 +219,13 @@
   .hr { display: flex; justify-content: space-between; gap: 6px; text-align: center; }
   .hr div { display: grid; gap: 7px; justify-items: center; }
   .meter { height: 7px; margin-top: 11px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(255, 255, 255, .14) var(--v)); }
+  .disks { grid-template-columns: max-content 1fr max-content max-content; gap: 11px 14px; align-items: center; margin-top: 10px; }
+  .disks .meter { margin: 0; }
+  .batt { grid-template-columns: max-content 1fr max-content; }
+  .batt .r { max-width: 220px; }
+  .disks:not(.batt) > :nth-child(4n), .disks > small { text-align: right; }
+  .wi { display: block; width: 26px; height: 26px; flex: none; }
+  #pill .wi { width: 18px; height: 18px; }
   .pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .pin button { height: 78px; overflow: hidden; text-align: left; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
   .pin span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
@@ -234,11 +308,12 @@
   #notes li:not(.ver)::before { content: "•"; position: absolute; left: 4px; color: #7c8582; }
   #notes li.top::before { content: "★"; left: 1px; color: #ffc94d; }
   #notes .ver { padding: 6px 0 2px; font-weight: 600; color: #fff; }
-  @media (max-width: 680px) { #panel { width: calc(100vw - 16px); } #ttl { display: none; } #head { padding: 0 10px; } #nav { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; } #grid { grid-template-columns: repeat(3, 1fr); } #tabs span { display: none; } .mus { grid-template-columns: 96px 1fr; gap: 14px; } .ctl .eq { display: none; } .two { grid-template-columns: 1fr; } .sl { grid-template-columns: 24px 74px 1fr 38px; } }
+  @media (max-width: 680px) { #panel { width: calc(100vw - 16px); } #ttl { display: none; } #head { padding: 0 10px; } #nav { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; } #grid { grid-template-columns: repeat(3, 1fr); } #tabs span { display: none; } .mus { grid-template-columns: 96px 1fr; gap: 14px; } .ctl .v { margin-left: 0; } .two, .three { grid-template-columns: 1fr; } .sl { grid-template-columns: 24px 74px 1fr 38px; } }
   @media (prefers-reduced-motion: reduce) { *, #isle, #isle.open { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<div id="edge" aria-hidden="true"></div>
 <div id="isle">
   <button type="button" id="pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"></button>
   <section id="panel" role="dialog" aria-label="Islands" inert>
@@ -255,13 +330,40 @@
     <div id="coatPop" class="pop" role="dialog" hidden></div>
   </section>
 </div>
+<div id="buds"></div>
+<!-- Renkli hava simgeleri; wi() ile <use> olarak basılır. display:none degradeleri bozar, bu yüzden boyu sıfırdır -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="wgSun" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#ffd03a"/><stop offset="1" stop-color="#ff9d1c"/></radialGradient>
+    <linearGradient id="wgMoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff8d8"/><stop offset="1" stop-color="#f0bd58"/></linearGradient>
+    <linearGradient id="wgCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eaf2fc"/><stop offset="1" stop-color="#afc5e2"/></linearGradient>
+    <linearGradient id="wgGray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3ebf6"/><stop offset="1" stop-color="#8ba1c0"/></linearGradient>
+    <linearGradient id="wgDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c5da"/><stop offset="1" stop-color="#66779a"/></linearGradient>
+    <linearGradient id="wgDrop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe0ff"/><stop offset="1" stop-color="#2a8cf2"/></linearGradient>
+    <linearGradient id="wgBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#ffa21a"/></linearGradient>
+    <path id="wCloud" d="M6.6 19a4.6 4.6 0 0 1-.7-9.15A6.3 6.3 0 0 1 17.9 10.9 4.1 4.1 0 0 1 17.9 19z"/>
+    <path id="wMoon" d="M20.3 14.7A8.9 8.9 0 1 1 9.6 3.4a7.2 7.2 0 0 0 10.7 11.3z"/>
+    <path id="wDrop" d="M0 0c1 1.5 1.5 2.3 1.5 3.2a1.5 1.5 0 0 1-3 0C-1.5 2.3-1 1.5 0 0z"/>
+    <path id="wFlake" d="M0-1.7v3.4M-1.470-.85l2.940 1.7M-1.470.85l2.940-1.7"/>
+  </defs>
+  <symbol id="w-sun" viewBox="0 0 24 24"><path d="M12 1.7v2.5M12 19.8v2.5M1.7 12h2.5M19.8 12h2.5M4.7 4.7l1.8 1.8M17.5 17.5l1.8 1.8M19.3 4.7l-1.8 1.8M6.5 17.5l-1.8 1.8" stroke="#ffb52e" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="5.7" fill="url(#wgSun)"/></symbol>
+  <symbol id="w-moon" viewBox="0 0 24 24"><use href="#wMoon" fill="url(#wgMoon)"/><path d="M17.5 3.2l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" fill="#fff3c0"/><circle cx="20.3" cy="9.7" r=".8" fill="#fff3c0"/></symbol>
+  <symbol id="w-part" viewBox="0 0 24 24"><path d="M15.5 1.3v1.8M22.7 8.5h-1.8M20.6 3.4l-1.3 1.3M10.4 3.4l1.3 1.3M20.6 13.6l-1.1-1.1" stroke="#ffb52e" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.5" cy="8.5" r="4.3" fill="url(#wgSun)"/><use href="#wCloud" transform="translate(.2 4.2) scale(.92)" fill="url(#wgCloud)"/></symbol>
+  <symbol id="w-partN" viewBox="0 0 24 24"><use href="#wMoon" transform="translate(9 .2) scale(.62)" fill="url(#wgMoon)"/><use href="#wCloud" transform="translate(.2 4.2) scale(.92)" fill="url(#wgCloud)"/></symbol>
+  <symbol id="w-cloud" viewBox="0 0 24 24"><use href="#wCloud" transform="translate(8.6 -.6) scale(.68)" fill="url(#wgDark)"/><use href="#wCloud" transform="translate(.2 2.7) scale(.94)" fill="url(#wgCloud)"/></symbol>
+  <symbol id="w-rain" viewBox="0 0 24 24"><g fill="url(#wgDrop)"><use href="#wDrop" transform="translate(7.5 17.2) rotate(14)"/><use href="#wDrop" transform="translate(12.5 18.5) rotate(14)"/><use href="#wDrop" transform="translate(17.3 17.2) rotate(14)"/></g><use href="#wCloud" transform="translate(0 -2.9)" fill="url(#wgGray)"/></symbol>
+  <symbol id="w-snow" viewBox="0 0 24 24"><use href="#wCloud" transform="translate(0 -2.9)" fill="url(#wgCloud)"/><g stroke="#a9deff" stroke-width="1" stroke-linecap="round"><use href="#wFlake" x="6.7" y="19.5"/><use href="#wFlake" x="12" y="21.3"/><use href="#wFlake" x="17.3" y="19.5"/></g></symbol>
+  <symbol id="w-storm" viewBox="0 0 24 24"><g fill="url(#wgDrop)"><use href="#wDrop" transform="translate(6.8 17.2) rotate(14)"/><use href="#wDrop" transform="translate(18 17.2) rotate(14)"/></g><use href="#wCloud" transform="translate(0 -2.9)" fill="url(#wgDark)"/><path d="M13.7 11.2 8.9 17.6h3.2l-1.3 5.2 5.3-7h-3.3z" fill="url(#wgBolt)"/></symbol>
+  <symbol id="w-fog" viewBox="0 0 24 24"><use href="#wCloud" transform="translate(1 -2.7) scale(.92)" fill="url(#wgGray)"/><path d="M3.5 17.3h13M19.5 17.3h1M6.5 20.7h1M10.5 20.7h9" stroke="#c9d6e8" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+<script src="ics.js"></script>
 <script>
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
 const host = window.chrome?.webview, send = (t, o) => host?.postMessage(JSON.stringify({ t, ...o }));
 // Durum: programda ana programdan gelir, tarayıcıda yalnız burada yaşar
-const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', autostart: false, isolated: false, version: '', update: {}, sync: {} };
-let themes, ui, al, names, pets, effects, theme, areaTimer, sent = 0, tab, sec, cfg = false, notes = '';
+const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {} };
+let themes, ui, al, names, pets, effects, theme, areaTimer, sent = 0, sentW = 0, tab, sec, cfg = false, notes = '';
 
 const nameOf = t => names[t.id]?.name || t.name;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
@@ -274,12 +376,39 @@ function size() {
   const open = $('isle').classList.contains('open'), from = open ? $('panel') : $('pill');
   $('isle').style.width = from.offsetWidth + 'px';
   $('isle').style.height = from.offsetHeight + 'px';
+  document.documentElement.style.setProperty('--pw', $('pill').offsetWidth + 'px');
   if (!host) return;
   // Büyürken alan önce, küçülürken animasyon bitince değişir: şekil yarıda kesilmez
-  const o = { open: +open, w: from.offsetWidth, h: from.offsetHeight }, tell = () => { sent = o.h; send('area', o); };
+  const up = $('isle').classList.contains('up'), line = $('edge');
+  const o = { open: +open, w: (up ? line : from).offsetWidth, h: (up ? line : from).offsetHeight, tuck: +up, pill: $('pill').offsetWidth, side: budsWidth() }, wide = o.w + o.side, tell = () => { sent = o.h; sentW = wide; send('area', o); };
   clearTimeout(areaTimer);
-  if (open && o.h >= sent) tell(); else areaTimer = setTimeout(tell, open ? 480 : 350);
+  if (o.h > sent || o.h === sent && (open || wide >= sentW)) tell(); else areaTimer = setTimeout(tell, open ? 480 : 350);
 }
+
+/* ---------- Saklanma: covered ana programdan gelir, peek (indi) fareden, biten sayaçtan ya da kapanan menüden ---------- */
+let covered = false, peek = false, over = false, peekTimer;
+function settle() {
+  const open = $('isle').classList.contains('open'), up = covered && !peek && !open;
+  $('isle').classList.toggle('up', up);
+  $('edge').classList.toggle('on', up);
+  $('edge').classList.toggle('hot', TM.done || claudeIs('ask'));
+  $('pill').inert = $('buds').inert = up || open;
+  size();
+}
+function setPeek(on, ms, stay = 5000) {
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => {
+    if (peek !== on) { peek = on; settle(); }
+    if (on && !over) setPeek(false, stay);              // fare üstünde değil: haber verildi ya da dokunuldu
+  }, ms);
+}
+for (const el of [$('edge'), $('isle'), $('buds')]) {
+  // pointermove da dinlenir: menü kapanınca over düşer, fare ise hâlâ adanın içinde olabilir
+  for (const ev of ['pointerenter', 'pointermove']) el.addEventListener(ev, () => { if (!over) { over = true; if (covered) setPeek(true, peek ? 0 : 150); } });
+  el.addEventListener('pointerleave', e => { over = false; if (covered) setPeek(false, e.pointerType === 'touch' ? 5000 : 600); });
+}
+$('edge').addEventListener('click', () => { if (covered) setPeek(true, 0); });
+
 const card = (id, name, thumb, pet) => `<button type="button" class="card${pet ? ' pet' : ''}" data-id="${id}" title="${esc(name)}"><span class="thumb"${thumb ? ` style="background:${esc(thumb)}"` : ''}></span><span class="name">${esc(name)}</span></button>`;
 const sw = (id, on, off) => `<button type="button" class="sw" role="switch" id="${id}" aria-checked="${!!on}" aria-labelledby="${id}L"${off ? ' disabled' : ''}></button>`;
 function render() {
@@ -304,6 +433,9 @@ function mark() {
 }
 function go(next) {                                   // bölüm: M'deki bir anahtar
   sec = next; cfg = sec === 'gear'; closePops();
+  wxEdit = calEdit = false;
+  if (sec === 'claude' && host) send('claudeSeen');
+  if (sec === 'weather' && !wx && host && !localStorage.getItem('noLocate')) act.locate();
   if (!cfg) notes = '';
   localStorage.setItem('sec', sec);
   $('ttl').textContent = M[sec][0]();
@@ -418,12 +550,28 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   snow:'M7 14.5a4.3 4.3 0 0 1-.3-8.5A6 6 0 0 1 18 7.6a3.5 3.5 0 0 1-.5 6.9M8.5 18.5v.1M12 17.5v.1M15.5 18.5v.1M10.2 21v.1M13.8 21v.1',
   storm:'M7 14.5a4.3 4.3 0 0 1-.3-8.5A6 6 0 0 1 18 7.6a3.5 3.5 0 0 1-.5 6.9M13 12l-3 4.5h4L11 21',
   fog:'M7 12.5a4 4 0 0 1-.2-7.9A5.5 5.5 0 0 1 17 6.5a3 3 0 0 1 .5 6M4 16h16M6.5 19.5h11',
+  claude:'M12 12L13.4 4.1M12 12L18.2 5.2M12 12L19.7 10.0M12 12L20.8 14.8M12 12L17.1 18.2M12 12L13.1 21.1M12 12L8.5 19.2M12 12L4.1 16.8M12 12L4.0 11.8M12 12L4.4 6.8M12 12L8.9 4.6',
+  files:'M4 13.5l2.300-7.200A1.800 1.800 0 0 1 8 5h8a1.800 1.800 0 0 1 1.700 1.300L20 13.500V18a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18zM4 13.500h4.500l1.200 2.500h4.600l1.200-2.500H20',
+  file:'M6.500 3H14l4 4v14H6.500zM13.500 3v4.500H18',
+  folder:'M3.500 18V6.500A1.500 1.500 0 0 1 5 5h4.500l2 2.500H19A1.500 1.500 0 0 1 20.500 9v9a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 18z',
+  down:'M12 4v11M7 10.500l5 5 5-5M5 20h14',
+  ok:'M5 12.500l4.500 4.500L19 7.500',
+  x:'M6 6l12 12M18 6L6 18',
+  bolt:'M13.500 2.500L5.500 13.500h5L9.500 21.500l8.500-11.500h-5.500z',
+  pc:'M5.500 5h13v10h-13zM2.500 19h19',
+  head:'M4 15v-3a8 8 0 0 1 16 0v3M3.500 15.500a1.500 1.500 0 0 1 3 0v4a1.500 1.500 0 0 1-3 0zM17.500 15.500a1.500 1.500 0 0 1 3 0v4a1.500 1.500 0 0 1-3 0z',
+  mouse:'M12 2.500a6 6 0 0 1 6 6v7a6 6 0 0 1-12 0v-7a6 6 0 0 1 6-6zM12 6.500v3.500',
+  keyboard:'M3 7h18v10H3zM6.500 10.500v.1M10 10.500v.1M13.500 10.500v.1M17 10.500v.1M8 14h8',
+  phone:'M8 2.500h8v19H8zM11 18.500h2',
+  pad:'M7.500 7h9a5 5 0 0 1 4.900 5.500l-.6 3.700a2.200 2.200 0 0 1-3.900.8L15.500 15h-7l-1.400 2a2.200 2.200 0 0 1-3.900-.8l-.6-3.700A5 5 0 0 1 7.500 7zM8 9.500v3M6.500 11h3M16 11v.1',
+  other:'M7 7.500l10 9L12 21V3l5 4.500-10 9',
   left:'M15 5l-7 7 7 7',
   right:'M9 5l7 7-7 7'};
+const wi = k => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><use href="#w-${k}"/></svg>`;   // renkli hava simgesi
 const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null };   // Feeds.cs'ten gelen son iletiler
+const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, ics: { state: 'none' } };   // ana programdan gelen son iletiler
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-let hide = stored('hide', []), calOff = 0, wx = stored('wx', null), wxEdit = false, wxNote = '', copied = -1;
+let hide = stored('hide', []), calOff = 0, wx = stored('wx', null), wxEdit = false, wxNote = '', locating = false, copied = -1, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
 const TM = Object.assign({ total: 1500, left: 1500, end: 0, run: false, done: false }, stored('timer', {}));   // end: bitiş anı (ms); program kapanıp açılsa da sürer
 const open_ = () => $('isle').classList.contains('open');
 const date = (o, d = new Date()) => d.toLocaleDateString(lang, o), clock = () => new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
@@ -446,9 +594,11 @@ const M = {
   music: [() => t('secMusic'), () => {
     const m = D.media, b = (a, k, icon, cls = '') => `<button type="button" class="${cls}" data-a="media:${a}" title="${esc(k)}" aria-label="${esc(k)}">${icon}</button>`;
     if (!m.title) return none(t('musicNone'), t('musicNoneNote'));
-    return `<div class="mus"><div class="cov"${bgOf(m.cover)}>${m.cover ? '' : ic('music')}</div><div><div class="src">${esc(m.app)}</div><h2>${esc(m.title)}</h2><p class="ell">${esc(m.artist)}</p>`
+    const whose = t('ctrlVolume') + ': ' + (m.volId ? m.app : t('volMaster'));
+    const volume = m.vol == null ? '' : `<div class="v" title="${esc(whose)}">${ic('vol')}${slider(m.volId ? 'app:' + m.volId : 'master', m.vol, whose)}<span class="num">${t('pct', { n: m.vol })}</span></div>`;
+    return `<div class="mus"><div class="cov"${bgOf(m.cover)}>${m.cover ? '' : ic('music')}</div><div><div class="src"><span class="ell">${esc(m.app)}</span>${bars(5)}</div><h2>${esc(m.title)}</h2><p class="ell">${esc(m.artist)}</p>`
       + (m.dur > 0 ? slider('seek', songPos() / m.dur * 100, t('musicSeek')) + `<div class="time num" id="songTime">${songTime()}</div>` : '')
-      + `<div class="ctl">${b('prev', t('musicPrev'), solid('M6 5h2.2v14H6zM19 5v14L9 12z'))}${b('play', m.playing ? t('musicPause') : t('musicPlay'), solid(m.playing ? 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z' : 'M7 4.5v15l13-7.5z'), 'big')}${b('next', t('musicNext'), solid('M15.8 5H18v14h-2.2zM5 5v14l10-7z'))}${bars(12)}</div></div></div>`;
+      + `<div class="ctl">${b('prev', t('musicPrev'), solid('M6 5h2.2v14H6zM19 5v14L9 12z'))}${b('play', m.playing ? t('musicPause') : t('musicPlay'), solid(m.playing ? 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z' : 'M7 4.5v15l13-7.5z'), 'big')}${b('next', t('musicNext'), solid('M15.8 5H18v14h-2.2zM5 5v14l10-7z'))}${volume}</div></div></div>`;
   }],
   ctrl: [() => t('secCtrl'), () => {
     const c = D.ctrl;
@@ -463,34 +613,53 @@ const M = {
     const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + calOff, 1), start = lang === 'tr' ? 1 : 0, lead = (first.getDay() - start + 7) % 7;
     const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), cell = i => new Date(first.getFullYear(), first.getMonth(), i - lead + 1);
     const nav = (a, k, icon) => `<button type="button" class="round" data-a="${a}" title="${esc(k)}" aria-label="${esc(k)}">${ic(icon)}</button>`;
-    return `<div class="g two" style="grid-template-columns:1fr 1.7fr;gap:26px"><div style="align-self:center"><small style="font-size:15px">${esc(date({ weekday: 'long' }))}</small><div class="big1 num">${now.getDate()}</div><b style="font-size:16px;margin-top:6px">${esc(date({ month: 'long', year: 'numeric' }))}</b>${calOff ? `<div style="margin-top:14px">${btnA('cal:0', t('calToday'))}</div>` : ''}</div>`
+    return `<div class="g two" style="grid-template-columns:1fr 1.7fr;gap:26px"><div style="align-self:center"><small style="font-size:15px">${esc(date({ weekday: 'long' }))}</small><div class="big1 num">${now.getDate()}</div><b style="font-size:16px;margin-top:6px">${esc(date({ month: 'long', year: 'numeric' }))}</b>${calOff ? `<div style="margin-top:14px">${btnA('cal:0', t('calToday'))}</div>` : ''}${agenda()}</div>`
       + `<div><div class="r" style="margin-bottom:8px"><b class="sp">${esc(date({ month: 'long', year: 'numeric' }, first))}</b>${nav('cal:-1', t('calPrev'), 'left')}${nav('cal:1', t('calNext'), 'right')}</div><div class="cal num">`
       + Array.from({ length: 7 }, (_, i) => `<span class="h">${esc(date({ weekday: 'short' }, new Date(2024, 0, 7 + start + i)))}</span>`).join('')
-      + Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => { const d = cell(i); return `<span class="${d.getMonth() !== first.getMonth() ? 'o' : d.toDateString() === now.toDateString() ? 't' : ''}">${d.getDate()}</span>`; }).join('') + '</div></div></div>';
+      + Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => { const d = cell(i); return `<span class="${d.getMonth() !== first.getMonth() ? 'o' : d.toDateString() === now.toDateString() ? 't' : ''}">${d.getDate()}</span>`; }).join('') + '</div></div></div>' + calForm();
   }],
   time: [() => t('secTime'), () => `<div class="g two" style="align-items:center"><div class="ring num" id="ring" style="--v:${TM.left / TM.total * 100}%">${mmss(TM.left)}</div><div><b style="font-size:20px">${esc(t('timeFocus'))}</b><small>${esc(t('timeNote'))}</small>`
     + `<div class="r" style="margin:16px 0 14px">${btnA('run', TM.run ? t('musicPause') : t('timeStart'), 'hot')}${btnA('reset', t('timeReset'))}</div><div class="seg">${[5, 10, 25, 50].map(n => btnA('min:' + n, t('timeMin', { n }), TM.total === n * 60 ? 'on' : '')).join('')}</div></div></div>`],
   weather: [() => t('secWeather'), () => {
-    if (!wx || wxEdit) return `<form id="wxForm"><div class="r"><input class="field" id="wxCity" maxlength="60" autocomplete="off" placeholder="${esc(t('wxCity'))}" aria-label="${esc(t('wxCity'))}"><button class="btn hot" style="height:36px">${esc(t('wxFind'))}</button></div><small style="margin:10px 2px 0" role="status">${esc(wxNote || t('wxNote'))}</small></form>`;
-    const w = wx.now, head = `<div class="r"><div class="sp"><small style="font-size:14px">${esc(wx.city)}</small>`, change = btnA('wxEdit', t('wxChange'));
-    if (!w) return head + `<b>${esc(wxNote || t('updateChecking'))}</b></div>${change}</div>`;
-    return head + `<div class="r"><div class="big1 num">${w.temp}°</div><div><b>${esc(wxText(w.icon))}</b><small>${esc(t('wxRange', w))}</small></div></div></div>${change}</div>`
-      + `<div class="c hr num" style="margin-top:18px">${wx.hours.map((h, i) => `<div><small>${i ? h.at : esc(t('wxNow'))}</small>${ic(h.icon)}<b>${h.temp}°</b></div>`).join('')}</div><small style="margin:9px 2px 0">Open-Meteo</small>`;
+    if (!wx || wxEdit) return `<form id="wxForm"><div class="r"><input class="field" id="wxCity" maxlength="60" autocomplete="off" placeholder="${esc(t('wxCity'))}" aria-label="${esc(t('wxCity'))}"><button class="btn hot" style="height:36px">${esc(t('wxFind'))}</button>${host ? btnA('locate', t('wxLocate')).replace('class', 'style="height:36px" class') : ''}</div><small style="margin:10px 2px 0;color:#fff" role="status">${esc(locating ? t('wxLocating') : wxNote)}</small><small style="margin:4px 2px 0">${esc(t('wxNote'))}</small></form>`;
+    const w = wx.now, city = wx.city || t('wxHere'), head = `<div class="r" style="margin-bottom:10px"><b class="ell" style="font-size:18px;font-weight:700" title="${esc(city)}">${esc(city)}</b>${btnA('wxEdit', t('wxChange'))}</div>`;
+    if (!w) return head + `<b>${esc(wxNote || t('updateChecking'))}</b>`;
+    return head + `<div class="r">${wi(w.icon).replace('class', 'style="width:62px;height:62px" class')}<div class="big1 num">${w.temp}°</div><div><b>${esc(wxText(w.icon))}</b><small>${esc(t('wxRange', w))}</small></div></div>`
+      + `<div class="c hr num" style="margin-top:18px">${wx.hours.map((h, i) => `<div><small>${i ? h.at : esc(t('wxNow'))}</small>${wi(h.icon)}<b>${h.temp}°</b></div>`).join('')}</div><small style="margin:9px 2px 0">Open-Meteo</small>`;
   }],
   clip: [() => t('secClip'), () => !D.clip?.items.length ? none(t('clipNone')) : `<div class="r" style="margin-bottom:10px"><small class="sp" role="status">${esc(copied >= 0 ? t('clipDone') : t('clipNote'))}</small>${btnA('clipClear', t('clipClear'))}</div><div class="pin">${D.clip.items.map((x, i) => `<button type="button" class="c" data-a="clip:${i}"><span>${esc(x.trim().slice(0, 300))}</span></button>`).join('')}</div>`],
+  files: [() => t('secFiles'), () => {
+    const list = D.shelf.items, go = D.dl.items.map(d => `<div><span style="color:var(--accent)">${ic('down')}</span><span class="sp"><b class="ell">${esc(d.name || t('dlNow'))}</b></span><small class="num">${esc(t('dlSize', { n: d.mb.toLocaleString(lang) }))}</small></div>`).join('');
+    if (!list.length && !go) return none(t('filesNone'), t('filesNote'));
+    const tool = (a, k, icon) => `<button type="button" data-a="${a}" title="${esc(k)}" aria-label="${esc(k)}">${ic(icon)}</button>`;
+    return (go && `<div class="c rows" style="margin-bottom:12px">${go}</div>`) + (list.length ? `<div class="r" style="margin-bottom:10px"><small class="sp">${esc(t('filesNote'))}</small>${btnA('shelfClear', t('clipClear'))}</div><div class="files">` + list.map(f =>
+      `<div class="file"><button type="button" data-a="shelfOpen:${f.id}" data-file="${f.id}" title="${esc(f.name)}"><span class="pic">${f.thumb ? `<img src="${f.thumb}" alt=""${f.thumb.startsWith('data:image/png') ? ' class="small"' : ''}>` : ic(f.dir ? 'folder' : 'file')}</span><b class="ell">${esc(f.name)}</b></button><span class="do">${tool('shelfShow:' + f.id, t('filesShow'), 'folder')}${tool('shelfDel:' + f.id, t('filesDel'), 'x')}</span></div>`).join('') + '</div>' : '');
+  }],
+  claude: [() => 'Claude', () => {
+    const c = D.claude, err = c.error ? `<small role="status" style="margin:0 2px 10px;color:#ffb27a">${esc(t(c.error === 'port' ? 'clPort' : 'clSettings'))}</small>` : '';
+    if (!c.on) return err + `<div class="none"><b>${esc(t('clOff'))}</b><small style="margin:6px auto 14px;max-width:430px">${esc(t('clOffNote'))}</small>${btnA('claudeLink:1', t('clLink'), 'hot')}</div>`;
+    const row = s => { const [k, color] = { run: ['clRun', '#f0a183'], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state]; return `<div><span class="sp"><b class="ell">${esc(s.name || 'Claude')}</b><small class="ell">${esc([s.state === 'done' && ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(k))}</span></div>`; };
+    return err + (c.items.length ? `<div class="c rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t('clNoneNote'))) + `<div class="r" style="margin-top:12px"><small class="sp">${esc(t('clLocal'))}</small>${btnA('claudeLink:0', t('clUnlink'))}</div>`;
+  }],
   sys: [() => t('secSys'), () => {
     const s = D.sys, box = (name, v, note) => `<div class="c"><div class="r"><b class="sp">${esc(name)}</b><b class="num" style="font-size:21px">${v < 0 ? '…' : t('pct', { n: v })}</b></div><small>${esc(note)}</small><div class="meter" style="--v:${Math.max(0, v)}%"></div></div>`;
     if (!s) return none('');
-    return `<div class="g two">${box(t('sysCpu'), s.cpu, t('sysCores', { n: s.cores }))}${box(t('sysRam'), s.ram, t('sysOf', { a: s.ramUsed.toLocaleString(lang), b: s.ramTotal }))}${box(t('sysDisk') + ' ' + s.diskName, s.disk, t('sysFree', { n: s.diskFree }))}`
-      + (s.battery == null ? `<div class="c"><b>${esc(t('sysUp'))}</b><b class="num" style="font-size:21px;margin-top:8px">${esc(t('sysUpTime', { h: s.upMin / 60 | 0, m: s.upMin % 60 }))}</b></div>` : box(t('sysBattery'), s.battery, s.charging ? t('sysCharging') : t('sysOnBattery'))) + '</div>';
+    const gear = D.batt.items.filter(d => d.kind !== 'pc');
+    return `<div class="g three">${box(t('sysCpu'), s.cpu, t('sysCores', { n: s.cores }))}${box(t('sysRam'), s.ram, t('sysOf', { a: s.ramUsed.toLocaleString(lang), b: s.ramTotal }))}`
+      + (s.battery == null ? `<div class="c"><b>${esc(t('sysUp'))}</b><b class="num" style="font-size:21px;margin-top:8px">${esc(t('sysUpTime', { h: s.upMin / 60 | 0, m: s.upMin % 60 }))}</b></div>` : box(t('sysBattery'), s.battery, s.charging ? t('sysCharging') : t('sysOnBattery'))) + '</div>'
+      + (s.disks.length ? `<div class="c g disks">${s.disks.map(d => `<b>${esc(t('sysDisk') + ' ' + d.name)}</b><div class="meter" style="--v:${d.used}%${d.used > 90 ? ';--accent:#ff9b5e' : ''}"></div><small class="num" title="${esc(t('sysOf', { a: (d.total - d.free).toLocaleString(lang), b: d.total.toLocaleString(lang) }))}">${esc(t('sysFree', { n: d.free.toLocaleString(lang) }))}</small><b class="num">${t('pct', { n: d.used })}</b>`).join('')}</div>` : '')
+      + (gear.length ? `<div class="c g disks batt">${gear.map(d => `<span class="r" title="${esc(d.name)}">${ic(d.kind)}<b class="ell">${esc(d.name || kindName(d.kind))}</b></span><div class="meter" style="--v:${d.pct}%${low(d) ? ';--accent:#ff9b5e' : ''}"></div><b class="num">${t('pct', { n: d.pct })}</b>`).join('')}</div>` : '');
   }],
   theme: [() => t('themes')],
   gear: [() => t('settings')],
 };
+// Bölümlerin sırası (gizliler de içinde): bilinmeyen anahtar atılır, sonradan eklenen bölüm varsayılan sıradaki komşusunun yanına girer
+let order = stored('order', []).filter(k => Object.hasOwn(M, k));
+Object.keys(M).forEach((k, i, all) => order.includes(k) || order.splice(i && order.indexOf(all[i - 1]) + 1, 0, k));
 
 // Yeni veri gelince: değişmediyse ya da bir kaydırıcı tutuluyorsa dokunulmaz, odak korunur
 function renderMod(force) {
-  if (!M[sec]?.[1] || !force && $('mod').querySelector('input:active, #wxCity')) return;
+  if (!M[sec]?.[1] || !force && $('mod').querySelector('input:active, #wxCity, #calUrl')) return;
   const html = M[sec][1]();
   if (!force && renderMod.last === html) return;
   renderMod.last = html;
@@ -503,10 +672,13 @@ function renderMod(force) {
 
 function drawPill() {
   const m = D.media, sep = '<i class="sep"></i>';
-  const html = TM.done ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
+  const now = Date.now(), dot = (list, c, k) => list?.length ? `<i class="dot ${c}" title="${esc(t(k, { app: list.join(', ') }))}"></i>` : '';
+  const html = (dropping ? `<span class="hot">${ic('files')}</span><span>${esc(t('filesDrop'))}</span>`
+    : hud.until > now ? `${ic(hud.k === 'vol' ? 'vol' : 'sun')}<span class="hud" style="--v:${hud.v}%${hud.k === 'vol' ? '' : ';--accent:#ffc94d'}"></span><span style="min-width:34px;text-align:right">${t('pct', { n: hud.v })}</span>`
+    : TM.done ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
     : TM.run ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeFocus'))}</span><span class="hot">${mmss(TM.left)}</span>`
-    : m.title && m.playing ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl">${esc(m.title)}</span>${bars(5)}`
-    : (wx?.now ? `${ic(wx.now.icon)}<span>${wx.now.temp}°</span>${sep}` : '') + `<span>${clock()}</span>${sep}<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>`;
+    : m.title && m.playing ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl"><span>${esc(m.title)}</span>${m.artist ? ` <span class="dim">${esc(m.artist)}</span>` : ''}</span>${bars(5)}`
+    : (wx?.now ? `${wi(wx.now.icon)}<span>${wx.now.temp}°</span>${sep}` : '') + `<span>${clock()}</span>${sep}<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>`) + dot(D.inUse.mic, 'mic', 'micOn') + dot(D.inUse.cam, 'cam', 'camOn');
   if (drawPill.last === html) return;
   drawPill.last = html;
   $('pill').innerHTML = html;
@@ -514,13 +686,123 @@ function drawPill() {
   if (!open_()) { const w = $('pill').offsetWidth; if (w !== drawPill.w) { drawPill.w = w; size(); } }
 }
 
+/* ---------- Yan adalar ---------- */
+let hud = { until: 0 }, dropping = false, dragging = false, fresh = null;
+const flash = {};                                      // yan ada → yazıyla geniş duracağı son an
+const kindName = k => ({ head: t('kind_head'), mouse: t('kind_mouse'), keyboard: t('kind_keyboard'), phone: t('kind_phone'), pad: t('kind_pad') })[k] || t('kind_other');
+const low = d => d.pct <= 15 && !d.charging, claudeIs = s => D.claude.items.some(x => x.state === s);
+const minutes = e => Math.ceil((e.start - Date.now()) / 6e4), nextUp = () => soon.find(e => !e.allDay && minutes(e) <= 10 && Date.now() < Math.min(e.end, e.start + 3e5));
+const announce = (k, ms) => { flash[k] = Date.now() + ms; if (covered && !open_()) setPeek(true, 0, ms); drawBuds(); setTimeout(drawBuds, ms + 50); };
+
+// Öncelik sırasıyla görünmesi gerekenler: {k, o: yuvarlağın içi, c: renk, p: halka %, spin, text, wide: hep geniş, n: sayı, sec, run: tıklayınca}
+function budList() {
+  const list = [], c = D.claude.items, ask = c.filter(x => x.state === 'ask'), run = c.filter(x => x.state === 'run'), done = c.filter(x => x.state === 'done' && !x.seen);
+  const mark = `<span style="color:#e58a64">${ic('claude')}</span>`, e = nextUp(), files = D.shelf.items.filter(f => f.kind === 'drop'), f = fresh?.until > Date.now() && D.shelf.items.find(f => f.id === fresh.id);
+  if (ask.length) list.push({ k: 'claude', o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'claude', cls: 'ask', title: ask.map(x => x.name).join(', ') });
+  if (e) list.push({ k: 'cal', o: esc(minutes(e) > 0 ? minutes(e) : '•'), c: 'var(--accent)', p: Math.max(0, Math.min(100, minutes(e) * 10)), text: [e.title, minutes(e) > 0 ? t('timeMin', { n: minutes(e) }) : t('wxNow')].filter(Boolean).join(' · '), sec: 'cal', wide: minutes(e) <= 1, run: e.link && (() => send('join', { v: e.link })) });
+  if (f) list.push({ k: 'fresh', o: f.thumb ? `<img src="${f.thumb}" alt="">` : ic('file'), c: '#5fd38a', p: 100, text: f.kind === 'shot' ? t('shotNew') : f.name, wide: true, sec: 'files' });
+  for (const d of [...D.batt.items].sort((a, b) => low(b) - low(a))) if (flash['b' + d.id] > Date.now() || low(d)) list.push({ k: 'b' + d.id, o: ic(d.charging ? 'bolt' : d.kind), c: low(d) ? '#ff9b5e' : '#5fd38a', p: d.pct, text: (d.kind === 'pc' ? '' : (d.name || kindName(d.kind)) + ' ') + t('pct', { n: d.pct }), sec: 'sys' });
+  if (!ask.length && run.length) list.push({ k: 'claude', o: mark, c: '#e58a64', p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'claude', title: run.map(x => x.name).join(', ') });
+  if (D.dl.items.length) list.push({ k: 'dl', o: ic('down'), c: '#6fb5ff', p: 28, spin: true, text: D.dl.items[0].name || t('dlNow'), n: D.dl.items.length > 1 ? D.dl.items.length : 0, sec: 'files', title: D.dl.items.map(d => t('dlSize', { n: d.mb.toLocaleString(lang) })).join(', ') });
+  if (!ask.length && !run.length && done.length) list.push({ k: 'claude', o: `<span style="color:#5fd38a">${ic('ok')}</span>`, c: '#5fd38a', p: 100, text: t('clDone') + (done[0].name ? ' · ' + done[0].name : ''), sec: 'claude', title: done.map(x => x.name).join(', ') });
+  if (files.length && !f) list.push({ k: 'files', o: ic('files'), c: '#6fb5ff', p: 100, text: '', n: files.length, sec: 'files' });
+  return list.filter(b => !hide.includes(b.sec)).slice(0, 2);
+}
+const live = () => [...$('buds').children].filter(b => !b.classList.contains('off'));
+const budsWidth = () => live().reduce((w, b) => w + 6 + parseFloat(b.style.width || 34), 0);
+function drawBuds() {
+  const list = budList(), was = budsWidth(), room = innerWidth / 2 - $('pill').offsetWidth / 2 - 20;   // pencerenin kenarına sığsın
+  for (const el of live()) if (!list.some(b => b.k === el.dataset.k)) { el.classList.add('off'); el.inert = true; setTimeout(() => el.remove(), 250); }
+  const isWide = b => b.text && (b.wide || flash[b.k] > Date.now()), widest = list.find(isWide);   // aynı anda biri yazıyla genişler
+  list.forEach((b, i) => {
+    let el = live().find(x => x.dataset.k === b.k);
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button'; el.dataset.k = b.k; el.className = 'bud';
+      $('buds').append(el);
+    }
+    const wide = b === widest, max = Math.min(170, room - (list.length - 1) * 40 - 45);
+    const html = `<span class="in"><span class="o${b.spin ? ' turn' : ''}" style="--c:${b.c};--p:${b.p}%">${b.o}${b.n ? `<em>${b.n}</em>` : ''}</span>${wide ? `<span class="tx" style="max-width:${max}px${b.hot ? ';color:' + b.hot : ''}">${esc(b.text)}</span>` : ''}</span>`;
+    el.onclick = () => b.run ? b.run() : (setOpen(true), go(b.sec));
+    el.style.order = i;
+    el.classList.toggle('ask', b.cls === 'ask');
+    el.title = [b.text, b.title].filter(Boolean).join(': ');
+    el.setAttribute('aria-label', el.title || M[b.sec][0]());
+    if (el.html !== html) { el.html = html; el.innerHTML = html; el.style.width = el.firstChild.offsetWidth + 'px'; }
+  });
+  if (budsWidth() !== was) size();
+}
+
+// Yeni gelen ileti neyi haber veriyor? Sayfa yeni açılmışken (old boş) eskiler haber sayılmaz
+function news(k, old) {
+  if (k === 'claude') for (const x of D.claude.items) {
+    const o = old.items.find(y => y.id === x.id);
+    if (old.on && x.state !== 'run' && x.state !== o?.state && !x.seen) announce('claude', x.state === 'ask' ? 8000 : 5000);
+  }
+  if (k === 'claude' && open_() && sec === 'claude' && D.claude.items.some(x => x.state === 'done' && !x.seen)) send('claudeSeen');
+  if (k === 'batt' && old.t) for (const d of D.batt.items) {
+    const o = old.items.find(y => y.id === d.id);
+    if (!o || d.charging && !o.charging || low(d) && !low(o)) announce('b' + d.id, 5000);
+  }
+  if (k === 'dl' && D.dl.items.length > old.items.length) announce('dl', 3000);
+  if (k === 'ics') { calBusy = false; if (D.ics.state === 'ok') calEdit = false; readCal(); if (open_() && sec === 'cal') renderMod(true); }
+}
+const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' }).format(m < 60 ? -m : -Math.round(m / 60), m < 60 ? 'minute' : 'hour'); };
+
+/* ---------- Takvim adresi ve yaklaşan etkinlikler ---------- */
+function readCal() {
+  agenda.at = Date.now();
+  try { soon = D.ics.text ? icsEvents(D.ics.text, Date.now() - 36e5, Date.now() + 7 * 864e5) : []; } catch { soon = []; }
+}
+function agenda() {
+  if (!host || calEdit) return '';
+  if (D.ics.state !== 'ok') return `<small style="margin:14px 0 10px">${esc(t('calOff'))}</small>${btnA('calEdit', t('calLink'))}`;
+  const when = e => {
+    const d = new Date(e.start), n = Math.max(0, Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5));
+    const day = n < 2 ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(n, 'day') : date({ weekday: 'long' }, d);
+    return day[0].toLocaleUpperCase(lang) + day.slice(1) + (e.allDay ? '' : ' ' + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
+  };
+  const rows = soon.filter(e => e.end > Date.now()).slice(0, 3).map(e => `<div><span class="sp"><b class="ell" title="${esc(e.title)}">${esc(e.title)}</b><small class="num">${esc(when(e))}</small></span>${e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : ''}</div>`).join('');
+  return `<div class="rows" style="margin:8px 0 6px">${rows || `<div><small>${esc(t('calNone'))}</small></div>`}</div>${btnA('calDrop', t('calUnlink'))}`;
+}
+const calForm = () => !calEdit ? '' : `<form id="calForm" style="margin-top:14px"><div class="r"><input class="field" id="calUrl" type="password" maxlength="2000" autocomplete="off" placeholder="${esc(t('calUrl'))}" aria-label="${esc(t('calUrl'))}"><button class="btn hot" style="height:36px"${calBusy ? ' disabled' : ''}>${esc(t(calBusy ? 'updateChecking' : 'calLink'))}</button></div><small role="status" style="margin:10px 2px 0;color:#fff">${esc(D.ics.state === 'bad' && !calBusy ? t('calBad') : '')}</small><small style="margin:4px 2px 0">${esc(t('calHelp'))}</small></form>`;
+agenda.at = 0;
+
+/* ---------- Dosya bırakma ve raftan sürükleme ---------- */
+const setDrop = on => { if (dropping !== on) { dropping = on; drawPill(); } };
+for (const n of ['dragenter', 'dragover']) document.addEventListener(n, e => {
+  if (!host || !e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();                                   // yoksa bırakılan dosya sayfanın yerine açılır
+  e.dataTransfer.dropEffect = dragging ? 'none' : 'copy';
+  if (dragging) return;
+  if (covered && !peek) setPeek(true, 0);
+  setDrop(true);
+});
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) setDrop(false); });
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  setDrop(false);
+  if (!dragging && e.dataTransfer.files.length) host?.postMessageWithAdditionalObjects?.(JSON.stringify({ t: 'drop' }), e.dataTransfer.files);
+});
+let grab = null;
+$('mod').addEventListener('pointerdown', e => { const f = e.target.closest('[data-file]'); if (f && !e.button) grab = { id: f.dataset.file, x: e.clientX, y: e.clientY }; });
+document.addEventListener('pointermove', e => {
+  if (!grab || Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 6) return;
+  dragging = true;                                      // Windows sürüklemeyi devralır; bırakınca dragEnd gelir
+  send('dragOut', { id: grab.id });
+  grab = null;
+});
+document.addEventListener('pointerup', () => { grab = null; });
+document.addEventListener('dragstart', e => e.preventDefault());
+
 function tick() {
   if (TM.run) {
     TM.left = Math.max(0, Math.ceil((TM.end - Date.now()) / 1000));
-    if (!TM.left) { TM.run = false; TM.done = !open_(); TM.left = TM.total; keepTimer(); chime(); if (sec === 'time' && !TM.done) renderMod(); }
+    if (!TM.left) { TM.run = false; TM.done = !open_(); TM.left = TM.total; keepTimer(); chime(); if (TM.done && covered) setPeek(true, 0); if (sec === 'time' && !TM.done) renderMod(); }
     if ($('ring') && !$('mod').hidden) { $('ring').textContent = mmss(TM.left); $('ring').style.setProperty('--v', TM.left / TM.total * 100 + '%'); }
   }
-  drawPill();
+  drawPill(); drawBuds();
+  if (D.ics.text && Date.now() - agenda.at > 18e5) readCal();
   const seek = $('mod').querySelector('[data-r="seek"]');
   if (open_() && sec === 'music' && seek && D.media.dur && !seek.matches(':active')) {
     seek.value = songPos() / D.media.dur * 100; seek.style.setProperty('--v', seek.value + '%'); $('songTime').innerHTML = songTime();
@@ -542,8 +824,8 @@ function chime() {
 }
 
 /* Hava: WMO hava kodu → simge */
-const wxIcon = (c, day) => c >= 95 ? 'storm' : c >= 85 || c >= 71 && c <= 77 ? 'snow' : c >= 51 ? 'rain' : c >= 45 ? 'fog' : c >= 2 ? 'cloud' : day ? 'sun' : 'moon';
-const wxText = k => ({ sun: t('wx_sun'), moon: t('wx_sun'), cloud: t('wx_cloud'), rain: t('wx_rain'), snow: t('wx_snow'), storm: t('wx_storm'), fog: t('wx_fog') })[k];
+const wxIcon = (c, day) => c >= 95 ? 'storm' : c >= 85 || c >= 71 && c <= 77 ? 'snow' : c >= 51 ? 'rain' : c >= 45 ? 'fog' : c >= 3 ? 'cloud' : c >= 1 ? day ? 'part' : 'partN' : day ? 'sun' : 'moon';
+const wxText = k => ({ sun: t('wx_sun'), moon: t('wx_sun'), part: t('wx_part'), partN: t('wx_part'), cloud: t('wx_cloud'), rain: t('wx_rain'), snow: t('wx_snow'), storm: t('wx_storm'), fog: t('wx_fog') })[k];
 const getJson = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw Error(r.status); return r.json(); };
 const wxDraw = () => { localStorage.setItem('wx', JSON.stringify(wx)); drawPill(); if (open_() && sec === 'weather') renderMod(); };
 async function loadWeather() {
@@ -566,8 +848,27 @@ async function loadWeather() {
   mine.good = Date.now();
   wxDraw();
 }
+const wxSay = s => { wxNote = s; if ($('wxForm')) { $('wxForm').querySelector('small').textContent = s; size(); } };
+// Ana program konumu yolladı ya da alamadı. Bu arada seçilen şehir kazanır; yazılmakta olan formun yerine geçilmez
+async function located(m) {
+  if (!locating) return;
+  if (m.fail) { locating = false; localStorage.setItem('noLocate', 1); return wxSay(t('wxNoPlace')); }
+  const p = await getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${m.lat}&longitude=${m.lon}&localityLanguage=${lang}`).catch(() => ({}));
+  if (!locating) return;
+  locating = wxEdit = false;
+  wx = { city: p.city || p.locality || p.principalSubdivision || '', lat: m.lat, lon: m.lon };
+  loadWeather();
+  const f = $('wxCity');
+  if (f && (f.value || f === document.activeElement)) wxSay('');
+  else if (sec === 'weather') renderMod(true);
+}
 $('mod').addEventListener('submit', async e => {
   e.preventDefault();
+  if (e.target.id === 'calForm') {
+    const v = $('calUrl').value.trim();
+    if (v) { calBusy = true; D.ics.state = ''; send('calUrl', { v }); renderMod(true); }
+    return;
+  }
   const name = $('wxCity').value.trim();
   if (!name) return;
   let hit;
@@ -575,8 +876,8 @@ $('mod').addEventListener('submit', async e => {
     hit = (await getJson('https://geocoding-api.open-meteo.com/v1/search?count=1&language=' + lang + '&name=' + encodeURIComponent(name))).results?.[0];
     wxNote = hit ? '' : t('wxNoCity');
   } catch { wxNote = t('wxFail'); }
-  if (hit) { wx = { city: hit.name, lat: +hit.latitude.toFixed(2), lon: +hit.longitude.toFixed(2) }; wxEdit = false; loadWeather(); }
-  else if ($('wxForm')) { $('wxForm').querySelector('small').textContent = wxNote; return; }
+  if (hit) { locating = false; wx = { city: hit.name, lat: +hit.latitude.toFixed(2), lon: +hit.longitude.toFixed(2) }; wxEdit = false; loadWeather(); }
+  else if ($('wxForm')) return wxSay(wxNote);
   if (sec === 'weather') renderMod(true);
 });
 
@@ -588,18 +889,28 @@ const act = {
   run: () => { TM.run = !TM.run; TM.done = false; if (TM.run) TM.end = Date.now() + TM.left * 1000; keepTimer(); },
   reset: () => { TM.run = TM.done = false; TM.left = TM.total; keepTimer(); },
   min: n => { TM.total = n * 60; act.reset(); act.run(); },
-  wxEdit: () => { wxEdit = true; },
+  wxEdit: () => { wxEdit = true; wxNote = ''; },
+  locate: () => { wxEdit = true; if (!locating) { locating = true; send('locate'); } },
   clip: i => { copied = +i; send('clip', { v: D.clip.items[i] }); setTimeout(() => { copied = -1; if (open_() && sec === 'clip') renderMod(); }, 1500); },
+  shelfOpen: id => { if (!dragging) send('shelfOpen', { id }); },
+  shelfShow: id => send('shelfShow', { id }),
+  shelfDel: id => { D.shelf.items = D.shelf.items.filter(f => f.id !== id); send('shelfDel', { id }); drawBuds(); },
+  shelfClear: () => { D.shelf.items = []; send('shelfClear'); drawBuds(); },
+  claudeLink: v => send('claudeLink', { v: +v }),
+  calEdit: () => { calEdit = true; },
+  calDrop: () => { soon = []; send('calUrl', { v: '' }); drawBuds(); },
+  join: v => send('join', { v }),
   clipClear: () => { D.clip.items = []; send('clipClear'); },
 };
 $('mod').addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (!a) return;
-  const [k, v] = a.split(':');
+  const i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? undefined : a.slice(i + 1);
   act[k](v);
   if (!open_()) return;
   renderMod(true); drawPill();
   if (k === 'wxEdit') $('wxCity').focus();
+  if (k === 'calEdit') $('calUrl').focus();
 });
 $('mod').addEventListener('input', e => {
   const r = e.target;
@@ -608,7 +919,8 @@ $('mod').addEventListener('input', e => {
   r.style.setProperty('--v', v + '%');
   if (k === 'seek') return void ($('songTime').firstChild.textContent = mmss(Math.round(v / 100 * D.media.dur)));   // bırakınca gönderilir (change)
   r.nextElementSibling.textContent = t('pct', { n: v });
-  if (k === 'app') { D.vol.apps.find(a => a.id === id).vol = v; return send('appVol', { id, v }); }
+  if (sec === 'music') D.media.vol = v;
+  if (k === 'app') { const a = D.vol?.apps.find(a => a.id === id); if (a) a.vol = v; return send('appVol', { id, v }); }
   if (k === 'vol') { S.vol = v; if (!host) document.querySelectorAll('.wall.on').forEach(applyTo); }
   else { if (D.vol && k === 'master') D.vol.master = v; D.ctrl[k === 'master' ? 'vol' : k] = v; }
   send(k, { v });
@@ -627,7 +939,7 @@ const FLAGS = {
 };
 function renderCfg() {
   const u = S.update, y = S.sync, busy = u.status === 'installing', checking = u.status === 'checking', failed = u.status === 'error' && !!u.version, offer = u.status === 'available';
-  const row = (title, note, rest) => `<div class="row"><span class="txt"${rest.includes('autoL') ? ' id="autoL"' : ''}>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}</span>${rest}</div>`;
+  const row = (title, note, rest) => `<div class="row"><span class="txt"${rest.includes('labelledby') ? ` id="${/labelledby="(\w+)"/.exec(rest)[1]}"` : ''}>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}</span>${rest}</div>`;
   const btn = (id, label, cls = '', off = false) => `<button type="button" class="btn ${cls}" id="${id}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
   const upNote = busy ? t('updateInstalling') : failed ? t({ local: 'updateFailedLocal', net: 'updateFailedNet' }[u.error] || 'updateFailed') : offer ? t('updateVersion', u)
     : u.status === 'error' ? t('updateCheckFailedTitle') : u.status === 'latest' ? t('updateLatest', { version: S.version }) : S.version && t('versionLabel', { version: S.version });
@@ -638,7 +950,8 @@ function renderCfg() {
       : row(t('syncTitle'), y.status === 'error' || y.error ? t('syncSignInFail') : '', btn('syncSignIn', t(y.status === 'signing_in' ? 'syncWaiting' : 'syncSignIn'), '', y.status === 'signing_in')))
     + row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
     + row(t('autostart'), '', sw('auto', S.autostart, S.isolated))
-    + row(t('islandSections'), t('islandSectionsNote'), '') + `<div class="chips">${Object.keys(M).filter(k => k !== 'gear').map(k => `<button type="button" class="chip" id="sec-${k}" data-hide="${k}" aria-pressed="${!hide.includes(k)}">${esc(M[k][0]())}</button>`).join('')}</div>`
+    + row(t('tuck'), t('tuckNote'), sw('tuck', S.tuck))
+    + row(t('islandSections'), t('islandSectionsNote'), '') + `<div class="chips">${order.filter(k => k !== 'gear').map(k => `<button type="button" class="chip" id="sec-${k}" data-hide="${k}" aria-pressed="${!hide.includes(k)}">${esc(M[k][0]())}</button>`).join('')}</div>`
     + `<div id="up" class="${offer || busy ? 'new' : u.status === 'error' ? 'bad' : ''}"><div class="main"><span class="orb${checking ? ' spin' : ''}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span class="txt" role="status">${esc(t(offer ? 'updateAvailable' : 'update'))}<small>${esc(upNote)}</small></span>${btn('upd', upText, 'hot', busy || checking)}</div>`
     + (busy ? '<div class="bar"></div>' : '')
     + `<button type="button" id="hist" aria-expanded="${!!notes}">${esc(t('whatsNewHistoryTitle'))}<svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${notes}</div>`;
@@ -663,29 +976,32 @@ $('cfg').addEventListener('click', e => {
     hide = hide.includes(k) ? hide.filter(x => x !== k) : [...hide, k];
     localStorage.setItem('hide', JSON.stringify(hide));
     $('nav').querySelector(`[data-sec="${k}"]`).hidden = hide.includes(k);
+    drawBuds();
     if (k === 'clip') keepClips();
     renderCfg();
   }
   else if (b.id === 'hist') toggleNotes();
   else if (b.id === 'auto') { S.autostart = !S.autostart; renderCfg(); send('pref', { key: 'autostart', v: +S.autostart }); }
+  else if (b.id === 'tuck') { S.tuck = !S.tuck; renderCfg(); send('tuck', { v: +S.tuck }); }
   else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
   else send(b.id);
 });
 
 function setOpen(on) {
   if (on === $('isle').classList.contains('open')) return;
-  closePops();
+  closePops(); endEdit();
   if (on) {
     tab ??= isPixel(theme) ? 'pixel' : 'interactive';
-    const last = localStorage.getItem('sec'), first = TM.run || TM.done ? 'time' : M[last] && !hide.includes(last) ? last : ['theme', ...Object.keys(M)].find(k => !hide.includes(k));
+    const last = localStorage.getItem('sec'), first = TM.run || TM.done ? 'time' : D.media.title && D.media.playing && !hide.includes('music') ? 'music' : M[last] && !hide.includes(last) ? last : ['theme', ...Object.keys(M)].find(k => !hide.includes(k));
     if (TM.done) act.reset();
     go(first);
   } else { cfg = false; send('view', { v: '' }); }
   $('isle').classList.toggle('open', on);
   $('pill').setAttribute('aria-expanded', on);
-  $('pill').inert = on;
   $('panel').inert = !on;
-  size();
+  peek = covered;                                       // kapanan menü önce ada olur, sonra çekilir
+  settle();
+  if (!on && covered) { over = false; setPeek(false, 600); }
   if (!on) return $('pill').focus({ preventScroll: true });
   if (sec !== 'theme') return $('nav').querySelector('[aria-current="true"]').focus({ preventScroll: true });
   const at = $('grid').querySelector('.card[aria-pressed="true"]') || $('grid').querySelector('.card');
@@ -744,7 +1060,66 @@ $('tabs').addEventListener('click', e => {
   if (b?.dataset.tab) { tab = b.dataset.tab; go('theme'); $('tabs').querySelector(`[data-tab="${tab}"]`).focus({ preventScroll: true }); }
   else if (b) { closePops(); power(b.dataset.pw, !isOn(b.dataset.pw)); }
 });
-$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.sec); });
+$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !editing()) go(b.dataset.sec); });
+
+/* ---------- Simgelerin sırası: uzun basınca düzenleme kipi. Sürüklerken yalnız kaydırılırlar, sayfadaki yerleri bırakınca değişir (yoksa tutma kopar) ---------- */
+let hold = null, drag = null;                          // hold: {timer,x,y} uzun basış bekleniyor; drag: {b,id,x,all,slots,from,to}
+const editing = () => $('nav').classList.contains('edit'), shown = () => [...$('nav').children].filter(b => !b.hidden);
+function reorder(all) {                                // all: görünen düğmeler yeni sırasıyla; gizliler yerinde kalır
+  const mid = b => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };   // sallanırken orta nokta oynamaz
+  const was = all.map(mid), focus = document.activeElement, next = [...all];
+  order = order.map(k => hide.includes(k) ? k : next.shift().dataset.sec);
+  localStorage.setItem('order', JSON.stringify(order));
+  $('nav').append(...order.map(k => $('nav').querySelector(`[data-sec="${k}"]`)));
+  if ($('nav').contains(focus)) focus.focus({ preventScroll: true });
+  all.forEach(b => { b.style.transition = 'none'; b.style.translate = '0px'; });
+  const now = all.map(mid);
+  all.forEach((b, i) => { b.style.translate = was[i] - now[i] + 'px'; });
+  $('nav').offsetWidth;                                // eski yerler çizilsin ki yenisine kaysın
+  all.forEach(b => { b.style.transition = b.style.translate = ''; });
+  if (cfg) renderCfg();
+}
+function startDrag(b, e) {
+  const all = shown(), from = all.indexOf(b);
+  drag = { b, id: e.pointerId, x: e.clientX, all, slots: all.map(x => x.offsetLeft), from, to: from };
+  b.classList.add('drag');
+  b.setPointerCapture(e.pointerId);
+}
+function endDrag(save) {
+  clearTimeout(hold?.timer); hold = null;
+  if (!drag) return;
+  const { b, all, from, to } = drag;
+  drag = null;
+  b.classList.remove('drag');
+  if (!save || from === to) return all.forEach(x => { x.style.translate = ''; });
+  all.splice(to, 0, all.splice(from, 1)[0]);
+  reorder(all);
+}
+function endEdit() { endDrag(false); $('nav').classList.remove('edit'); }
+$('nav').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button');
+  if (!b || e.button || drag || hold) return;
+  if (editing()) return startDrag(b, e);
+  hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; closePops(); $('nav').classList.add('edit'); startDrag(b, e); }, 450) };
+});
+$('nav').addEventListener('pointermove', e => {
+  if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) endDrag(false);
+  if (!drag || e.pointerId !== drag.id) return;
+  const { b, all, slots, from } = drag, dx = Math.max(slots[0] - slots[from], Math.min(slots.at(-1) - slots[from], e.clientX - drag.x)), at = slots[from] + dx;
+  const to = drag.to = slots.reduce((best, s, i) => Math.abs(s - at) < Math.abs(slots[best] - at) ? i : best, from);
+  all.forEach((x, i) => { x.style.translate = x === b ? dx + 'px' : i > from && i <= to ? slots[i - 1] - slots[i] + 'px' : i < from && i >= to ? slots[i + 1] - slots[i] + 'px' : ''; });
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (hold || e.pointerId === drag?.id) endDrag(n === 'pointerup'); });
+$('nav').addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });   // dokunmatikte sıra kaymasın, simge sürüklensin
+$('nav').addEventListener('contextmenu', e => e.preventDefault());                                    // dokunmatikte uzun basış sağ tık sayılır
+$('nav').addEventListener('keydown', e => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key], all = shown(), i = all.indexOf(e.target.closest('button'));
+  if (!e.altKey || !step || i < 0) return;
+  e.preventDefault();                                  // Alt+Sol tarayıcıda "geri"dir
+  if (drag || !all[i + step]) return;
+  all.splice(i + step, 0, all.splice(i, 1)[0]);
+  reorder(all);
+});
 $('grid').addEventListener('click', e => {
   const id = e.target.closest('.card')?.dataset.id;
   if (!id) return;
@@ -758,10 +1133,11 @@ $('grid').addEventListener('click', e => {
 document.addEventListener('pointerdown', e => {
   document.documentElement.classList.remove('kbd');
   if (!$('isle').contains(e.target)) return setOpen(false);
+  if (!e.target.closest('#nav button')) endEdit();
   if (!e.target.closest('.pop')) closePops();
 });
 addEventListener('resize', size);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { const from = $('grid').querySelector(`[data-id="${coatFor}"]`); if (closePops()) from.focus({ preventScroll: true }); else setOpen(false); } else document.documentElement.classList.add('kbd'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (editing()) return endEdit(); const from = $('grid').querySelector(`[data-id="${coatFor}"]`); if (closePops()) from.focus({ preventScroll: true }); else setOpen(false); } else document.documentElement.classList.add('kbd'); });
 
 Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aura/i18n/${lang}.json`].map(json)).then(([reg, dict, pet, au]) => {
   document.documentElement.lang = lang;
@@ -771,7 +1147,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
   pets = listOf(pet, /^pet_[a-z]+$/); effects = listOf(au, /^effect_[a-z]+$/);
   document.querySelector('[data-tab="interactive"] span').textContent = t('tabInteractive');
   document.querySelector('[data-tab="pixel"] span').textContent = t('tabPixel');
-  $('nav').innerHTML = Object.keys(M).map(k => `<button type="button" data-sec="${k}" title="${esc(M[k][0]())}" aria-label="${esc(M[k][0]())}">${ic(k === 'weather' ? 'sun' : k)}</button>`).join('');
+  $('nav').innerHTML = order.map(k => `<button type="button" data-sec="${k}" title="${esc(M[k][0]())}" aria-label="${esc(M[k][0]())}">${ic(k === 'weather' ? 'sun' : k)}</button>`).join('');
   drawPill();
   setInterval(tick, 1000); loadWeather();
   document.querySelectorAll('[data-pw]').forEach(b => {
@@ -784,10 +1160,25 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
       const m = JSON.parse(e.data);
       if (m.t === 'open') return setOpen(!!m.v);
       if (m.t === 'area') return size();
+      if (m.t === 'tuck') { covered = !!m.v; peek = over; clearTimeout(peekTimer); return settle(); }
+      if (m.t === 'location') return located(m);
+      if (m.t === 'dragEnd') { setTimeout(() => { dragging = false; }, 50); return; }
+      if (m.t === 'hud') {
+        if (open_() || hide.includes(m.k === 'vol' ? 'vol' : 'ctrl')) return;
+        hud = { k: m.k, v: m.v, until: Date.now() + 2000 };
+        if (covered) setPeek(true, 0, 2000);
+        setTimeout(drawPill, 2050);
+        return drawPill();
+      }
+      if (m.t === 'fresh') { fresh = { id: m.id, until: Date.now() + (D.shelf.items.find(f => f.id === m.id)?.kind === 'drop' ? 2000 : 7000) }; return announce('fresh', fresh.until - Date.now()); }
       if (m.t in D) {
+        const old = D[m.t];
         D[m.t] = m;
+        news(m.t, old);
+        if (m.t === 'inUse') drawPill();
+        drawBuds();
         if (m.t === 'media') { m.got = Date.now(); document.documentElement.classList.toggle('playing', !!m.playing); drawPill(); }
-        if (open_() && (sec === m.t || sec === 'music' && m.t === 'media')) renderMod();
+        if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'sys', ics: 'cal' }[m.t])) renderMod();
         return;
       }
       if (m.t !== 'state') return;

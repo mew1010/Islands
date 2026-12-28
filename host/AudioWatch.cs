@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 // Karar: son 4 örneğin 3'ü sesliyse sus (kısa bildirim sesi susturmaz), 5 sn kesintisiz sessizlikten sonra geri aç
 class AudioGate
@@ -151,6 +152,39 @@ class AudioWatch
             v.SetMute(level == 0, ref none);
         });
     }
+
+    // Medya oturumunun ses açmış uygulaması {id, vol}; bulunamazsa null
+    public Dictionary<string, object> MediaApp(string mediaId)
+    {
+        Dictionary<string, object> found = null;
+        EachApp(delegate(Process p, ISimpleAudioVolume v)
+        {
+            if (found != null || !SameApp(mediaId, p.ProcessName)) return;
+            float level; bool mute;
+            v.GetMasterVolume(out level);
+            v.GetMute(out mute);
+            found = Json.Obj("id", p.ProcessName, "vol", mute ? 0 : (int)Math.Round(level * 100));
+        });
+        return found;
+    }
+
+    // Medya oturumunun kimliği (SourceAppUserModelId) bu süreç mi? Kimlik dosya adı, "MSEdge.UserData.Profile1" ya da "SpotifyAB.SpotifyMusic_zpdn!Spotify"
+    // gibi bir paket adıdır; bir parçası süreç adıyla aynıysa ya da onunla başlıyorsa ("AppleMusicWin" → AppleMusic) eşleşir
+    internal static bool SameApp(string mediaId, string process)
+    {
+        string id = mediaId ?? "", name = Plain(process);
+        if (id.EndsWith("!App", StringComparison.OrdinalIgnoreCase)) id = id.Substring(0, id.Length - 4);
+        if (name == "") return false;
+        if (name == "firefox" && Regex.IsMatch(id, "^[0-9A-F]{12,16}(;|$)")) return true;   // Firefox'un kimliği kurulduğu yolun özetidir: 308046B0AF4A39CB
+        if (name == "microsoftmediaplayer" && id.StartsWith("Microsoft.Zune", StringComparison.OrdinalIgnoreCase)) return true;   // Medya Oynatıcı eski adını taşır
+        foreach (string part in (id + "!" + Plain(id)).Split('.', '!', '_', '\\', '/', ';'))
+        {
+            string s = Plain(part);
+            if (s == name || name.Length > 3 && s.StartsWith(name, StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+    static string Plain(string s) { return Regex.Replace(s ?? "", @"[\W_]", "").ToLowerInvariant(); }
 
     void EachApp(Action<Process, ISimpleAudioVolume> act)
     {

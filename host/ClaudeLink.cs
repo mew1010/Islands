@@ -1,0 +1,294 @@
+// Claude Code oturumlarının durumu: çalışıyor, onay bekliyor, bitti. Kullanıcı adada açınca Claude ayarına (~/.claude/settings.json) "http" kancaları eklenir;
+// Claude Code olayları bu bilgisayardaki 47821 numaralı kapıya yollar. Yanıt hep boştur, Claude'un kararlarını etkilemez. Oturumlar yalnız bellekte durur.
+// Kancalar ancak kapı dinlenirken ayarda durur: program çıkarken silinir, açılınca yine eklenir. Yoksa boş kapıyı başka bir program açıp istemleri okuyabilir.
+// Kapatınca (ve programı kaldırınca, --claude-off) yalnız buranın eklediği kancalar silinir.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Threading;
+
+sealed class ClaudeLink : IDisposable
+{
+    const string Url = "http://localhost:47821/islands/";
+    // Olay → eşleştirici (null: hepsi). Yalnız eski sürümlerin de tanıdığı olaylar: bilinmeyen ad bütün ayar dosyasını geçersiz sayabilir
+    static readonly string[,] Events = { { "UserPromptSubmit", null }, { "PreToolUse", "AskUserQuestion|ExitPlanMode" }, { "PostToolUse", null }, { "PermissionRequest", null },
+        { "Notification", "permission_prompt|elicitation_dialog|agent_needs_input" }, { "Stop", null }, { "SessionEnd", null } };
+
+    sealed class Session { public string Id, Name, Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen; }
+    readonly Action<Dictionary<string, object>> send;
+    readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
+    HttpListener listener;
+    volatile bool on;
+    string error = "";
+    static readonly string Marker = Path.Combine(Log.DataDir, "claude-link");   // kullanıcı bağladıysa vardır
+
+    public ClaudeLink(Action<Dictionary<string, object>> send)
+    {
+        this.send = send;
+        if (File.Exists(Marker)) Set(true); else Send();
+    }
+
+    public static string SettingsPath
+    {
+        get
+        {
+            string dir = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+            return Path.Combine(string.IsNullOrEmpty(dir) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude") : dir, "settings.json");
+        }
+    }
+
+    public void Set(bool want)
+    {
+        error = "";
+        try
+        {
+            Directory.CreateDirectory(Log.DataDir);
+            if (want) File.WriteAllText(Marker, ""); else File.Delete(Marker);
+            bool listening = want && Listen();             // önce kapı, sonra kancalar
+            Install(SettingsPath, listening);
+            on = listening;
+        }
+        catch (Exception ex) { error = "settings"; Log.Write("Claude ayarı değiştirilemedi: " + ex.GetType().Name); }
+        if (!on) { Close(); lock (sessions) sessions.Clear(); }
+        Send();
+    }
+
+    public void Seen() { lock (sessions) foreach (Session s in sessions.Values) if (s.State == "done") s.Seen = true; Send(); }
+    public void Dispose()
+    {
+        if (on) try { Install(SettingsPath, false); } catch (Exception ex) { Log.Write("Claude kancaları silinemedi: " + ex.GetType().Name); }
+        on = false;
+        Close();
+    }
+    void Close() { HttpListener l = listener; listener = null; if (l != null) try { l.Close(); } catch (Exception) { } }
+
+    // ---- Ayar dosyası ----
+    // Kullanıcının dosyası: okunamayan dosyaya dokunulmaz, ilk değişiklikten önce yanına yedeği alınır, buranın kancaları dışında hiçbir şey değişmez
+    internal static void Install(string path, bool want)
+    {
+        Dictionary<string, object> root = null;
+        if (File.Exists(path))
+        {
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            root = text.Trim() == "" ? new Dictionary<string, object>() : Json.Parse(text) as Dictionary<string, object>;
+            if (root == null) throw new InvalidDataException();
+        }
+        else if (!want) return;
+        else root = new Dictionary<string, object>();
+        if (want == Has(root)) return;
+        object v;
+        root.TryGetValue("hooks", out v);
+        var hooks = v as Dictionary<string, object>;
+        if (v != null && hooks == null) throw new InvalidDataException();
+        if (hooks == null) hooks = new Dictionary<string, object>();
+        Remove(hooks);
+        if (want)
+            for (int i = 0; i < Events.GetLength(0); i++)
+            {
+                var group = new Dictionary<string, object>();
+                if (Events[i, 1] != null) group["matcher"] = Events[i, 1];
+                group["hooks"] = new object[] { Json.Obj("type", "http", "url", Url, "timeout", 2) };
+                var list = new List<object>();
+                if (hooks.TryGetValue(Events[i, 0], out v)) list.AddRange((object[])v);
+                list.Add(group);
+                hooks[Events[i, 0]] = list.ToArray();
+            }
+        if (hooks.Count > 0) root["hooks"] = hooks; else root.Remove("hooks");
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        if (File.Exists(path) && !File.Exists(path + ".islands-yedek")) File.Copy(path, path + ".islands-yedek");
+        var b = new StringBuilder();
+        Write(b, root, "");
+        string tmp = path + ".islands-tmp";
+        File.WriteAllText(tmp, b.Append('\n').ToString(), new UTF8Encoding(false));
+        if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
+    }
+
+    static bool Mine(object hook)
+    {
+        var h = hook as Dictionary<string, object>;
+        object url;
+        return h != null && h.TryGetValue("url", out url) && Url.Equals(url);
+    }
+
+    static bool Has(Dictionary<string, object> root)
+    {
+        object v;
+        if (root == null || !root.TryGetValue("hooks", out v) || !(v is Dictionary<string, object>)) return false;
+        return Remove(new Dictionary<string, object>((Dictionary<string, object>)v));
+    }
+
+    // Buranın kancalarını çıkarır; boş kalan grubu ve olayı da. Bir şey çıktıysa true. Grupların kendisi değiştirilmez, yenisi konur
+    static bool Remove(Dictionary<string, object> hooks)
+    {
+        bool any = false;
+        foreach (string name in new List<string>(hooks.Keys))
+        {
+            var groups = hooks[name] as object[];
+            if (groups == null) continue;
+            var keep = new List<object>();
+            foreach (object g in groups)
+            {
+                var group = g as Dictionary<string, object>;
+                object v = null;
+                object[] list = group != null && group.TryGetValue("hooks", out v) ? v as object[] : null;
+                if (list == null || !Array.Exists(list, Mine)) { keep.Add(g); continue; }
+                any = true;
+                object[] rest = Array.FindAll(list, delegate(object h) { return !Mine(h); });
+                if (rest.Length == 0) continue;
+                var copy = new Dictionary<string, object>(group);
+                copy["hooks"] = rest;
+                keep.Add(copy);
+            }
+            if (keep.Count > 0 || groups.Length == 0) hooks[name] = keep.ToArray(); else hooks.Remove(name);
+        }
+        return any;
+    }
+
+    // Okunaklı, iki boşluk girintili JSON (Json.Stringify tek satır yazar ve & < > ' harflerini kaçırır; bu dosyayı kullanıcı elle de düzenler)
+    static void Write(StringBuilder b, object o, string pad)
+    {
+        var d = o as Dictionary<string, object>;
+        var a = o as IList;
+        string inner = pad + "  ";
+        if (o == null) b.Append("null");
+        else if (o is bool) b.Append((bool)o ? "true" : "false");
+        else if (d != null)
+        {
+            if (d.Count == 0) { b.Append("{}"); return; }
+            string sep = "{\n";
+            foreach (var kv in d) { b.Append(sep).Append(inner); Text(b, kv.Key); b.Append(": "); Write(b, kv.Value, inner); sep = ",\n"; }
+            b.Append('\n').Append(pad).Append('}');
+        }
+        else if (a != null)
+        {
+            if (a.Count == 0) { b.Append("[]"); return; }
+            string sep = "[\n";
+            foreach (object x in a) { b.Append(sep).Append(inner); Write(b, x, inner); sep = ",\n"; }
+            b.Append('\n').Append(pad).Append(']');
+        }
+        else if (o is double) b.Append(((double)o).ToString("R", CultureInfo.InvariantCulture));
+        else if (o is IFormattable) b.Append(((IFormattable)o).ToString(null, CultureInfo.InvariantCulture));
+        else Text(b, o.ToString());
+    }
+    static void Text(StringBuilder b, string s)
+    {
+        b.Append('"');
+        foreach (char c in s)
+            if (c == '"' || c == '\\') b.Append('\\').Append(c);
+            else if (c == '\n') b.Append("\\n");
+            else if (c == '\t') b.Append("\\t");
+            else if (c < ' ' || char.IsSurrogate(c) || c == '\u2028' || c == '\u2029') b.Append("\\u").Append(((int)c).ToString("x4"));
+            else b.Append(c);
+        b.Append('"');
+    }
+
+    // ---- Olaylar ----
+    bool Listen()
+    {
+        if (listener != null) return true;
+        var l = new HttpListener();
+        l.Prefixes.Add(Url);
+        try { l.Start(); }
+        catch (Exception ex) { error = "port"; Log.Write("Claude olayları dinlenemedi: " + ex.Message); return false; }
+        listener = l;
+        new Thread(delegate()
+        {
+            while (true)
+            {
+                HttpListenerContext c;
+                try { c = l.GetContext(); } catch (Exception) { return; }   // kapatıldı
+                try
+                {
+                    // Origin taşıyan istek bir web sayfasındandır, Claude Code'dan gelmez
+                    if (c.Request.HttpMethod == "POST" && c.Request.IsLocal && c.Request.Headers["Origin"] == null && c.Request.ContentLength64 < 4 << 20)
+                        using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) On(Json.Parse(r.ReadToEnd()) as Dictionary<string, object>);
+                }
+                catch (Exception) { }                      // çok uzun ya da bozuk olay: bir sonraki düzeltir
+                try { c.Response.StatusCode = 200; c.Response.ContentLength64 = 0; c.Response.Close(); } catch (Exception) { }
+            }
+        }) { IsBackground = true, Name = "Claude olayları" }.Start();
+        return true;
+    }
+
+    static string Str(Dictionary<string, object> m, string key) { object v; return m.TryGetValue(key, out v) ? v as string ?? "" : ""; }
+
+    internal void On(Dictionary<string, object> m)
+    {
+        if (m == null) return;
+        string id = Str(m, "session_id"), ev = Str(m, "hook_event_name"), cwd = Str(m, "cwd");
+        if (id == "") return;
+        lock (sessions)
+        {
+            if (ev == "SessionEnd") sessions.Remove(id);
+            else
+            {
+                Session s;
+                if (!sessions.TryGetValue(id, out s)) sessions[id] = s = new Session { Id = id };
+                string name = cwd.TrimEnd('\\', '/');
+                name = name.Substring(name.LastIndexOfAny(new[] { '\\', '/' }) + 1);
+                if (name != "") s.Name = name;
+                if (Str(m, "transcript_path").EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) s.Log = Str(m, "transcript_path");
+                if (ev == "UserPromptSubmit")
+                {
+                    string note = Str(m, "prompt").Trim().Split('\n')[0].Trim();
+                    s.Note = note.Length > 90 ? note.Substring(0, 90) + "…" : note;
+                }
+                s.State = ev == "Stop" ? "done" : ev == "PermissionRequest" || ev == "Notification" || ev == "PreToolUse" ? "ask" : "run";
+                s.At = DateTime.UtcNow;
+                s.Seen = false;
+            }
+        }
+        Send();
+    }
+
+    // 5 sn'de bir: Esc ile kesilen ve API hatasıyla duran oturum olay yollamaz, kaydının sonundan anlaşılır. Eskiyenler düşer
+    public void Tick()
+    {
+        if (!on) return;
+        bool changed = false;
+        lock (sessions)
+            foreach (Session s in new List<Session>(sessions.Values))
+            {
+                double old = (DateTime.UtcNow - s.At).TotalMinutes;
+                bool drop = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > 180 || Stopped(s);
+                if (drop) { sessions.Remove(s.Id); changed = true; }
+            }
+        if (changed) Send();
+    }
+
+    static bool Stopped(Session s)
+    {
+        try
+        {
+            DateTime at = File.GetLastWriteTimeUtc(s.Log);
+            if (s.Log == "" || at == s.Read || at < s.At) return false;
+            s.Read = at;
+            using (var f = new FileStream(s.Log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                f.Seek(-Math.Min(f.Length, 4096), SeekOrigin.End);
+                string[] lines = new StreamReader(f, Encoding.UTF8).ReadToEnd().TrimEnd().Split('\n');
+                string tail = lines[lines.Length - 1];
+                return tail.Contains("[Request interrupted by user") || tail.Contains("\"isApiErrorMessage\":true");
+            }
+        }
+        catch (Exception) { return false; }
+    }
+
+    void Send()
+    {
+        var items = new List<object>();
+        lock (sessions)
+        {
+            var all = new List<Session>(sessions.Values);
+            all.Sort(delegate(Session a, Session b) { return b.At.CompareTo(a.At); });
+            foreach (Session s in all)
+                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "", "note", s.Note, "state", s.State, "seen", s.Seen, "at", (s.At - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds));
+            send(Json.Obj("on", on, "error", error, "items", items));   // kilit içinde: sonra kurulan liste önce gitmesin
+        }
+    }
+}

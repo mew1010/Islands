@@ -30,7 +30,8 @@ static class Rt
     public static object Get(Type t, object o, string property) { return t.GetProperty(property).GetValue(o, null); }
 
     // Yöntemi çağırır, eşzamansız sonucu bekler (en çok 4 sn); sonucun bildirilen türü type'a yazılır
-    public static object Wait(ref Type type, object o, string method, params object[] args)
+    public static object Wait(ref Type type, object o, string method, params object[] args) { return WaitFor(4000, ref type, o, method, args); }
+    public static object WaitFor(int ms, ref Type type, object o, string method, params object[] args)
     {
         MethodInfo m = type.GetMethod(method, System.Type.GetTypeArray(args));
         object op = m.Invoke(o, args);
@@ -40,7 +41,7 @@ static class Rt
             ParameterInfo[] p = a.GetParameters();
             if (a.Name != "AsTask" || p.Length != 1 || p[0].ParameterType.Name != "IAsyncOperation`1") continue;
             var task = (Task)a.MakeGenericMethod(type).Invoke(null, new[] { op });
-            if (!task.Wait(4000)) throw new TimeoutException(method);
+            if (!task.Wait(ms)) throw new TimeoutException(method);
             return task.GetType().GetProperty("Result").GetValue(task, null);
         }
         throw new MissingMethodException("AsTask");
@@ -79,7 +80,7 @@ sealed class IslandFeeds : IDisposable
     // Komuttan sonra gerçek durum aynı kalsa da yeniden gönderilir: sayfa değişikliği olmuş sayar, Windows reddettiyse düzelsin
     void Command(string key, string feed, Action a)
     {
-        Do(key, delegate { try { a(); } finally { if (feed == "media") sent.Remove(feed); else { sent.Remove("ctrl"); sent.Remove("vol"); } } });
+        Do(key, delegate { try { a(); } finally { if (feed == "media") sent.Remove(feed); else { sent.Remove("ctrl"); sent.Remove("vol"); if (view == "music") sent.Remove("media"); } } });
     }
 
     // Adanın iletisi buraya aitse true (arayüz iş parçacığında çağrılır)
@@ -106,6 +107,7 @@ sealed class IslandFeeds : IDisposable
             case "clip":
                 if (!string.IsNullOrEmpty(s)) try { Clipboard.SetText(s); } catch (ExternalException) { }   // pano o an başka programda
                 return true;
+            case "locate": ThreadPool.QueueUserWorkItem(delegate { Locate(); }); return true;   // izin sorusu ve konum uzun sürebilir: veri iş parçacığı beklemez
             case "clipClear": lock (clips) clips.Clear(); wake.Set(); return true;
             case "clipKeep": keepClips = n == 1; if (n != 1) lock (clips) clips.Clear(); return true;
         }
@@ -158,6 +160,8 @@ sealed class IslandFeeds : IDisposable
     Type managerType;
     string coverFor, cover;
     int coverTries;
+    string volFor;                              // vol ve volId'nin okunduğu uygulama
+    object vol, volId;
 
     object Session(out Type t)
     {
@@ -190,9 +194,18 @@ sealed class IslandFeeds : IDisposable
         string song = app + "\n" + title + "\n" + artist;
         if (song != coverFor) { coverFor = song; cover = null; coverTries = 0; }
         if (cover == null && coverTries++ < 5) Try("kapak", delegate { cover = Cover(pt.GetProperty("Thumbnail"), p); });   // kapak şarkıdan birkaç saniye geç gelebilir
+        if (app != volFor) { volFor = app; vol = volId = null; }
+        // Ses yalnız kaydırıcısı görünürken okunur; aygıt yoksa vol null kalır, müzik çalışmayı sürdürür
+        if (view == "music") Try("müzik sesi", delegate
+        {
+            vol = volId = null;
+            Dictionary<string, object> a = audio.MediaApp(app);
+            if (a == null) vol = audio.Master(); else { vol = a["vol"]; volId = a["id"]; }
+        });
         return Json.Obj("title", title, "artist", artist, "app", AppName(app), "playing", playing, "cover", cover ?? "",
             "pos", (int)pos.TotalSeconds, "dur", (int)end.TotalSeconds,
-            "at", at.Year < 2000 ? 0 : (at.UtcDateTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds);
+            "at", at.Year < 2000 ? 0 : (at.UtcDateTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds,
+            "vol", vol, "volId", volId);
     }
 
     static string Cover(PropertyInfo thumbnail, object media)
@@ -210,7 +223,7 @@ sealed class IslandFeeds : IDisposable
     }
 
     // En çok size piksellik karesi (ortadan kesilir)
-    static string DataUri(Image image, int size, ImageFormat format)
+    internal static string DataUri(Image image, int size, ImageFormat format)
     {
         int side = Math.Min(image.Width, image.Height);
         size = Math.Min(size, side);
@@ -309,6 +322,25 @@ sealed class IslandFeeds : IDisposable
         foreach (dynamic m in Wmi("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE")) m.WmiSetBrightness(0, v);
     }
 
+    // ---- Konum (hava bölümü): yaklaşık 1 km'ye yuvarlanır, dosyaya ve günlüğe yazılmaz. Veri iş parçacığının dışında çalışır; sent, failed ve Try kullanılmaz ----
+    void Locate()
+    {
+        var o = Json.Obj("t", "location", "fail", true);
+        try
+        {
+            Type locator = Rt.Type("Windows.Devices.Geolocation", "Geolocator"), access = locator, t = locator;
+            if (Convert.ToInt32(Rt.WaitFor(60000, ref access, null, "RequestAccessAsync")) == 1)     // Allowed; Windows izin sorusu gösterebilir
+            {
+                object p = Rt.WaitFor(20000, ref t, Activator.CreateInstance(locator), "GetGeopositionAsync", TimeSpan.FromHours(1), TimeSpan.FromSeconds(15));
+                foreach (string name in new[] { "Coordinate", "Point", "Position" }) { p = Rt.Get(t, p, name); t = t.GetProperty(name).PropertyType; }
+                // BasicGeoposition bir struct'tır: enlem ve boylam özellik değil alandır
+                o = Json.Obj("t", "location", "lat", Math.Round((double)t.GetField("Latitude").GetValue(p), 2), "lon", Math.Round((double)t.GetField("Longitude").GetValue(p), 2));
+            }
+        }
+        catch (Exception ex) { Log.Write("Konum alınamadı: " + ex.GetBaseException().Message); }
+        post(Json.Stringify(o));
+    }
+
     // ---- Sistem ----
     [StructLayout(LayoutKind.Sequential)]
     struct MEMORYSTATUSEX { public uint Length, Load; public ulong Total, Avail, TotalPage, AvailPage, TotalVirtual, AvailVirtual, AvailExtended; }
@@ -325,13 +357,24 @@ sealed class IslandFeeds : IDisposable
         lastIdle = idle; lastTotal = total;
         var mem = new MEMORYSTATUSEX { Length = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
         GlobalMemoryStatusEx(ref mem);
-        var disk = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
         PowerStatus power = SystemInformation.PowerStatus;
         bool battery = (power.BatteryChargeStatus & BatteryChargeStatus.NoSystemBattery) == 0 && power.BatteryLifePercent <= 1;
         const double GB = 1073741824;
+        var disks = new List<object>();
+        foreach (DriveInfo d in DriveInfo.GetDrives())
+        {
+            DriveInfo disk = d;
+            Try("disk", delegate
+            {
+                // Ağ sürücüsü bağlantı koptuğunda bekletir, CD'nin doluluğu anlamsızdır
+                if (disk.DriveType != DriveType.Fixed && disk.DriveType != DriveType.Removable || !disk.IsReady || disk.TotalSize == 0) return;
+                disks.Add(Json.Obj("name", disk.Name.TrimEnd('\\'), "used", (int)Math.Round(100.0 * (disk.TotalSize - disk.TotalFreeSpace) / disk.TotalSize),
+                    "free", Math.Round(disk.TotalFreeSpace / GB), "total", Math.Round(disk.TotalSize / GB)));
+            });
+        }
         return Json.Obj("cpu", cpu, "cores", Environment.ProcessorCount,
             "ram", (int)mem.Load, "ramUsed", Math.Round((mem.Total - mem.Avail) / GB, 1), "ramTotal", Math.Round(mem.Total / GB),
-            "disk", (int)Math.Round(100.0 * (disk.TotalSize - disk.TotalFreeSpace) / disk.TotalSize), "diskFree", Math.Round(disk.TotalFreeSpace / GB), "diskName", disk.Name.TrimEnd('\\'),
+            "disks", disks,
             "battery", battery ? (object)(int)Math.Round(power.BatteryLifePercent * 100) : null, "charging", power.PowerLineStatus == PowerLineStatus.Online,
             "upMin", (int)(Stopwatch.GetTimestamp() / Stopwatch.Frequency / 60));
     }

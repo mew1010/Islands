@@ -50,4 +50,6 @@ Aura sesleri (`prototype/aura/sounds/`, `studio/aura-sounds.py`) şu kayıtlar k
 
 ## Hava durumu
 
-Adanın hava bölümü [Open-Meteo](https://open-meteo.com/) verisini kullanır (CC BY 4.0, ticari olmayan kullanım ücretsiz). Kullanıcı bir şehir yazana dek istek gönderilmez.
+Adanın hava bölümü [Open-Meteo](https://open-meteo.com/) verisini kullanır (CC BY 4.0, ticari olmayan kullanım ücretsiz). Kullanıcının yazdığı şehir ya da yaklaşık konumu (iki ondalık, yaklaşık 1 km) gönderilir.
+
+Şehir seçilmemişken hava bölümü açılınca ya da "Konumumu kullan"a basılınca konum Windows'tan istenir; Windows izin verirse şehrin adı için aynı yuvarlanmış konum bir kez [BigDataCloud](https://www.bigdatacloud.com/)'un anahtarsız istemci hizmetine de gönderilir. Bölüm hiç açılmazsa ya da izin verilmez ve şehir yazılmazsa istek gönderilmez.

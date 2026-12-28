@@ -171,13 +171,10 @@ static class Occlusion
         return true;
     }
 
-    // Örtülüyse neden metni (yalnız pencere sınıfları; başlık okunmaz), değilse null. Programın kendi pencereleri sayılmaz
+    // Alana değen görünür pencereler, üstten alta: sınıf adı ve gölgesiz çerçeve; each false dönerse durur. Programın kendi pencereleri sayılmaz
     // shortcut: katmanlı ve etkinleşmeyen pencereler (kaplama araçları) opak olsa da sayılmaz; böyle bir uygulamada duraklamıyorsa saydamlık değeri okunur
-    public static string Find(Rectangle area)
+    static void Each(Rectangle area, Func<string, Rectangle, bool> each)
     {
-        var windows = new List<Rectangle>();
-        var names = new List<string>();
-        string fullName = null;
         Native.EnumWindows(delegate(IntPtr h, IntPtr l)
         {
             string c = Native.ClassOf(h);
@@ -191,12 +188,31 @@ static class Occlusion
             Native.RECT r;
             if (Native.IsDesktopOrTaskbar(c) || Native.DwmGetWindowAttribute(h, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS: gölgesiz çerçeve */, out r, 16) != 0) return true;
             Rectangle rect = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
-            if (!rect.IntersectsWith(area)) return true;
+            return !rect.IntersectsWith(area) || each(c, rect);
+        }, IntPtr.Zero);
+    }
+
+    // Ada (kapalı hâli, ekran koordinatı) başka bir programın başlık şeridini örtüyor mu
+    public static bool OverTitle(Rectangle island, int strip)
+    {
+        var windows = new List<Rectangle>();
+        Each(island, delegate(string c, Rectangle rect) { windows.Add(rect); return true; });
+        return Desktop.OverTitle(windows, island, strip);
+    }
+
+    // Örtülüyse neden metni (yalnız pencere sınıfları; başlık okunmaz), değilse null
+    public static string Find(Rectangle area)
+    {
+        var windows = new List<Rectangle>();
+        var names = new List<string>();
+        string fullName = null;
+        Each(area, delegate(string c, Rectangle rect)
+        {
             if (FullCover(area, rect)) { fullName = c; return false; }
             windows.Add(rect);
             if (!names.Contains(c)) names.Add(c);
             return true;
-        }, IntPtr.Zero);
+        });
         if (fullName != null) return "pencereler masaüstünü örtüyor (" + fullName + ")";
         return Covered(area, windows) ? "pencereler masaüstünü örtüyor (" + string.Join(", ", names.ToArray()) + ")" : null;
     }
