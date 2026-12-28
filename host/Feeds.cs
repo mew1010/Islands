@@ -297,7 +297,7 @@ sealed class IslandFeeds : IDisposable
             }
         });
         Send("ctrl", control);
-        Try("parlaklık", delegate { foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE")) { control["bright"] = (int)b.CurrentBrightness; break; } });
+        Try("parlaklık", ReadBrightness);
         Send("ctrl", control);
     }
 
@@ -315,10 +315,73 @@ sealed class IslandFeeds : IDisposable
         }
     }
 
-    // Yalnız dizüstünün kendi ekranı; harici ekranlar bu arayüzü desteklemez
-    static dynamic Wmi(string query) { dynamic w = Marshal.BindToMoniker(@"winmgmts:\\.\root\wmi"); return w.ExecQuery(query); }
-    static void SetBrightness(int v)
+    // Dizüstünün kendi ekranı WMI ile; o yoksa (masaüstü, kapağı kapalı dizüstü) monitörler DDC/CI ile, hepsi birlikte.
+    // DDC/CI yavaştır (monitöre kablodan sorulur, 40 ms ve üstü): seyrek okunur, yanıt vermeyen monitöre dakikada bir bakılır
+    bool ddc, missed;                                      // missed: son DDC okuması boşa gitti
+    DateTime ddcAt;                                        // bundan önce yeniden okunmaz
+
+    void ReadBrightness()
     {
+        try { foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE")) { control["bright"] = (int)b.CurrentBrightness; ddc = false; return; } }
+        catch (Exception) { }                              // "Desteklenmiyor": kendi ekranı yok
+        if (DateTime.UtcNow < ddcAt) return;
+        int v = -1;
+        Monitors(delegate(IntPtr h)
+        {
+            uint type, now, max;
+            if (v < 0 && Vcp(h, out type, out now, out max)) v = (int)Math.Round(now * 100.0 / max);
+        });
+        bool keep = v < 0 && ddc && !missed;               // meşgul ya da uyanan monitör: kaydırıcı ikinci hatada kalkar
+        missed = v < 0;
+        ddc = v >= 0 || keep;
+        if (!keep) control["bright"] = ddc ? (object)v : null;
+        ddcAt = DateTime.UtcNow.AddSeconds(ddc ? 5 : 60);
+    }
+
+    // 0x10: parlaklık. Hat meşgulken ilk soru boşa gidebilir
+    static bool Vcp(IntPtr h, out uint type, out uint now, out uint max)
+    {
+        type = now = max = 0;
+        for (int i = 0; i < 3; i++) { if (GetVCPFeatureAndVCPFeatureReply(h, 0x10, out type, out now, out max) && max > 0) return true; Thread.Sleep(50); }
+        return false;
+    }
+
+    static void Monitors(Action<IntPtr> each)
+    {
+        foreach (System.Windows.Forms.Screen s in System.Windows.Forms.Screen.AllScreens)
+        {
+            IntPtr m = MonitorFromPoint(new POINT { X = s.Bounds.X + s.Bounds.Width / 2, Y = s.Bounds.Y + s.Bounds.Height / 2 }, 0);
+            uint n;
+            if (m == IntPtr.Zero || !GetNumberOfPhysicalMonitorsFromHMONITOR(m, out n) || n == 0) continue;
+            var all = new PhysicalMonitor[n];
+            if (!GetPhysicalMonitorsFromHMONITOR(m, n, all)) continue;
+            try { foreach (PhysicalMonitor p in all) each(p.Handle); } finally { DestroyPhysicalMonitors(n, all); }
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 1)] struct PhysicalMonitor { public IntPtr Handle; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Name; }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
+    [DllImport("dxva2.dll")] static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr monitor, out uint count);
+    [DllImport("dxva2.dll", CharSet = CharSet.Unicode)] static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr monitor, uint count, [Out] PhysicalMonitor[] all);
+    [DllImport("dxva2.dll", CharSet = CharSet.Unicode)] static extern bool DestroyPhysicalMonitors(uint count, [In] PhysicalMonitor[] all);
+    [DllImport("dxva2.dll")] static extern bool GetVCPFeatureAndVCPFeatureReply(IntPtr monitor, byte code, out uint type, out uint now, out uint max);
+    [DllImport("dxva2.dll")] static extern bool SetVCPFeature(IntPtr monitor, byte code, uint value);
+
+    static dynamic Wmi(string query) { dynamic w = Marshal.BindToMoniker(@"winmgmts:\\.\root\wmi"); return w.ExecQuery(query); }
+    void SetBrightness(int v)
+    {
+        if (ddc)
+        {
+            Monitors(delegate(IntPtr h)
+            {
+                uint type, now, max;
+                if (Vcp(h, out type, out now, out max)) SetVCPFeature(h, 0x10, (uint)Math.Round(v * max / 100.0));
+            });
+            control["bright"] = v;
+            ddcAt = DateTime.UtcNow.AddSeconds(5);         // monitör yeni değeri hemen bildirmeyebilir, kaydırıcı geri sıçramasın
+            return;
+        }
         foreach (dynamic m in Wmi("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE")) m.WmiSetBrightness(0, v);
     }
 

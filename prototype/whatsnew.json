@@ -73,5 +73,13 @@
       "Weather icons are now in color; your city comes from Windows location, or you can type it",
       "The System section lists all your drives"
     ]
+  },
+  "1.3.1": {
+    "tr": [
+      "Masaüstü monitörlerinin parlaklığı da Kontrol bölümünden ayarlanır (monitörde DDC/CI açık olmalı)"
+    ],
+    "en": [
+      "Desktop monitor brightness can now be set from the Control section (DDC/CI must be on in the monitor)"
+    ]
   }
 }
