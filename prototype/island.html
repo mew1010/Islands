@@ -15,7 +15,7 @@
       gönderilen: hello, area {open,w,h} (tıklanabilir alan), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, vol {v:0-100},
                   lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
                   Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
-                  radio {id: wifi|bt, v}, winSettings {v: focus|night}, clip {v: sıra}, clipClear
+                  radio {id: wifi|bt, v}, winSettings {v: focus|night}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0)
       alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,autostart,isolated,version,update {version,status,error,percent},sync},
               open {v}, area (boyu yeniden bildir);
               Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at}, ctrl {wifi,bt,vol,bright} (null: yok), vol {master,apps [{id,name,vol,icon}]},
@@ -421,7 +421,7 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   left:'M15 5l-7 7 7 7',
   right:'M9 5l7 7-7 7'};
 const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const D = { media: {}, ctrl: null, vol: null, sys: null, clip: null };   // Feeds.cs'ten gelen son iletiler
+const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null };   // Feeds.cs'ten gelen son iletiler
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let hide = stored('hide', []), calOff = 0, wx = stored('wx', null), wxEdit = false, wxNote = '', copied = -1;
 const TM = Object.assign({ total: 1500, left: 1500, end: 0, run: false, done: false }, stored('timer', {}));   // end: bitiş anı (ms); program kapanıp açılsa da sürer
@@ -452,7 +452,6 @@ const M = {
   }],
   ctrl: [() => t('secCtrl'), () => {
     const c = D.ctrl;
-    if (!c) return none('');
     const tile = (a, icon, name, note, on) => `<button type="button" class="c tile" data-a="${a}"${on == null ? '' : ` aria-pressed="${on}"`}><span class="ic">${ic(icon)}</span><span class="sp"><b>${esc(name)}</b><small>${esc(note)}</small></span></button>`;
     const radio = (k, name) => c[k] == null ? '' : tile('radio:' + k, k, name, c[k] ? t('appOn') : t('appOff'), c[k]);
     const sl = (c.vol == null ? '' : line(ic('vol'), t('ctrlVolume'), 'master', c.vol)) + (c.bright == null ? '' : line(ic('sun'), t('ctrlBright'), 'bright', c.bright));
@@ -528,6 +527,7 @@ function tick() {
   }
   if (wx && Date.now() - (wx.tried || 0) > 18e5) loadWeather();
 }
+const keepClips = () => send('clipKeep', { v: +!hide.includes('clip') });
 const keepTimer = () => localStorage.setItem('timer', JSON.stringify(TM));
 // Süre bitti: üç kısa çan sesi (dosya yok, burada üretilir)
 function chime() {
@@ -589,7 +589,7 @@ const act = {
   reset: () => { TM.run = TM.done = false; TM.left = TM.total; keepTimer(); },
   min: n => { TM.total = n * 60; act.reset(); act.run(); },
   wxEdit: () => { wxEdit = true; },
-  clip: i => { copied = +i; send('clip', { v: +i }); setTimeout(() => { copied = -1; if (open_() && sec === 'clip') renderMod(); }, 1500); },
+  clip: i => { copied = +i; send('clip', { v: D.clip.items[i] }); setTimeout(() => { copied = -1; if (open_() && sec === 'clip') renderMod(); }, 1500); },
   clipClear: () => { D.clip.items = []; send('clipClear'); },
 };
 $('mod').addEventListener('click', e => {
@@ -610,7 +610,7 @@ $('mod').addEventListener('input', e => {
   r.nextElementSibling.textContent = t('pct', { n: v });
   if (k === 'app') { D.vol.apps.find(a => a.id === id).vol = v; return send('appVol', { id, v }); }
   if (k === 'vol') { S.vol = v; if (!host) document.querySelectorAll('.wall.on').forEach(applyTo); }
-  else { if (D.vol && k === 'master') D.vol.master = v; if (D.ctrl) D.ctrl[k === 'master' ? 'vol' : k] = v; }
+  else { if (D.vol && k === 'master') D.vol.master = v; D.ctrl[k === 'master' ? 'vol' : k] = v; }
   send(k, { v });
 });
 $('mod').addEventListener('change', e => {
@@ -663,6 +663,7 @@ $('cfg').addEventListener('click', e => {
     hide = hide.includes(k) ? hide.filter(x => x !== k) : [...hide, k];
     localStorage.setItem('hide', JSON.stringify(hide));
     $('nav').querySelector(`[data-sec="${k}"]`).hidden = hide.includes(k);
+    if (k === 'clip') keepClips();
     renderCfg();
   }
   else if (b.id === 'hist') toggleNotes();
@@ -676,7 +677,7 @@ function setOpen(on) {
   closePops();
   if (on) {
     tab ??= isPixel(theme) ? 'pixel' : 'interactive';
-    const last = localStorage.getItem('sec'), first = TM.run || TM.done ? 'time' : last && !hide.includes(last) && M[last] ? last : 'theme';
+    const last = localStorage.getItem('sec'), first = TM.run || TM.done ? 'time' : M[last] && !hide.includes(last) ? last : ['theme', ...Object.keys(M)].find(k => !hide.includes(k));
     if (TM.done) act.reset();
     go(first);
   } else { cfg = false; send('view', { v: '' }); }
@@ -798,6 +799,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
       if (open && cfg) { renderCfg(); size(); } else if (open && sec === 'vol') renderMod();
       if (open && !cfg && sec === 'theme' && tab === 'alive' && coat !== S.pet + S.coat + S.kitten) coatChanged();
     });
+    keepClips();
     return send('hello');
   }
   pick(themes.some(th => th.id === q.get('theme')) ? q.get('theme') : themes[0].id);

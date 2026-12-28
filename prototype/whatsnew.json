@@ -29,5 +29,22 @@
       "Aura pictures are larger: snowflakes, drops and leaves are now easy to tell apart",
       "The gear menu is reordered: sync at the top, updates at the bottom"
     ]
+  },
+  "1.2.0": {
+    "major": true,
+    "tr": [
+      "Ada yenilendi: müzik, kontrol, ses, takvim, sayaç, hava, pano ve sistem bölümleri geldi",
+      "Çalan şarkı kapağıyla adada görünür; adadan duraklatılır, geçilir ve ileri sarılır",
+      "Her uygulamanın sesi ayrı ayarlanır; Wi-Fi, Bluetooth ve parlaklık da adada",
+      "Sayaç bitince ada haber verir; son kopyaladığın metinler panoda durur ve program kapanınca silinir",
+      "İnteraktif, Piksel, Alive ve Aura artık Temalar bölümünde; kullanmadığın bölümleri ayarlardan gizleyebilirsin"
+    ],
+    "en": [
+      "A new island: music, controls, sound, calendar, timer, weather, clipboard and system sections",
+      "The song that is playing shows on the island with its cover; pause, skip and seek from there",
+      "Set the volume of each app separately; Wi-Fi, Bluetooth and brightness are on the island too",
+      "The island tells you when the timer ends; text you copied stays in the clipboard section until Islands closes",
+      "Interactive, Pixel, Alive and Aura now live under Themes; hide the sections you don't use in settings"
+    ]
   }
 }

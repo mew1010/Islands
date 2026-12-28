@@ -4,7 +4,7 @@ Biten işler adada çalışıyor. Kalanlar şimdilik yalnız eski ayar penceresi
 
 ## Bitti
 
-- [x] Ada, dört sekme: İnteraktif, Piksel, Alive, Aura
+- [x] Ada bölümleri; İnteraktif, Piksel, Alive ve Aura "Temalar" bölümünde
 - [x] Tema, hayvan türü ve efekt seçimi; hayvanı ve efekti açıp kapatma
 - [x] Ses düzeyi kaydırıcısı; İnteraktif, Piksel, Alive ve Aura için ayrı açma düğmesi
 - [x] Cins ve renk (hayvana basınca açılan pencere)
@@ -32,6 +32,12 @@ Biten işler adada çalışıyor. Kalanlar şimdilik yalnız eski ayar penceresi
 
 - [ ] Yoğunluk, kar birikmesi, ses ve ses düzeyi
 - [ ] Efektin ekranı
+
+## Ada
+
+- [ ] Ev bölümü (Ev Paneli'nin adresi ve API yolları gerekiyor)
+- [ ] Takvimde etkinlikler, hapta Windows bildirimleri
+- [ ] Bölümlerin sırasını değiştirme
 
 ## Genel
 

@@ -47,3 +47,7 @@ Aura sesleri (`prototype/aura/sounds/`, `studio/aura-sounds.py`) şu kayıtlar k
 - CC0 klipler (Freesound numarasıyla): kuru yaprak MentalSanityOff 218304; damla l3ardoc 212604, hybu 139748; cama vuran yağmur j1987 73027, bsyapril88 72970.
 
 Öteki sesler uygulamada üretilir.
+
+## Hava durumu
+
+Adanın hava bölümü [Open-Meteo](https://open-meteo.com/) verisini kullanır (CC BY 4.0, ticari olmayan kullanım ücretsiz). Kullanıcı bir şehir yazana dek istek gönderilmez.

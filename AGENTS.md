@@ -1,7 +1,7 @@
 # Islands geliştirme notları
 
 - Islands, Flowers'ın devamıdır ve kademeli taşınır; kalan işler `TASIMA.md`'dedir. Bulut eşitlemenin canlı hizmet kimlikleri (`flowers-db`, `flowersJson`, `flowers-sync`, `cloud/`, `firebase*`) eski adı taşır, hizmet taşınmadan değiştirilmez.
-- Ana arayüz adadır: sayfası `prototype/island.html`, penceresi `host/Island.cs`, iletileri `DesktopHost.cs`'teki `OnIslandMessage` ve `IslandState`. Eski ayar penceresi yalnız tepsi menüsünden açılır.
+- Ana arayüz adadır: sayfası `prototype/island.html`, penceresi `host/Island.cs`, canlı verileri (müzik, sesler, Wi-Fi, sistem, pano) `host/Feeds.cs`, iletileri `DesktopHost.cs`'teki `OnIslandMessage` ve `IslandState`. Eski ayar penceresi yalnız tepsi menüsünden açılır.
 - Proje sahibiyle Türkçe konuşulur.
 - En büyük hedef gerçekçiliktir: her görsel, efekt, animasyon, fizik ayrıntısı ve etkileşim gerçek dünyaya en çok benzeyen doğal biçimde tasarlanır (yapay, bulanık ya da kaba kestirmelerden kaçınılır). Değişiklikler, etkiledikleri gerçek kullanım senaryolarıyla (örtüşen pencereler, sürükleme/küçültme/kapatma, açık ve koyu arka plan, yakın çekim) işin sonunda bir kez sınanır.
 - main doğrudan kullanıcılara gider: tepsideki "Güncelle", kurucu ve `Islands-Kur.cmd` main'deki `tools/install.ps1` ve `update.ps1`'i indirip çalıştırır. Bu yüzden main'e yalnız `bash scripts/check.sh`'den geçen kod girer.

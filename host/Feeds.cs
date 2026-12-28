@@ -63,7 +63,7 @@ sealed class IslandFeeds : IDisposable
     readonly AudioWatch audio = new AudioWatch();
     readonly List<string> clips = new List<string>();
     volatile string view = "";
-    volatile bool hidden, stop;
+    volatile bool hidden, stop, keepClips;      // keepClips: Pano bölümü gizliyken kopyalananlar hiç okunmaz
 
     public IslandFeeds(Action<string> post)
     {
@@ -76,6 +76,11 @@ sealed class IslandFeeds : IDisposable
     public void Dispose() { stop = true; wake.Set(); }
 
     void Do(string key, Action a) { lock (jobs) jobs[key] = a; wake.Set(); }
+    // Komuttan sonra gerçek durum aynı kalsa da yeniden gönderilir: sayfa değişikliği olmuş sayar, Windows reddettiyse düzelsin
+    void Command(string key, string feed, Action a)
+    {
+        Do(key, delegate { try { a(); } finally { if (feed == "media") sent.Remove(feed); else { sent.Remove("ctrl"); sent.Remove("vol"); } } });
+    }
 
     // Adanın iletisi buraya aitse true (arayüz iş parçacığında çağrılır)
     public bool OnPage(string t, Dictionary<string, object> m)
@@ -86,24 +91,23 @@ sealed class IslandFeeds : IDisposable
         int n = v is int ? (int)v : -1;
         switch (t)
         {
-            case "hello": Do("hello", delegate { sent.Clear(); }); return true;
+            case "hello": view = ""; Do("hello", delegate { sent.Clear(); }); return true;
             case "view": view = s ?? ""; Do("view", delegate { sent.Remove(view); }); return true;
-            case "media": Do("media", delegate { MediaCommand(s); }); return true;
-            case "seek": if (n >= 0) Do("seek", delegate { Seek(n); }); return true;
-            case "master": if (n >= 0 && n <= 100) Do("master", delegate { audio.SetMaster(n / 100f); }); return true;
-            case "appVol": if (key != null && n >= 0 && n <= 100) Do("app " + key, delegate { audio.SetApp(key, n / 100f); }); return true;
-            case "bright": if (n >= 0 && n <= 100) Do("bright", delegate { SetBrightness(n); }); return true;
-            case "radio": if (key == "wifi" || key == "bt") Do("radio " + key, delegate { SetRadio(key, n == 1); }); return true;
+            case "media": Command("media", "media", delegate { MediaCommand(s); }); return true;
+            case "seek": if (n >= 0) Command("seek", "media", delegate { Seek(n); }); return true;
+            case "master": if (n >= 0 && n <= 100) Command("master", "", delegate { audio.SetMaster(n / 100f); }); return true;
+            case "appVol": if (key != null && n >= 0 && n <= 100) Command("app " + key, "", delegate { audio.SetApp(key, n / 100f); }); return true;
+            case "bright": if (n >= 0 && n <= 100) Command("bright", "", delegate { SetBrightness(n); }); return true;
+            case "radio": if (key == "wifi" || key == "bt") Command("radio " + key, "", delegate { SetRadio(key, n == 1); }); return true;
             case "winSettings":
                 string page = s == "focus" ? "ms-settings:quiethours" : s == "night" ? "ms-settings:nightlight" : null;
                 if (page != null) try { Process.Start(page); } catch (Exception ex) { Log.Write("Windows ayarı açılamadı: " + ex.Message); }
                 return true;
             case "clip":
-                string text = null;
-                lock (clips) if (n >= 0 && n < clips.Count) text = clips[n];
-                if (text != null) try { Clipboard.SetText(text); } catch (ExternalException) { }   // pano o an başka programda
+                if (!string.IsNullOrEmpty(s)) try { Clipboard.SetText(s); } catch (ExternalException) { }   // pano o an başka programda
                 return true;
             case "clipClear": lock (clips) clips.Clear(); wake.Set(); return true;
+            case "clipKeep": keepClips = n == 1; if (n != 1) lock (clips) clips.Clear(); return true;
         }
         return false;
     }
@@ -119,7 +123,7 @@ sealed class IslandFeeds : IDisposable
             if (!hidden)
             {
                 Try("müzik", delegate { Send("media", Media()); });
-                if (v == "ctrl") Try("kontrol", delegate { Send(v, Control()); });
+                if (v == "ctrl") Control();
                 else if (v == "vol") Try("sesler", delegate { Send(v, Json.Obj("master", audio.Master(), "apps", audio.Apps())); });
                 else if (v == "sys") Try("sistem", delegate { Send(v, Sys()); });
                 else if (v == "clip") lock (clips) Send(v, Json.Obj("items", clips.ToArray()));
@@ -235,8 +239,9 @@ sealed class IslandFeeds : IDisposable
     void MediaCommand(string v)
     {
         string method = v == "play" ? "TryTogglePlayPauseAsync" : v == "next" ? "TrySkipNextAsync" : v == "prev" ? "TrySkipPreviousAsync" : null;
+        if (method == null) return;
         Type t;
-        object s = method == null ? null : Session(out t);
+        object s = Session(out t);
         if (s == null) return;
         Rt.Wait(ref t, s, method);
         Thread.Sleep(150);                              // yeni durum hemen okunursa eskisi gelir
@@ -262,21 +267,25 @@ sealed class IslandFeeds : IDisposable
         return kind == 1 ? "wifi" : kind == 3 ? "bt" : "";
     }
 
-    Dictionary<string, object> Control()
+    readonly Dictionary<string, object> control = Json.Obj("vol", null, "wifi", null, "bt", null, "bright", null);   // null: bu bilgisayarda yok ya da henüz okunmadı
+
+    // Hazır olan hemen gönderilir: radyo ve parlaklığın ilk okunuşu birkaç saniye sürebilir
+    void Control()
     {
-        var o = Json.Obj("wifi", null, "bt", null, "bright", null, "vol", null);   // null: bu bilgisayarda yok
+        Try("ses", delegate { control["vol"] = audio.Master(); });
+        Send("ctrl", control);
         Try("radyo", delegate
         {
             Type t;
             foreach (object r in Radios(out t))
             {
                 string key = RadioKey(t, r);
-                if (key != "") o[key] = Convert.ToInt32(Rt.Get(t, r, "State")) == 1;
+                if (key != "") control[key] = Convert.ToInt32(Rt.Get(t, r, "State")) == 1;
             }
         });
-        Try("parlaklık", delegate { foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE")) { o["bright"] = (int)b.CurrentBrightness; break; } });
-        Try("ses", delegate { o["vol"] = audio.Master(); });
-        return o;
+        Send("ctrl", control);
+        Try("parlaklık", delegate { foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE")) { control["bright"] = (int)b.CurrentBrightness; break; } });
+        Send("ctrl", control);
     }
 
     static void SetRadio(string key, bool on)
@@ -336,7 +345,7 @@ sealed class IslandFeeds : IDisposable
     [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
     [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
 
-    public void ClipChanged() { Do("pano", ReadClip); }
+    public void ClipChanged() { if (keepClips) Do("pano", ReadClip); }
 
     void ReadClip()
     {

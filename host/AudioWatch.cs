@@ -132,7 +132,7 @@ class AudioWatch
             foreach (Dictionary<string, object> o in list) if (p.ProcessName.Equals(o["id"])) return;
             string name = p.ProcessName, path = "";
             try { path = p.MainModule.FileName; string d = p.MainModule.FileVersionInfo.FileDescription; if (!string.IsNullOrEmpty(d) && d.Trim() != "") name = d.Trim(); }
-            catch (System.ComponentModel.Win32Exception) { }    // yönetici olarak çalışan programın yolu okunamaz
+            catch (Exception) { }                       // yönetici olarak çalışan ya da o an güncellenen program: süreç adı yeter
             float level; bool mute;
             v.GetMasterVolume(out level);
             v.GetMute(out mute);
