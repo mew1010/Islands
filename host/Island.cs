@@ -1,4 +1,4 @@
-// Ada: ekranın üst ortasında duran küçük siyah hap (prototype/island.html). Çiçeğe basılınca tema menüsüne açılır.
+// Ada: ekranın üst ortasında duran küçük siyah hap (prototype/island.html). Basılınca bölümlü menüye açılır.
 // Pencere saydamdır ve hep menünün boyundadır; tıklamalar yalnız görünen şeklin çevresinde tutulur (Region), gerisi alttaki pencereye geçer.
 
 using System;
@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 sealed class IslandWindow : Form
 {
-    const int W = 700, H = 430;                         // sayfanın boyu (mantıksal px): 580 px menü + yanlarda ve altta gölge payı
+    const int W = 760, H = 500;                         // sayfanın boyu (mantıksal px): 640 px menü + yanlarda ve altta gölge payı
     readonly WebView2 web;
     readonly string pageDir;
     readonly Action<Dictionary<string, object>> onMessage;
@@ -21,6 +21,7 @@ sealed class IslandWindow : Form
     bool open, closing;
 
     public Screen Area;
+    public Action ClipChanged;                          // panoya yeni bir şey kopyalandı
 
     public IslandWindow(string pageDir, Screen area, Func<string> state, Action<Dictionary<string, object>> onMessage)
     {
@@ -77,6 +78,13 @@ sealed class IslandWindow : Form
     {
         base.OnHandleCreated(e);
         Native.MakeTransparent(Handle);
+        Native.AddClipboardFormatListener(Handle);      // pencere yok olunca kendiliğinden kalkar
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x031D /* WM_CLIPBOARDUPDATE */ && ClipChanged != null) ClipChanged();
+        base.WndProc(ref m);
     }
 
     protected override async void OnShown(EventArgs e)
@@ -113,7 +121,7 @@ sealed class IslandWindow : Form
     {
         object t;
         if (m == null || !m.TryGetValue("t", out t)) return;
-        if ("hello".Equals(t)) { lastState = null; Refresh(false); return; }
+        if ("hello".Equals(t)) { lastState = null; Refresh(false); onMessage(m); return; }
         if (!"area".Equals(t)) { onMessage(m); Refresh(false); return; }
         bool was = open;
         open = Convert.ToInt32(m["open"]) == 1;
@@ -165,6 +173,13 @@ sealed class IslandWindow : Form
         if (onlyChanges && s == lastState) return;
         lastState = s;
         Send(s);
+    }
+
+    // Herhangi bir iş parçacığından
+    public void Post(string json)
+    {
+        try { if (IsHandleCreated) BeginInvoke((Action)delegate { Send(json); }); }
+        catch (InvalidOperationException) { }           // pencere az önce kapandı
     }
 
     void Send(string json)

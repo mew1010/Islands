@@ -7,7 +7,7 @@
 //   4. Tepsi simgesinden duraklatma, güncelleme, ayar açma ve çıkış
 //   5. Canlı (Alive, Pets.cs): görev çubuğunda dolaşan kedi; tepsi menüsü, güncelleme ve ayar penceresi bu programınkini kullanır
 //   6. Aura (Aura.cs): bütün pencerelerin üstünde kar, yağmur, yaprak gibi ekran efektleri; tam ekran oyun ve videoda durur
-//   7. Ada (Island.cs): ekranın üst ortasında tema menüsüne açılan küçük hap; program açılınca ayar penceresi yerine yalnız o görünür
+//   7. Ada (Island.cs): ekranın üst ortasında müzik, kontrol, takvim, tema gibi bölümlere açılan küçük hap (canlı verileri Feeds.cs); program açılınca ayar penceresi yerine yalnız o görünür
 //
 // Windows'taki .NET Framework derleyicisiyle derlenir (C# 5), bkz. build.ps1.
 
@@ -182,6 +182,7 @@ class HostContext : ApplicationContext
     readonly List<WallpaperForm> deadForms = new List<WallpaperForm>();
     SettingsForm settingsWin;
     IslandWindow island;                                    // ada; WebView2 kapanırsa null, Watch yeniden açar
+    readonly IslandFeeds feeds;                             // adanın canlı verileri (müzik, sesler, sistem, pano)
     DateTime nextIsland = DateTime.MinValue;
     DateTime nextStart = DateTime.MaxValue, saveDue = DateTime.MaxValue;
     bool manualPause, exiting, planned, waitingDesktop;
@@ -300,6 +301,7 @@ class HostContext : ApplicationContext
         updateTimer.Start();
         StartForms();
         CloudSync.Load();
+        feeds = new IslandFeeds(delegate(string json) { IslandWindow w = island; if (w != null) w.Post(json); });
         TickIsland();
     }
 
@@ -450,11 +452,14 @@ class HostContext : ApplicationContext
             nextIsland = DateTime.UtcNow.AddSeconds(30);
             var w = new IslandWindow(pageDir, screen, IslandState, OnIslandMessage);
             w.FormClosed += delegate { if (island == w) island = null; };
+            w.ClipChanged = feeds.ClipChanged;
             island = w;
             w.Show();
         }
         if (island.Area.DeviceName != screen.DeviceName) { island.Area = screen; island.Place(); }
-        island.Tick(hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(screen));
+        bool hide = hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(screen);
+        island.Tick(hide);
+        feeds.SetHidden(hide);
     }
 
     string IslandState()
@@ -469,11 +474,12 @@ class HostContext : ApplicationContext
             "sync", CloudSync.StateObj()));
     }
 
-    // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura {v: 0 | 1}, vol {v: 0..100}
+    // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura {v: 0 | 1}, vol {v: 0..100}; canlı bölümlerinkiler Feeds.cs'te
     void OnIslandMessage(Dictionary<string, object> m)
     {
         object v;
         string t = m["t"] as string;
+        if (feeds.OnPage(t, m)) return;
         bool on = m.TryGetValue("v", out v) && v is int && (int)v == 1;
         var pref = Json.Obj("t", "pref", "key", t == "aura" ? "on" : "show", "v", on ? 1 : 0);
         if (on && (t == "wall" || t == "alive" || t == "aura") || t == "theme" || t == "pet" || t == "effect") SetPanic(false);
@@ -1272,6 +1278,7 @@ class HostContext : ApplicationContext
         CloudSync.Dispose();
         if (settingsWin != null) { try { settingsWin.Close(); } catch { } }
         if (island != null) { try { island.Shutdown(); } catch { } }
+        feeds.Dispose();
         hotkey.Dispose();
         if (pet != null) pet.Dispose();
         if (aura != null) aura.Dispose();

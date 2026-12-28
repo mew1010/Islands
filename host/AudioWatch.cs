@@ -37,26 +37,9 @@ class AudioWatch
         var used = new List<object>();
         try
         {
-            var devices = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            used.Add(devices);
-            IMMDevice device;
-            devices.GetDefaultAudioEndpoint(0 /* çıkış */, 1 /* çoklu ortam */, out device);
-            used.Add(device);
-            Guid iid = typeof(IAudioSessionManager2).GUID;
-            object manager;
-            device.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out manager);
-            used.Add(manager);
-            IAudioSessionEnumerator sessions;
-            ((IAudioSessionManager2)manager).GetSessionEnumerator(out sessions);
-            used.Add(sessions);
-            int count;
-            sessions.GetCount(out count);
             bool playing = false;
-            for (int i = 0; i < count && !playing; i++)
+            foreach (object session in Sessions(used))
             {
-                object session;
-                sessions.GetSession(i, out session);
-                used.Add(session);
                 var control = (IAudioSessionControl2)session;
                 int state;
                 control.GetState(out state);
@@ -65,6 +48,7 @@ class AudioWatch
                 ((IAudioMeterInformation)session).GetPeakValue(out peak);
                 uint pid;
                 playing = peak > 0.001f && control.GetProcessId(out pid) >= 0 && !Mine((int)pid);
+                if (playing) break;
             }
             failed = false;
             return playing;
@@ -75,10 +59,116 @@ class AudioWatch
             failed = true;
             return false;
         }
-        finally
+        finally { Release(used); }
+    }
+
+    static void Release(List<object> used) { for (int i = used.Count - 1; i >= 0; i--) Marshal.ReleaseComObject(used[i]); }
+
+    // Varsayılan çıkış aygıtının istenen arayüzü; alınan COM nesneleri used'a eklenir, işi bitince Release edilir
+    static T Endpoint<T>(List<object> used)
+    {
+        var devices = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+        used.Add(devices);
+        IMMDevice device;
+        devices.GetDefaultAudioEndpoint(0 /* çıkış */, 1 /* çoklu ortam */, out device);
+        used.Add(device);
+        Guid iid = typeof(T).GUID;
+        object instance;
+        device.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out instance);
+        used.Add(instance);
+        return (T)instance;
+    }
+
+    static IEnumerable<object> Sessions(List<object> used)
+    {
+        IAudioSessionEnumerator sessions;
+        Endpoint<IAudioSessionManager2>(used).GetSessionEnumerator(out sessions);
+        used.Add(sessions);
+        int count;
+        sessions.GetCount(out count);
+        for (int i = 0; i < count; i++)
         {
-            for (int i = used.Count - 1; i >= 0; i--) Marshal.ReleaseComObject(used[i]);
+            object session;
+            sessions.GetSession(i, out session);
+            used.Add(session);
+            yield return session;
         }
+    }
+
+    // ---- Adanın Ses bölümü. Düzeyler 0..100; sesi kapalı olan 0 görünür ----
+    public int Master()
+    {
+        var used = new List<object>();
+        try
+        {
+            var v = Endpoint<IAudioEndpointVolume>(used);
+            float level; bool mute;
+            v.GetMasterVolumeLevelScalar(out level);
+            v.GetMute(out mute);
+            return mute ? 0 : (int)Math.Round(level * 100);
+        }
+        finally { Release(used); }
+    }
+
+    public void SetMaster(float level)
+    {
+        var used = new List<object>();
+        try
+        {
+            var v = Endpoint<IAudioEndpointVolume>(used);
+            Guid none = Guid.Empty;
+            v.SetMasterVolumeLevelScalar(level, ref none);
+            v.SetMute(level == 0, ref none);
+        }
+        finally { Release(used); }
+    }
+
+    // Ses açmış uygulamalar; aynı programın süreçleri tek satırdır. Islands'ın kendi sesi "tema sesi" kaydırıcısındadır, burada çıkmaz
+    public List<object> Apps()
+    {
+        var list = new List<object>();
+        EachApp(delegate(Process p, ISimpleAudioVolume v)
+        {
+            foreach (Dictionary<string, object> o in list) if (p.ProcessName.Equals(o["id"])) return;
+            string name = p.ProcessName, path = "";
+            try { path = p.MainModule.FileName; string d = p.MainModule.FileVersionInfo.FileDescription; if (!string.IsNullOrEmpty(d) && d.Trim() != "") name = d.Trim(); }
+            catch (System.ComponentModel.Win32Exception) { }    // yönetici olarak çalışan programın yolu okunamaz
+            float level; bool mute;
+            v.GetMasterVolume(out level);
+            v.GetMute(out mute);
+            list.Add(Json.Obj("id", p.ProcessName, "name", name, "vol", mute ? 0 : (int)Math.Round(level * 100), "icon", path == "" ? "" : IslandFeeds.IconOf(path)));
+        });
+        return list;
+    }
+
+    public void SetApp(string id, float level)
+    {
+        EachApp(delegate(Process p, ISimpleAudioVolume v)
+        {
+            if (p.ProcessName != id) return;
+            Guid none = Guid.Empty;
+            v.SetMasterVolume(level, ref none);
+            v.SetMute(level == 0, ref none);
+        });
+    }
+
+    void EachApp(Action<Process, ISimpleAudioVolume> act)
+    {
+        var used = new List<object>();
+        try
+        {
+            foreach (object session in Sessions(used))
+            {
+                var control = (IAudioSessionControl2)session;
+                int state; uint pid;
+                control.GetState(out state);
+                if (state == 2 /* bitmiş */ || control.IsSystemSoundsSession() == 0 || control.GetProcessId(out pid) < 0 || pid == 0 || Mine((int)pid)) continue;
+                try { using (Process p = Process.GetProcessById((int)pid)) act(p, (ISimpleAudioVolume)session); }
+                catch (ArgumentException) { }           // süreç az önce kapandı
+                catch (InvalidOperationException) { }
+            }
+        }
+        finally { Release(used); }
     }
 
     // Kendi sesimiz WebView2 alt sürecinden çıkar; programın açtırdığı bir tarayıcı ise "başka" sayılır
@@ -156,4 +246,31 @@ interface IAudioSessionControl2
 interface IAudioMeterInformation
 {
     void GetPeakValue(out float peak);
+}
+
+[ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface ISimpleAudioVolume
+{
+    void SetMasterVolume(float level, ref Guid context);
+    void GetMasterVolume(out float level);
+    void SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid context);
+    void GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+}
+
+[ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume
+{
+    void RegisterControlChangeNotify();
+    void UnregisterControlChangeNotify();
+    void GetChannelCount();
+    void SetMasterVolumeLevel();
+    void SetMasterVolumeLevelScalar(float level, ref Guid context);
+    void GetMasterVolumeLevel();
+    void GetMasterVolumeLevelScalar(out float level);
+    void SetChannelVolumeLevel();
+    void SetChannelVolumeLevelScalar();
+    void GetChannelVolumeLevel();
+    void GetChannelVolumeLevelScalar();
+    void SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid context);
+    void GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
 }
