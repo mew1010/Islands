@@ -171,19 +171,22 @@ else {
   for (const p of themePages) if (!mapped.has(p)) fail(`ambient.js: ${p} sayfası THEME eşlemesinde yok`);
 }
 
-// 6. JS & HTML sözdizimi
-for (const file of fs.readdirSync(proto).sort()) {
-  const full = path.join(proto, file);
-  if (file.endsWith('.js')) {
+// 6. JS & HTML sözdizimi (alive/aura settings dahil)
+const htmlToCheck = [
+  ...fs.readdirSync(proto).sort().filter(f => f.endsWith('.js') || f.endsWith('.html')).map(f => ({ rel: f, full: path.join(proto, f) })),
+  ...['alive/settings.html', 'aura/settings.html'].map(f => ({ rel: f, full: path.join(proto, f) })).filter(x => fs.existsSync(x.full))
+];
+for (const { rel, full } of htmlToCheck) {
+  if (rel.endsWith('.js')) {
     try { new Function(fs.readFileSync(full, 'utf8')); }
-    catch (e) { fail(`prototype/${file}: JS sözdizimi hatası (${e.message})`); }
-  } else if (file.endsWith('.html')) {
+    catch (e) { fail(`prototype/${rel}: JS sözdizimi hatası (${e.message})`); }
+  } else {
     const html = fs.readFileSync(full, 'utf8');
     let i = 0;
     for (const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
       if (!m[1].trim()) continue;
       try { new Function(m[1]); }
-      catch (e) { fail(`prototype/${file} <script>#${i}: JS sözdizimi hatası (${e.message})`); }
+      catch (e) { fail(`prototype/${rel} <script>#${i}: JS sözdizimi hatası (${e.message})`); }
       i++;
     }
   }
@@ -207,10 +210,23 @@ for (const file of fs.readdirSync(proto).sort()) {
   }
 }
 
+// 6c. whatsnew.json: tr/en boş olmayan string dizileri olmalı
+{
+  const wn = readJson('prototype/whatsnew.json');
+  for (const [ver, entry] of Object.entries(wn)) {
+    for (const lang of ['tr', 'en']) {
+      if (!Array.isArray(entry?.[lang]) || !entry[lang].length || !entry[lang].every(x => typeof x === 'string' && x.trim()))
+        fail(`prototype/whatsnew.json: ${ver}.${lang} boş olmayan metin dizisi olmalı`);
+    }
+  }
+}
+
 // 7. host/*.cs build.ps1 kapsama ve C# 5 uyumluluk denetimi
 const buildPs1 = read('host/build.ps1');
-for (const f of hostFiles)
-  if (!buildPs1.includes(f)) fail(`host/build.ps1: ${f} derleme listesinde yok`);
+for (const f of hostFiles) {
+  const escF = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp(`(^|[^\\w.])${escF}([^\\w.]|$)`).test(buildPs1)) fail(`host/build.ps1: ${f} derleme listesinde yok`);
+}
 
 function stripCsCommentsAndStrings(src) {
   let out = '', i = 0, n = src.length;
@@ -247,11 +263,14 @@ for (const { name, text } of hostCode) {
     [/\$"/, 'enterpolasyonlu dize ($"...")'],
     [/\?\./, 'null koşullu operatör (?.)'],
     [/\?\[/, 'null koşullu dizin (?[])'],
+    [/\?\?=/, 'null birleştirme ataması (??=)'],
     [/\bnameof\s*\(/, 'nameof(...)'],
     [/\busing\s+var\b/, 'using var'],
     [/\bvar\s*\(/, 'deconstruct tuple var (...)'],
     [/\bout\s+var\b/, 'out var'],
-    [/^\s*(?:public|private|internal|protected|static|override|virtual)\b[^;{}()\n]*=>/m, 'ifade gövdeli üye (=>)']
+    [/\{\s*get;\s*(?:private\s+|protected\s+)?set;\s*\}\s*=/, 'otomatik özellik başlatıcı'],
+    [/\bis\s+[A-Z]\w*\s+[a-z_]\w*\b/, 'desen eşleme (is Type x)'],
+    [/^\s*(?:public|private|internal|protected|static|override|virtual)\b[^;{}\n]*=>/m, 'ifade gövdeli üye (=>)']
   ];
   for (const [re, desc] of rules)
     if (re.test(clean)) fail(`host/${name}: C# 6+ yasak sözdizimi bulundu (${desc})`);

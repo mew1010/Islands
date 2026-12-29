@@ -88,6 +88,15 @@ static class LiveTest
             Dictionary<string, object> o2 = ClaudeCloud.Open(key, p2.StandardOutput.ReadToEnd().Trim());
             Is("agy şifreli ileti", o2["n"] + " " + o2["s"] + " " + o2["p"], "agy ask soru");
         }
+        {
+            string pid, pstate, pname, pnote; DateTime pat;
+            DateTime now = new DateTime(2026, 12, 29, 12, 0, 0, DateTimeKind.Utc);
+            Is("bulut eksik alan reddedilir", ClaudeCloud.ParseMessage(Json.Obj("s", "run", "i", "x"), now, out pid, out pstate, out pname, out pnote, out pat), false);
+            Is("bulut bozuk zaman reddedilir", ClaudeCloud.ParseMessage(Json.Obj("s", "run", "i", "x", "t", "bad"), now, out pid, out pstate, out pname, out pnote, out pat), false);
+            Is("bulut geçersiz durum reddedilir", ClaudeCloud.ParseMessage(Json.Obj("s", "hack", "i", "x", "t", 1000), now, out pid, out pstate, out pname, out pnote, out pat), false);
+            double futureMs = (now.AddHours(5) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+            Is("bulut gelecek zaman kısılır", ClaudeCloud.ParseMessage(Json.Obj("s", "run", "i", "x", "t", futureMs), now, out pid, out pstate, out pname, out pnote, out pat) && pat == now, true);
+        }
 
         // Antigravity kanca ekleme/silme ve olay işleme
         string agyDir = Path.Combine(Path.GetTempPath(), "islands-agy-" + Guid.NewGuid().ToString("N")), agyFile = Path.Combine(agyDir, "hooks.json");

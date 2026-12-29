@@ -9,6 +9,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -401,17 +402,23 @@ sealed class IslandFeeds : IDisposable
                 curTitle = CurrentMediaTitle();
                 if (string.Equals(curTitle, prevTitle, StringComparison.Ordinal)
                     && hwnd != IntPtr.Zero
+                    && !Native.IsIconic(hwnd)
+                    && (Native.GetAsyncKeyState(0x11 /* VK_CONTROL */) & 0x8000) == 0
+                    && (Native.GetAsyncKeyState(0x12 /* VK_MENU */) & 0x8000) == 0
                     && Native.TitleOf(hwnd).IndexOf("YouTube", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     IntPtr prevFg = Native.GetForegroundWindow();
                     Native.SetForegroundWindow(hwnd);
                     Thread.Sleep(60);
-                    byte key = v == "next" ? (byte)0x4E : (byte)0x50;
-                    Native.keybd_event(0x10 /* VK_SHIFT */, 0, 0, UIntPtr.Zero);
-                    Native.keybd_event(key, 0, 0, UIntPtr.Zero);
-                    Native.keybd_event(key, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
-                    Native.keybd_event(0x10 /* VK_SHIFT */, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
-                    Thread.Sleep(80);
+                    if (Native.GetForegroundWindow() == hwnd)
+                    {
+                        byte key = v == "next" ? (byte)0x4E : (byte)0x50;
+                        Native.keybd_event(0x10 /* VK_SHIFT */, 0, 0, UIntPtr.Zero);
+                        Native.keybd_event(key, 0, 0, UIntPtr.Zero);
+                        Native.keybd_event(key, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+                        Native.keybd_event(0x10 /* VK_SHIFT */, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+                        Thread.Sleep(80);
+                    }
                     if (prevFg != IntPtr.Zero && prevFg != hwnd && Native.IsWindow(prevFg))
                         Native.SetForegroundWindow(prevFg);
                 }
@@ -670,18 +677,26 @@ sealed class IslandFeeds : IDisposable
     {
         try
         {
+            Encoding enc;
+            try { enc = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
+            catch (Exception) { enc = Encoding.UTF8; }
             var psi = new ProcessStartInfo("netsh.exe", args)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
-                StandardOutputEncoding = Encoding.UTF8
+                StandardOutputEncoding = enc
             };
             using (Process p = Process.Start(psi))
             {
-                string output = p.StandardOutput.ReadToEnd();
-                p.WaitForExit(timeoutMs);
-                return output;
+                var read = p.StandardOutput.ReadToEndAsync();
+                if (!read.Wait(timeoutMs))
+                {
+                    try { p.Kill(); } catch (Exception) { }
+                    return "";
+                }
+                p.WaitForExit(1000);
+                return read.Result;
             }
         }
         catch (Exception) { return ""; }
@@ -755,7 +770,7 @@ sealed class IslandFeeds : IDisposable
 
     void ConnectWifi(string ssid)
     {
-        string clean = ssid.Replace("\"", "").Replace("\r", "").Replace("\n", "").Trim();
+        string clean = ssid.Replace("\"", "").Replace("\r", "").Replace("\n", "").Trim().TrimEnd('\\');
         if (clean == "") return;
         RunNetsh("wlan connect name=\"" + clean + "\"", 5000);
         Thread.Sleep(1500);

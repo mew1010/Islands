@@ -42,13 +42,15 @@ try {
 
     # Çekilen değişiklik ya da daha önce yarım kalan derleme: kaynak exe'den yeniyse derle.
     $built = Get-Item -LiteralPath $exe -ErrorAction SilentlyContinue
-    $sources = @(Get-ChildItem (Join-Path $root 'host\*') -File -Include *.cs, *.ps1, *.ico, *.manifest) +
+    $sources = @(Get-ChildItem -Path (Join-Path $root 'host\*') -File -Include *.cs, *.ps1, *.ico, *.manifest) +
         @(Get-Item (Join-Path $root 'tools\version.json'))
     $needBuild = -not $built -or [bool]($sources | Where-Object { $_.LastWriteTimeUtc -gt $built.LastWriteTimeUtc })
 
     $running = Get-Islands
+    $stopped = $false   # Start-Islands yalnız bu betik kapattıysa (ya da zaten kapalıydı ve pencere açıksa) çalışır
     try {
         if ($running -and ($changed -or $needBuild)) {
+            $stopped = $true
             & $exe --exit
             foreach ($p in $running) {
                 if (-not $p.WaitForExit(15000)) { $p | Stop-Process -Force; $p.WaitForExit() }
@@ -72,7 +74,7 @@ try {
         }
     }
     finally {
-        if (Test-Path -LiteralPath $exe) { Start-Islands }
+        if ((Test-Path -LiteralPath $exe) -and ($stopped -or (-not $running -and -not $Silent))) { Start-Islands }
     }
     $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Islands'   # install.ps1 kurduysa: Uygulamalar listesindeki sürüm
     if ($changed -and (Test-Path $uninstallKey)) {

@@ -23,14 +23,18 @@ static class CloudSync
     static readonly string AccountPath = Path.Combine(Log.DataDir, "account.dat");
 
     static readonly object Gate = new object();
+    static readonly object SaveGate = new object();
+    static int sessionGen, dirtyGen;
     static string uid = "", email = "", name = "", photo = "", refreshToken = "", idToken = "";
     static DateTime idExpiry = DateTime.MinValue, lastSyncUtc = DateTime.MinValue;
     static string status = "signed_out";                // signed_out, signing_in, syncing, synced, error
-    static string errorCode = "";                       // "", "net", "auth", "timeout"
-    static bool dirty, applyingPull, busy, stateChanged, pendingApply, retryPull;   // retryPull: başarısız olan işlem buluta bakarak başlamıştı, yinelenince de öyle başlar
+    static string errorCode = "";                       // "", "net", "auth", "timeout", "limit"
+    static bool dirty, applyingPull, busy, stateChanged, pendingApply, retryPull, pendingInitialSync;   // retryPull: başarısız olan işlem buluta bakarak başlamıştı, yinelenince de öyle başlar
     static DateTime pushDue = DateTime.MaxValue;
     static HttpListener activeListener;
     static Dictionary<string, object> pulledIslands, pulledAlive, pulledAura;
+
+    static CloudSync() { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; }   // TLS 1.2
 
     public static bool SignedIn { get { lock (Gate) return !string.IsNullOrEmpty(uid) && !string.IsNullOrEmpty(refreshToken); } }
 
@@ -97,9 +101,12 @@ static class CloudSync
             byte[] cipher = Native.Protect(Encoding.UTF8.GetBytes(json));
             if (cipher == null) return;
             Directory.CreateDirectory(Log.DataDir);
-            string tmp = AccountPath + ".tmp";
-            File.WriteAllBytes(tmp, cipher);
-            if (File.Exists(AccountPath)) File.Replace(tmp, AccountPath, null); else File.Move(tmp, AccountPath);
+            lock (SaveGate)
+            {
+                string tmp = AccountPath + ".tmp";
+                File.WriteAllBytes(tmp, cipher);
+                if (File.Exists(AccountPath)) File.Replace(tmp, AccountPath, null); else File.Move(tmp, AccountPath);
+            }
         }
         catch (Exception ex) { Log.Write("Bulut hesabı kaydedilemedi: " + ex.Message); }
     }
@@ -112,7 +119,7 @@ static class CloudSync
         {
             if (applyingPull || string.IsNullOrEmpty(uid) || string.IsNullOrEmpty(refreshToken)) return;
             first = !dirty;
-            dirty = true; retryPull = false;
+            dirty = true; dirtyGen++; retryPull = false;
             pushDue = DateTime.UtcNow.AddSeconds(3);
         }
         if (first) SaveAccount();                       // gönderilemeden kapanırsa sonraki açılışta gönderilir
@@ -148,51 +155,87 @@ static class CloudSync
         ThreadPool.QueueUserWorkItem(delegate { WaitForCallback(listener, nonce, lang == "tr"); });
     }
 
+    // Akıştan en fazla maxBytes okur; aşarsa null döner (chunked isteklerde ContentLength64 == -1 olduğundan sınırsız ReadToEnd önlenir)
+    internal static string ReadCapped(Stream st, int maxBytes)
+    {
+        if (st == null) return "";
+        var buf = new byte[8192];
+        using (var ms = new MemoryStream())
+        {
+            int n;
+            while ((n = st.Read(buf, 0, Math.Min(buf.Length, maxBytes - (int)ms.Length + 1))) > 0)
+            {
+                if (ms.Length + n > maxBytes) return null;
+                ms.Write(buf, 0, n);
+            }
+            return Encoding.UTF8.GetString(ms.ToArray());
+        }
+    }
+
     static void WaitForCallback(HttpListener listener, string expectedNonce, bool tr)
     {
         try
         {
-            IAsyncResult ar = listener.BeginGetContext(null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(TimeSpan.FromMinutes(3)))
+            DateTime deadline = DateTime.UtcNow.AddMinutes(3);
+            while (true)
             {
+                TimeSpan left = deadline - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero)
+                {
+                    lock (Gate)
+                    {
+                        if (activeListener == listener && status == "signing_in") { status = SignedIn ? "synced" : "signed_out"; errorCode = "timeout"; stateChanged = true; }
+                    }
+                    return;
+                }
+                IAsyncResult ar = listener.BeginGetContext(null, null);
+                if (!ar.AsyncWaitHandle.WaitOne(left))
+                {
+                    lock (Gate)
+                    {
+                        if (activeListener == listener && status == "signing_in") { status = SignedIn ? "synced" : "signed_out"; errorCode = "timeout"; stateChanged = true; }
+                    }
+                    return;
+                }
+                HttpListenerContext ctx;
+                try { ctx = listener.EndGetContext(ar); }
+                catch { return; }
+
+                string path = ctx.Request.Url != null ? ctx.Request.Url.AbsolutePath : "";
+                if (path != "/callback") { ctx.Response.StatusCode = 404; try { ctx.Response.Close(); } catch { } continue; }
+                if (ctx.Request.HttpMethod != "POST") { ctx.Response.StatusCode = 405; try { ctx.Response.Close(); } catch { } continue; }
+
+                string body = ReadCapped(ctx.Request.InputStream, 65536);
+                if (body == null) { ctx.Response.StatusCode = 413; try { ctx.Response.Close(); } catch { } continue; }
+                var form = ParseForm(body);
+                string st = Get(form, "state"), u = Get(form, "uid"), rt = Get(form, "refreshToken"), tok = Get(form, "idToken");
+                bool ok = st == expectedNonce && !string.IsNullOrEmpty(u) && !string.IsNullOrEmpty(rt);
+                WriteCallbackHtml(ctx.Response, ok, tr);
+                if (!ok)
+                {
+                    lock (Gate) { status = SignedIn ? "synced" : "signed_out"; errorCode = "auth"; stateChanged = true; }
+                    return;
+                }
                 lock (Gate)
                 {
-                    if (activeListener == listener && status == "signing_in") { status = SignedIn ? "synced" : "signed_out"; errorCode = "timeout"; stateChanged = true; }
+                    sessionGen++;
+                    uid = u;
+                    email = Get(form, "email");
+                    name = Get(form, "name");
+                    photo = Get(form, "photo");
+                    refreshToken = rt;
+                    idToken = tok;
+                    idExpiry = string.IsNullOrEmpty(tok) ? DateTime.MinValue : DateTime.UtcNow.AddMinutes(50);
+                    lastSyncUtc = DateTime.MinValue;
+                    status = "syncing";
+                    errorCode = "";
+                    pendingInitialSync = true;
+                    stateChanged = true;
                 }
+                SaveAccount();
+                Log.Write("Google ile giriş yapıldı: " + email);
                 return;
             }
-            HttpListenerContext ctx;
-            try { ctx = listener.EndGetContext(ar); }
-            catch { return; }
-
-            string body = "";
-            using (var sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) body = sr.ReadToEnd();
-            var form = ParseForm(body);
-            string st = Get(form, "state"), u = Get(form, "uid"), rt = Get(form, "refreshToken"), tok = Get(form, "idToken");
-            bool ok = st == expectedNonce && !string.IsNullOrEmpty(u) && !string.IsNullOrEmpty(rt);
-            WriteCallbackHtml(ctx.Response, ok, tr);
-            if (!ok)
-            {
-                lock (Gate) { status = SignedIn ? "synced" : "signed_out"; errorCode = "auth"; stateChanged = true; }
-                return;
-            }
-            lock (Gate)
-            {
-                uid = u;
-                email = Get(form, "email");
-                name = Get(form, "name");
-                photo = Get(form, "photo");
-                refreshToken = rt;
-                idToken = tok;
-                idExpiry = string.IsNullOrEmpty(tok) ? DateTime.MinValue : DateTime.UtcNow.AddMinutes(50);
-                lastSyncUtc = DateTime.MinValue;
-                status = "syncing";
-                errorCode = "";
-                stateChanged = true;
-            }
-            SaveAccount();
-            Log.Write("Google ile giriş yapıldı: " + email);
-            StartBackgroundSync(true, true);            // ilk girişte bulut varsa çek, yoksa yerel ayarları gönder
         }
         catch (Exception ex)
         {
@@ -219,15 +262,16 @@ static class CloudSync
         CancelListener();
         lock (Gate)
         {
+            sessionGen++;
             uid = email = name = photo = refreshToken = idToken = "";
             idExpiry = lastSyncUtc = DateTime.MinValue;
             status = "signed_out"; errorCode = "";
             dirty = false; pushDue = DateTime.MaxValue;
-            pendingApply = false;
+            pendingApply = false; pendingInitialSync = false;
             pulledIslands = pulledAlive = pulledAura = null;
             stateChanged = true;
         }
-        try { if (File.Exists(AccountPath)) File.Delete(AccountPath); } catch { }
+        lock (SaveGate) { try { if (File.Exists(AccountPath)) File.Delete(AccountPath); } catch { } }
         Log.Write("Bulut hesabından çıkış yapıldı");
     }
 
@@ -243,7 +287,7 @@ static class CloudSync
     // HostContext.Watch() içinden UI iş parçacığında çağrılır
     public static void Tick(Action applySettings, Action postState)
     {
-        bool doApply = false, doPost = false, doPush = false;
+        bool doApply = false, doPost = false, doPush = false, doInitial = false;
         Dictionary<string, object> pf = null, pa = null, pu = null;
         lock (Gate)
         {
@@ -254,10 +298,13 @@ static class CloudSync
                 pulledIslands = pulledAlive = pulledAura = null;
                 doApply = true;
             }
-            if (dirty && !busy && DateTime.UtcNow >= pushDue && !string.IsNullOrEmpty(uid) && !string.IsNullOrEmpty(refreshToken))
+            if (pendingInitialSync && !busy && !string.IsNullOrEmpty(uid) && !string.IsNullOrEmpty(refreshToken))
             {
-                dirty = false;
-                pushDue = DateTime.MaxValue;
+                pendingInitialSync = false;
+                doInitial = true;
+            }
+            else if (dirty && !busy && DateTime.UtcNow >= pushDue && !string.IsNullOrEmpty(uid) && !string.IsNullOrEmpty(refreshToken))
+            {
                 doPush = true;
             }
             if (stateChanged) { stateChanged = false; doPost = true; }
@@ -275,7 +322,8 @@ static class CloudSync
             finally { lock (Gate) applyingPull = false; }
             Log.Write("Buluttan ayarlar uygulandı");
         }
-        if (doPush) StartBackgroundSync(false, true);
+        if (doInitial) StartBackgroundSync(true, true);
+        else if (doPush) StartBackgroundSync(false, true);
         if (doPost && postState != null) postState();
     }
 
@@ -283,11 +331,16 @@ static class CloudSync
     static void StartBackgroundSync(bool preferPull, bool pushIfMissing)
     {
         string flJson, alJson, auJson;
+        int myGen, myDirtyGen;
+        bool clearedDirty = false;
         lock (Gate)
         {
             if (busy || string.IsNullOrEmpty(uid) || string.IsNullOrEmpty(refreshToken)) return;
             busy = true;
+            myGen = sessionGen;
+            myDirtyGen = dirtyGen;
             preferPull |= retryPull || lastSyncUtc == DateTime.MinValue;   // hiç eşitlenmemiş cihaz önce buluta bakar, yedeğin üstüne yazmaz
+            if (!preferPull && dirty) { dirty = false; pushDue = DateTime.MaxValue; clearedDirty = true; }
             status = "syncing";
             errorCode = "";
             stateChanged = true;
@@ -298,39 +351,44 @@ static class CloudSync
             alJson = Json.Stringify(PetSettings.ExportPortable());
             auJson = Json.Stringify(AuraSettings.ExportPortable());
         }
-        catch { lock (Gate) { busy = false; status = "error"; errorCode = "net"; stateChanged = true; } throw; }   // ilk girişte arka planda alınır: o anda değişen ayar listesi hata verebilir
-        ThreadPool.QueueUserWorkItem(delegate { RunSync(preferPull, pushIfMissing, flJson, alJson, auJson); });
+        catch { lock (Gate) { busy = false; if (clearedDirty) dirty = true; status = "error"; errorCode = "net"; stateChanged = true; } throw; }
+        ThreadPool.QueueUserWorkItem(delegate { RunSync(myGen, myDirtyGen, preferPull, pushIfMissing, flJson, alJson, auJson); });
     }
 
-    static void RunSync(bool preferPull, bool pushIfMissing, string flJson, string alJson, string auJson)
+    static void RunSync(int myGen, int myDirtyGen, bool preferPull, bool pushIfMissing, string flJson, string alJson, string auJson)
     {
         try
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2
             bool offline;
             string tok = EnsureIdToken(out offline);
+            lock (Gate) { if (sessionGen != myGen) return; }
             if (string.IsNullOrEmpty(tok))
             {
-                lock (Gate) { status = "error"; errorCode = offline ? "net" : "auth"; stateChanged = true; }
+                lock (Gate) { if (sessionGen == myGen) { status = "error"; errorCode = offline ? "net" : "auth"; stateChanged = true; } }
                 return;
             }
             string curUid;
             DateTime localSynced;
-            lock (Gate) { curUid = uid; localSynced = lastSyncUtc; }
+            lock (Gate) { if (sessionGen != myGen) return; curUid = uid; localSynced = lastSyncUtc; }
 
             if (preferPull)
             {
                 DateTime cloudUpdated;
                 Dictionary<string, object> fObj, aObj, uObj;
                 int pullRes = PullDocument(tok, curUid, out cloudUpdated, out fObj, out aObj, out uObj);
+                lock (Gate) { if (sessionGen != myGen) return; }
                 if (pullRes == 1)
                 {
                     if (localSynced == DateTime.MinValue || cloudUpdated > localSynced.AddSeconds(2))
                     {
+                        bool stale;
                         lock (Gate)
                         {
+                            if (sessionGen != myGen) return;
+                            stale = dirtyGen != myDirtyGen;
                             pulledIslands = fObj; pulledAlive = aObj; pulledAura = uObj;
-                            pendingApply = true; dirty = false; pushDue = DateTime.MaxValue;
+                            pendingApply = true;
+                            if (!stale) { dirty = false; pushDue = DateTime.MaxValue; }
                             lastSyncUtc = cloudUpdated == DateTime.MinValue ? DateTime.UtcNow : cloudUpdated;
                             status = "synced"; errorCode = ""; stateChanged = true;
                         }
@@ -339,50 +397,54 @@ static class CloudSync
                     }
                     if (!pushIfMissing)
                     {
-                        lock (Gate) { status = "synced"; errorCode = ""; stateChanged = true; }
+                        lock (Gate) { if (sessionGen == myGen) { status = "synced"; errorCode = ""; stateChanged = true; } }
                         return;
                     }
                 }
                 else if (pullRes < 0)
                 {
-                    lock (Gate) { status = "error"; errorCode = pullRes == -2 ? "auth" : "net"; stateChanged = true; }
+                    lock (Gate) { if (sessionGen == myGen) { status = "error"; errorCode = pullRes == -2 ? "auth" : "net"; stateChanged = true; } }
                     return;
                 }
                 else if (!pushIfMissing)
                 {
-                    lock (Gate) { status = "synced"; errorCode = ""; stateChanged = true; }
+                    lock (Gate) { if (sessionGen == myGen) { status = "synced"; errorCode = ""; stateChanged = true; } }
                     return;
                 }
             }
 
             DateTime nowUtc = DateTime.UtcNow;
             int pushRes = PushDocument(tok, curUid, nowUtc, flJson, alJson, auJson);
+            lock (Gate) { if (sessionGen != myGen) return; }
             if (pushRes == 1)
             {
-                lock (Gate) { lastSyncUtc = nowUtc; status = "synced"; errorCode = ""; stateChanged = true; }
+                lock (Gate) { if (sessionGen != myGen) return; lastSyncUtc = nowUtc; status = "synced"; errorCode = ""; stateChanged = true; }
                 SaveAccount();
                 Log.Write("Ayarlar buluta kaydedildi");
             }
             else
             {
-                lock (Gate) { status = "error"; errorCode = pushRes == -2 ? "auth" : "net"; stateChanged = true; }
+                lock (Gate) { if (sessionGen == myGen) { status = "error"; errorCode = pushRes == -3 ? "limit" : pushRes == -2 ? "auth" : "net"; stateChanged = true; } }
             }
         }
         catch (Exception ex)
         {
             Log.Write("Bulut eşitleme hatası: " + ex.Message);
-            lock (Gate) { status = "error"; errorCode = "net"; stateChanged = true; }
+            lock (Gate) { if (sessionGen == myGen) { status = "error"; errorCode = "net"; stateChanged = true; } }
         }
         finally
         {
-            bool failed;
+            bool failed = false;
             lock (Gate)
             {
                 busy = false;
-                // Gönderilemeyen değişiklik unutulmaz: ağ gelince yeniden denenir
-                failed = pushIfMissing && status == "error" && !string.IsNullOrEmpty(uid);
-                retryPull = failed && preferPull;
-                if (failed) { dirty = true; pushDue = DateTime.UtcNow.AddSeconds(errorCode == "net" ? 60 : 1800); }
+                if (sessionGen == myGen)
+                {
+                    // Gönderilemeyen değişiklik unutulmaz: ağ gelince yeniden denenir; boyut aşımında (limit) sonsuz döngüye girilmez
+                    failed = pushIfMissing && status == "error" && errorCode != "limit" && !string.IsNullOrEmpty(uid);
+                    retryPull = failed && preferPull;
+                    if (failed) { dirty = true; pushDue = DateTime.UtcNow.AddSeconds(errorCode == "net" ? 60 : 1800); }
+                }
             }
             if (failed) SaveAccount();
         }
@@ -392,10 +454,12 @@ static class CloudSync
     {
         offline = false;
         string rt;
+        int myGen;
         lock (Gate)
         {
             if (!string.IsNullOrEmpty(idToken) && DateTime.UtcNow < idExpiry) return idToken;
             rt = refreshToken;
+            myGen = sessionGen;
         }
         if (string.IsNullOrEmpty(rt)) return null;
         string body = "grant_type=refresh_token&refresh_token=" + Uri.EscapeDataString(rt);
@@ -409,13 +473,15 @@ static class CloudSync
         string nextRt = o.ContainsKey("refresh_token") ? o["refresh_token"] as string : null;
         int expSec = 3000;
         if (o.ContainsKey("expires_in")) int.TryParse(Convert.ToString(o["expires_in"]), out expSec);
+        bool save = false;
         lock (Gate)
         {
+            if (sessionGen != myGen) return null;
             idToken = nextTok ?? "";
-            if (!string.IsNullOrEmpty(nextRt)) refreshToken = nextRt;
+            if (!string.IsNullOrEmpty(nextRt)) { refreshToken = nextRt; save = true; }
             idExpiry = DateTime.UtcNow.AddSeconds(Math.Max(60, expSec - 120));
         }
-        if (!string.IsNullOrEmpty(nextRt)) SaveAccount();
+        if (save) SaveAccount();
         return nextTok;
     }
 
@@ -458,6 +524,13 @@ static class CloudSync
 
     static int PushDocument(string tok, string curUid, DateTime nowUtc, string flJson, string alJson, string auJson)
     {
+        if (Encoding.UTF8.GetByteCount(flJson ?? "") > 32768
+            || Encoding.UTF8.GetByteCount(alJson ?? "") > 32768
+            || Encoding.UTF8.GetByteCount(auJson ?? "") > 4096)
+        {
+            Log.Write("Bulut eşitleme boyut sınırı aşıldı");
+            return -3;
+        }
         string dev = Environment.MachineName ?? "Windows PC";
         if (dev.Length > 100) dev = dev.Substring(0, 100);
         var fields = Json.Obj(
@@ -517,12 +590,14 @@ static class CloudSync
         }
         catch (WebException ex)
         {
-            var resp = ex.Response as HttpWebResponse;
-            if (resp != null)
+            using (var resp = ex.Response as HttpWebResponse)
             {
-                statusCode = (int)resp.StatusCode;
-                try { using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) return sr.ReadToEnd(); }
-                catch { }
+                if (resp != null)
+                {
+                    statusCode = (int)resp.StatusCode;
+                    try { using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) return sr.ReadToEnd(); }
+                    catch { }
+                }
             }
             return null;
         }

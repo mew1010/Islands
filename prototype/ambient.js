@@ -14,6 +14,8 @@
     const hp = ac.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = ['volcano', 'fire', 'train', 'rain', 'storm', 'bridge', 'steam', 'race', 'road', 'cove', 'mine'].includes(theme) ? 45 : theme === 'roundabout' ? 78 : 180; hp.Q.value = 0.6;   // volkanın, trenin ve gök gürültüsünün gümbürtüsü alçak kalır
     master.connect(hp).connect(trim).connect(ac.destination);
+    const live = () => ac.state === 'running' || (typeof OfflineAudioContext !== 'undefined' && ac instanceof OfflineAudioContext);
+    const to = (a, v, tc = 0.35) => { const t = ac.currentTime; a.cancelScheduledValues(t); a.setTargetAtTime(v, t, tc); };
 
     // 5 sn'lik döngülü gürültü; sonu başına karıştırılır, döngü yerinde tık duyulmaz
     function noiseBuffer() {
@@ -219,11 +221,10 @@
       every(0.35, 1.3, 'day', murmur, 1); every(3, 9, 'night', murmur, 3);
       every(5, 16, 'day', t => songbird(t, master), 4); every(25, 60, 'day', t => { for (let i = 0, p = panned(master, 0.75); i < 7; i++) tone(t + i * 0.42 + rand(0, 0.03), 0.5, [1180, 1175], 0.02, p, 'triangle', 0.003); }, 20);   // demirci örsü
       crickets();
-      const live = () => ac.state === 'running' || ac.state === undefined || ac instanceof OfflineAudioContext;
       window.islandsGate = {
-        crowd: k => { people = k; crowd.forEach((g, i) => g.setTargetAtTime([0.03, 0.02, 0.008][i] * k * rand(0.7, 1.3), ac.currentTime, 0.6)); },
+        crowd: k => { people = k; if (!live()) return; crowd.forEach((g, i) => to(g, [0.03, 0.02, 0.008][i] * k * rand(0.7, 1.3), 0.6)); },
         // Sayfa saniyede dört kez çağırır; duvar kâğıdı duraklatılıp çağrı kesilince teker sesi kendiliğinden söner
-        wheels: k => { const t = ac.currentTime; for (const [g, v, s] of [[wheels, 0.05 * k * rand(0.7, 1.2), 0.15], [stones, 0.016 * k * rand(0.4, 1.4), 0.1]]) { g.cancelScheduledValues(t); g.setTargetAtTime(v, t, s); g.setTargetAtTime(0, t + 1.5, 0.8); } },
+        wheels: k => { if (!live()) return; const t = ac.currentTime; for (const [g, v, s] of [[wheels, 0.05 * k * rand(0.7, 1.2), 0.15], [stones, 0.016 * k * rand(0.4, 1.4), 0.1]]) { g.cancelScheduledValues(t); g.setTargetAtTime(v, t, s); g.setTargetAtTime(0, t + 1.5, 0.8); } },
         hoof(k, pan, speed) {                                     // çeyrek saniyede bir çağrılır: taşta nal
           if (!live()) return;
           const out = panned(master, pan), t = ac.currentTime + rand(0, 0.06);
@@ -255,16 +256,17 @@
       let wash = null, choir = null, leaves = null, calm = 0.6, gust = 0.5;   // calm: kuşların o anki canlılığı, gust: esintinin kabarması; ikisi de ara ara neredeyse susar
       every(8, 18, 'any', () => { gust = rand(0.1, 1); }, 6);
       every(9, 24, 'any', () => { calm = Math.max(0.05, rand(-0.6, 1)); }, 9);
-      recording('sounds/breeze.ogg', 0.045, 1).then(g => { leaves = g.gain; }).catch(err => console.warn('Esinti kaydı yüklenemedi', err));
-      { const mild = ac.createBiquadFilter(); mild.type = 'lowpass'; mild.frequency.value = 2300; mild.Q.value = 0.4; mild.connect(master); recording('sounds/birds.ogg', 0.05, 1, false, mild).then(g => { choir = g.gain; }).catch(err => console.warn('Kuş kaydı yüklenemedi', err)); }
-      { const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1800; soft.connect(master); recording('sounds/rain.ogg', 0, 1, false, soft).then(g => { wash = g.gain; }).catch(err => console.warn('Yağmur kaydı yüklenemedi', err));   // yağmurun zemini yumuşaktır (tizi yol hışırtısı gibi duyulur), üstüne yaprağa düşen seyrek damlalar gelir
-        const drop = grains('sounds/drops.ogg'); drop.loaded.catch(err => console.warn('Damla kaydı yüklenemedi', err));
+      const loads = [];
+      loads.push(recording('sounds/breeze.ogg', 0.045, 1).then(g => { leaves = g.gain; }).catch(err => console.warn('Esinti kaydı yüklenemedi', err)));
+      { const mild = ac.createBiquadFilter(); mild.type = 'lowpass'; mild.frequency.value = 2300; mild.Q.value = 0.4; mild.connect(master); loads.push(recording('sounds/birds.ogg', 0.05, 1, false, mild).then(g => { choir = g.gain; }).catch(err => console.warn('Kuş kaydı yüklenemedi', err))); }
+      { const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1800; soft.connect(master); loads.push(recording('sounds/rain.ogg', 0, 1, false, soft).then(g => { wash = g.gain; }).catch(err => console.warn('Yağmur kaydı yüklenemedi', err)));   // yağmurun zemini yumuşaktır (tizi yol hışırtısı gibi duyulur), üstüne yaprağa düşen seyrek damlalar gelir
+        const drop = grains('sounds/drops.ogg'); loads.push(drop.loaded.catch(err => console.warn('Damla kaydı yüklenemedi', err)));
         every(0.012, 0.055, 'any', t => { if (Math.random() < shower) { const k = Math.random() ** 2; drop.play(t, 0.004 + 0.012 * k, 900 + 1800 * k, rand(-0.85, 0.85)); } }, 0.2);
       }
-      const to = (a, v, tc = 0.35) => { const t = ac.currentTime; a.cancelScheduledValues(t); a.setTargetAtTime(v, t, tc); }, fade = (a, v) => { to(a, v); a.setTargetAtTime(0, ac.currentTime + 1.5, 0.8); };   // duvar kâğıdı durunca araç sesi kendiliğinden söner
+      const fade = (a, v) => { to(a, v); a.setTargetAtTime(0, ac.currentTime + 1.5, 0.8); };   // duvar kâğıdı durunca araç sesi kendiliğinden söner
       let shower = 0;
       window.islandsRoad = (cars, rain) => {                      // sayfa saniyede sekiz kez çağırır: x ekrandaki yer (-1..1), d göze uzaklık, v hız, kind tür
-        if (ac.state !== 'running' && !(ac instanceof OfflineAudioContext)) return;
+        if (!live()) return;
         shower = rain; const near = cars.slice().sort((a, b) => a.d - b.d).slice(0, voices.length);
         for (const c of near) if (!voices.some(v => v.id === c.id)) { const v = voices.find(v => !near.some(q => q.id === v.id)); v.id = c.id; v.p.setValueAtTime(clampPan(c.x), ac.currentTime); }
         for (const v of voices) {
@@ -275,7 +277,8 @@
         if (wash) to(wash, 0.06 * rain, 1.5); if (leaves) to(leaves, 0.09 * gust * (1 - 0.5 * rain), 3); if (choir) to(choir, 0.05 * calm * (1 - 0.55 * rain), 3);
       };
       // Arada öten tek kuş: gözlerdeki kayıtlardan biri, her seferinde başka uzaklık, yön ve hızda; yağmurda seyrekleşir
-      let songs, last = -1; fetch('sounds/songs.ogg').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => { songs = b; }).catch(err => console.warn('Kuş kaydı yüklenemedi', err));
+      let songs, last = -1; loads.push(fetch('sounds/songs.ogg').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => { songs = b; }).catch(err => console.warn('Kuş kaydı yüklenemedi', err)));
+      ready = Promise.all(loads);
       every(16, 45, 'any', t => {
         if (!songs || shower > 0.3 && Math.random() < 0.7) return; const n = Math.round(songs.duration / 5); let i; do i = Math.floor(Math.random() * n); while (n > 1 && i === last); last = i;
         const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), k = rand(0.25, 0.8); src.buffer = songs; src.playbackRate.value = rand(0.88, 1.04); f.type = 'lowpass'; f.frequency.value = 1600 + 2000 * k; g.gain.value = 0.022 * k; src.connect(f).connect(g).connect(panned(master, rand(-0.8, 0.8))); src.start(t, i * 5, 4.9);
@@ -287,8 +290,11 @@
       out.type = 'peaking'; out.frequency.value = 200; out.Q.value = 0.8; out.gain.value = -5; snow.type = 'highshelf'; snow.frequency.value = 3500; snow.gain.value = -3;
       calm.threshold.value = -20; calm.ratio.value = 2; calm.attack.value = 0.03; calm.release.value = 0.25; out.connect(snow).connect(calm).connect(master);
       const far = ac.createBiquadFilter(); far.type = 'lowpass'; far.frequency.value = 5000; far.Q.value = 0.4; far.connect(out);
-      recording('sounds/town.ogg', 0.3, 1, false, far).catch(err => console.warn('Şehir kaydı yüklenemedi', err));
-      let clip; fetch('sounds/motors.ogg').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => { clip = b; }).catch(err => console.warn('Motor kaydı yüklenemedi', err));
+      let clip;
+      ready = Promise.all([
+        recording('sounds/town.ogg', 0.3, 1, false, far).catch(err => console.warn('Şehir kaydı yüklenemedi', err)),
+        fetch('sounds/motors.ogg').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => { clip = b; }).catch(err => console.warn('Motor kaydı yüklenemedi', err))
+      ]);
       const n = ac.sampleRate, room = ac.createBuffer(2, n * 1.2, n), echo = ac.createConvolver(), wet = ac.createGain();   // karşılıklı taş evlerin kısa, boğuk yankısı
       for (let c = 0; c < 2; c++) { const d = room.getChannelData(c); let y = 0; for (let i = 0; i < d.length; i++) { y += ((Math.random() * 2 - 1) - y) * 0.2; d[i] = y * Math.exp(-i / n * 6.9); } }
       echo.buffer = room; wet.gain.value = 0.3; echo.connect(wet).connect(out);
@@ -555,20 +561,19 @@
     } else if (theme === 'greenhouse') {                          // Piksel Sera
       ready = greenhouse();
     } else if (theme === 'train') {                               // Piksel Tren Yolculuğu: rayların ritmi; tünelde yükselir
-      ready = recording('sounds/train.ogg', 1, 1, true).then(g => { window.islandsTunnel = on => g.gain.setTargetAtTime(on ? 1.8 : 1, ac.currentTime, 0.25); }).catch(err => console.warn('Tren kaydı yüklenemedi', err));
+      ready = recording('sounds/train.ogg', 1, 1, true).then(g => { window.islandsTunnel = on => { if (live()) to(g.gain, on ? 1.8 : 1, 0.25); }; }).catch(err => console.warn('Tren kaydı yüklenemedi', err));
       thunder(0.2);                                                // fırtınalı bölgelerdeki şimşek
     } else if (theme === 'storm') {                               // Piksel Deniz Feneri: dalga, fırtına, gök gürültüsü
       ready = Promise.all([recording('sounds/sea.mp3', 0.11, 1), recording('sounds/storm.ogg', 0.22, 1)]).catch(err => console.warn('Fırtına kaydı yüklenemedi', err));
       thunder(0.4);
     } else if (theme === 'bridge') {                              // Piksel Lanetli Köprü
       bridge();
-    } else if (theme === 'steam') {                               // Piksel Viyadük: vadide kuşlar, gece cırcır böcekleri; buharlı trenler yaklaştıkça duyulur
+    } else if (theme === 'steam') {                               // Piksel Viyadük: vadide kuşlar, gece cırcır böcekleri; buharlı trenler yaklaştça duyulur
       let bed = null;
       ready = recording('sounds/train.ogg', 0, 1, true).then(g => { bed = g.gain; }).catch(err => console.warn('Tren kaydı yüklenemedi', err));
-      const live = () => ac.state === 'running';                  // ses kapalıyken birikip sonra çalmasın
       window.islandsSteam = {                                     // k: trenin yakınlığı, pan: ekrandaki yeri
         // Sayfa saniyede dört kez çağırır; duvar kâğıdı duraklatılıp çağrı kesilince ray sesi kendiliğinden söner
-        rails: k => { if (!bed) return; const t = ac.currentTime; bed.cancelScheduledValues(t); bed.setTargetAtTime(0.5 * k, t, 0.4); bed.setTargetAtTime(0, t + 1.5, 0.8); },
+        rails: k => { if (!bed || !live()) return; const t = ac.currentTime; bed.cancelScheduledValues(t); bed.setTargetAtTime(0.5 * k, t, 0.4); bed.setTargetAtTime(0, t + 1.5, 0.8); },
         chuff: (k, pan) => {                                      // egzoz vuruşu; tiz kısmı uzakta duyulmaz
           if (!live() || k < 0.02) return;
           const t = ac.currentTime + 0.02, out = panned(master, pan);
@@ -646,7 +651,7 @@
         tone(t, 0.7, [46, 26], 0.32 * k, master, 'sine', 0.01);
         for (let i = 0; i < 14; i++) hit(t + 0.3 + i * rand(0.04, 0.2), rand(0.01, 0.03), rand(1800, 5500), 5, rand(0.02, 0.06), panned(master, rand(-0.9, 0.9)));
       };
-      window.islandsRumble = (drive, lake) => rg.gain.setTargetAtTime(0.16 + 0.34 * drive + 0.08 * lake, ac.currentTime, 0.5);
+      window.islandsRumble = (drive, lake) => { if (live()) to(rg.gain, 0.16 + 0.34 * drive + 0.08 * lake, 0.5); };
     } else if (theme === 'polar') {                               // buzul lagünü: rüzgâr, uzak kıyı dalgası, buz çatırtısı, kuş, fok ve penguen sesleri
       ready = recording('sounds/sea.mp3', 0.07, 0.8).catch(err => console.warn('Dalga kaydı yüklenemedi', err));
       // Rüzgâr: süzgeçten geçen gürültü yavaş salınımlarla kabarıp söner; üstünde ince bir ıslık
@@ -701,7 +706,7 @@
       wind.connect(rl).connect(rh).connect(rg).connect(master);
       wind.start(0, rand(0, 4));
       let rain = 0;
-      window.islandsRain = k => { rain = k; rg.gain.setTargetAtTime(0.05 * k, ac.currentTime, 1.5); };
+      window.islandsRain = k => { rain = k; if (live()) to(rg.gain, 0.05 * k, 1.5); };
       const tap = (t, out) => {                                   // tek damla: çok kısa, yumuşak süzgeçli tık
         const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), d = rand(0.008, 0.02);
         src.buffer = white; f.type = 'bandpass'; f.frequency.value = rand(1800, 4200); f.Q.value = 1.2;
@@ -728,6 +733,7 @@
       every(6, 18, 'day', magpieSong, 4);
       window.islandsCall = () => { if (ac.state === 'running') magpieSong(ac.currentTime + 0.05); };      // sayfa: saksağan inince ve kalkınca
       window.islandsGust = () => {                                // sayfa: esinti geçerken hışırtı kabarır
+        if (!live()) return;
         const now = ac.currentTime;
         wg.gain.cancelScheduledValues(now); wg.gain.setTargetAtTime(0.055, now, 0.5); wg.gain.setTargetAtTime(0.018, now + 2.5, 1.2);
       };
@@ -795,13 +801,15 @@
     clearTimeout(sleepT);
     if (!v) {
       if (!ac) return;
+      eng.master.gain.cancelScheduledValues(ac.currentTime);
       eng.master.gain.setTargetAtTime(0, ac.currentTime, 0.08);
       clearInterval(timer); timer = 0;
-      sleepT = setTimeout(() => ac.suspend(), 500);               // ses kapalıyken işlemci harcanmaz
+      sleepT = setTimeout(() => ac.suspend().catch(() => {}), 500);   // ses kapalıyken işlemci harcanmaz
       return;
     }
     if (!ac) { ac = new AudioContext(); eng = engine(ac, THEME); eng.master.gain.value = 0; }
-    ac.resume();
+    ac.resume().catch(() => {});
+    eng.master.gain.cancelScheduledValues(ac.currentTime);
     eng.master.gain.setTargetAtTime(Math.pow(v / 100, 1.5), ac.currentTime, 0.15);   // kulağa doğrusal gelsin diye üslü
     if (!timer) { timer = setInterval(tick, 800); tick(); }
   }

@@ -19,7 +19,7 @@ sealed class ClaudeLink : IDisposable
     static readonly string[,] Events = { { "UserPromptSubmit", null }, { "PreToolUse", "AskUserQuestion|ExitPlanMode" }, { "PostToolUse", null }, { "PermissionRequest", null },
         { "Notification", "permission_prompt|elicitation_dialog|agent_needs_input" }, { "Stop", null }, { "SessionEnd", null } };
 
-    sealed class Session { public string Id, Name, Cwd = "", Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
+    sealed class Session { public string Id, Name, Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -51,12 +51,13 @@ sealed class ClaudeLink : IDisposable
         try
         {
             Directory.CreateDirectory(Log.DataDir);
-            if (want) File.WriteAllText(Marker, ""); else File.Delete(Marker);
             bool listening = want && Listen();             // önce kapı, sonra kancalar
             Install(SettingsPath, listening);
             on = listening;
+            if (on) File.WriteAllText(Marker, "");
+            else if (!want && File.Exists(Marker)) File.Delete(Marker);
         }
-        catch (Exception ex) { error = "settings"; Log.Write("Claude ayarı değiştirilemedi: " + ex.GetType().Name); }
+        catch (Exception ex) { if (!want) on = false; error = "settings"; Log.Write("Claude ayarı değiştirilemedi: " + ex.GetType().Name); }
         if (!on) { Close(); Forget(false); }
         Send();
     }
@@ -124,7 +125,7 @@ sealed class ClaudeLink : IDisposable
         }
         else if (!want) return;
         else root = new Dictionary<string, object>();
-        if (want == Has(root)) return;
+        if (want == Has(root) && (!want || SameEvents(root))) return;
         object v;
         root.TryGetValue("hooks", out v);
         var hooks = v as Dictionary<string, object>;
@@ -138,7 +139,8 @@ sealed class ClaudeLink : IDisposable
                 if (Events[i, 1] != null) group["matcher"] = Events[i, 1];
                 group["hooks"] = new object[] { Json.Obj("type", "http", "url", Url, "timeout", 2) };
                 var list = new List<object>();
-                if (hooks.TryGetValue(Events[i, 0], out v)) list.AddRange((object[])v);
+                var arr = hooks.TryGetValue(Events[i, 0], out v) ? v as object[] : null;
+                if (arr != null) list.AddRange(arr);
                 list.Add(group);
                 hooks[Events[i, 0]] = list.ToArray();
             }
@@ -164,6 +166,31 @@ sealed class ClaudeLink : IDisposable
         object v;
         if (root == null || !root.TryGetValue("hooks", out v) || !(v is Dictionary<string, object>)) return false;
         return Remove(new Dictionary<string, object>((Dictionary<string, object>)v));
+    }
+
+    static bool SameEvents(Dictionary<string, object> root)
+    {
+        object v;
+        if (root == null || !root.TryGetValue("hooks", out v) || !(v is Dictionary<string, object>)) return false;
+        var hooks = (Dictionary<string, object>)v;
+        int found = 0;
+        for (int i = 0; i < Events.GetLength(0); i++)
+        {
+            object evVal;
+            var groups = hooks.TryGetValue(Events[i, 0], out evVal) ? evVal as object[] : null;
+            if (groups == null) return false;
+            bool ok = false;
+            foreach (object g in groups)
+            {
+                var gd = g as Dictionary<string, object>;
+                object gv, mv;
+                object[] list = gd != null && gd.TryGetValue("hooks", out gv) ? gv as object[] : null;
+                string matcher = gd != null && gd.TryGetValue("matcher", out mv) ? mv as string : null;
+                if (list != null && Array.Exists(list, Mine) && matcher == Events[i, 1]) { ok = true; found++; }
+            }
+            if (!ok) return false;
+        }
+        return found == Events.GetLength(0);
     }
 
     // Buranın kancalarını çıkarır; boş kalan grubu ve olayı da. Bir şey çıktıysa true. Grupların kendisi değiştirilmez, yenisi konur
@@ -250,7 +277,10 @@ sealed class ClaudeLink : IDisposable
                 {
                     // Origin taşıyan istek bir web sayfasındandır, Claude Code'dan gelmez
                     if (c.Request.HttpMethod == "POST" && c.Request.IsLocal && c.Request.Headers["Origin"] == null && c.Request.ContentLength64 < 4 << 20)
-                        using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) On(Json.Parse(r.ReadToEnd()) as Dictionary<string, object>);
+                    {
+                        string body = CloudSync.ReadCapped(c.Request.InputStream, 4 << 20);
+                        if (body != null) On(Json.Parse(body) as Dictionary<string, object>);
+                    }
                 }
                 catch (Exception) { }                      // çok uzun ya da bozuk olay: bir sonraki düzeltir
                 try { c.Response.StatusCode = 200; c.Response.ContentLength64 = 0; c.Response.Close(); } catch (Exception) { }
@@ -273,7 +303,6 @@ sealed class ClaudeLink : IDisposable
             {
                 Session s;
                 if (!sessions.TryGetValue(id, out s)) sessions[id] = s = new Session { Id = id };
-                if (cwd != "") s.Cwd = cwd;
                 string name = cwd.TrimEnd('\\', '/');
                 name = name.Substring(name.LastIndexOfAny(new[] { '\\', '/' }) + 1);
                 if (name != "") s.Name = name;
@@ -295,29 +324,41 @@ sealed class ClaudeLink : IDisposable
     public void Tick()
     {
         bool changed = false;
+        var check = new List<Session>();
         lock (sessions)
             foreach (Session s in new List<Session>(sessions.Values))
             {
                 double old = (DateTime.UtcNow - s.At).TotalMinutes;
-                bool drop = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > (s.Cloud && s.State == "run" ? 30 : 180) || Stopped(s);   // çalışan bulut oturumu 10 dakikada bir haber verir
-                if (drop) { sessions.Remove(s.Id); changed = true; }
+                bool expired = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > (s.Cloud && s.State == "run" ? 30 : 180);   // çalışan bulut oturumu 10 dakikada bir haber verir
+                if (expired) { sessions.Remove(s.Id); changed = true; }
+                else if (s.State != "done" && !string.IsNullOrEmpty(s.Log)) check.Add(s);
             }
+        var stoppedIds = new List<string>();
+        foreach (Session s in check) if (Stopped(s)) stoppedIds.Add(s.Id);
+        if (stoppedIds.Count > 0)
+            lock (sessions)
+                foreach (string id in stoppedIds)
+                    if (sessions.Remove(id)) changed = true;
         if (changed) Send();
     }
 
     static bool Stopped(Session s)
     {
+        if (string.IsNullOrEmpty(s.Log)) return false;
         try
         {
             DateTime at = File.GetLastWriteTimeUtc(s.Log);
-            if (s.Log == "" || at == s.Read || at < s.At) return false;
+            if (at == s.Read || at < s.At) return false;
             s.Read = at;
             using (var f = new FileStream(s.Log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 f.Seek(-Math.Min(f.Length, 4096), SeekOrigin.End);
-                string[] lines = new StreamReader(f, Encoding.UTF8).ReadToEnd().TrimEnd().Split('\n');
-                string tail = lines[lines.Length - 1];
-                return tail.Contains("[Request interrupted by user") || tail.Contains("\"isApiErrorMessage\":true");
+                using (var sr = new StreamReader(f, Encoding.UTF8))
+                {
+                    string[] lines = sr.ReadToEnd().TrimEnd().Split('\n');
+                    string tail = lines[lines.Length - 1];
+                    return tail.Contains("[Request interrupted by user") || tail.Contains("\"isApiErrorMessage\":true");
+                }
             }
         }
         catch (Exception) { return false; }

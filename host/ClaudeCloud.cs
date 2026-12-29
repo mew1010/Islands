@@ -18,9 +18,9 @@ sealed class ClaudeCloud : IDisposable
     Dictionary<string, object> saved;                      // {topic, key: XML, ok: ileti geldi}; null: kapalı
     readonly object setting = new object();                // iki kez basılan düğme iki kanal açmasın
     RSACryptoServiceProvider rsa;
-    string error = "";                                     // signin | rules | net: kurulamadı
+    string error = "";                                     // signin | rules | net: kurulamadı ya da kalıcı okuma hatası
     DateTime busy;                                         // son haberden 20 dakika sonrasına dek sık bakılır
-    int run;                                               // her aç/kapa artırır, eski dinleyici durur
+    int run;                                               // her aç/kapa artırır, eski dinleyici durur (Interlocked ile okunur/artırılır)
 
     public ClaudeCloud(Status status, Action changed)
         : this(status, changed, "claude-cloud.dat", "tools/claude-bulut.mjs", ".claude/islands-bulut.mjs") { }
@@ -40,7 +40,18 @@ sealed class ClaudeCloud : IDisposable
         catch (Exception ex) { Log.Write("Bulut bağlantısı okunamadı: " + ex.GetType().Name); }
     }
 
-    public string State { get { var s = saved; return s == null ? error : !CloudSync.SignedIn ? "signin" : true.Equals(s["ok"]) ? "ok" : "wait"; } }
+    public string State
+    {
+        get
+        {
+            var s = saved;
+            if (s == null) return error;
+            if (!CloudSync.SignedIn) return "signin";
+            if (!string.IsNullOrEmpty(error)) return error;
+            object ok;
+            return s.TryGetValue("ok", out ok) && true.Equals(ok) ? "ok" : "wait";
+        }
+    }
 
     // Ağ işidir, arka planda çağrılır
     public void Set(bool on) { lock (setting) Change(on); }
@@ -53,7 +64,7 @@ sealed class ClaudeCloud : IDisposable
         {
             Dispose();
             saved = null;
-            File.Delete(filePath);
+            if (File.Exists(filePath)) File.Delete(filePath);
             changed();
             if (old != null) CloudSync.ClaudeDoc("DELETE", (string)old["topic"], out code);
             return;
@@ -94,61 +105,124 @@ sealed class ClaudeCloud : IDisposable
     {
         get
         {
-            var s = saved;
-            return s == null ? "" : "F=\"${HOME:-/root}/" + localScript + "\"; curl -fsSL --create-dirs " + scriptUrl + " -o \"$F\" && node \"$F\" kur " + s["topic"] + " " + PublicKey(rsa) + " || echo \"islands kurulamadi\"";
+            lock (setting)
+            {
+                var s = saved;
+                if (s == null || rsa == null) return "";
+                object topic;
+                if (!s.TryGetValue("topic", out topic) || !(topic is string)) return "";
+                return "F=\"${HOME:-/root}/" + localScript + "\"; curl -fsSL --create-dirs " + scriptUrl + " -o \"$F\" && node \"$F\" kur " + topic + " " + PublicKey(rsa) + " || echo \"islands kurulamadi\"";
+            }
         }
     }
     internal static string PublicKey(RSA key) { return Url(key.ExportParameters(false).Modulus); }
 
     void Start(Dictionary<string, object> s)
     {
-        rsa = new RSACryptoServiceProvider { PersistKeyInCsp = false };
-        rsa.FromXmlString((string)s["key"]);
-        saved = s;
+        if (s == null) return;
+        object keyXml, topicObj;
+        if (!s.TryGetValue("key", out keyXml) || !(keyXml is string) || !s.TryGetValue("topic", out topicObj) || !(topicObj is string)) return;
+        var next = new RSACryptoServiceProvider { PersistKeyInCsp = false };
+        next.FromXmlString((string)keyXml);
+        RSACryptoServiceProvider oldRsa;
+        lock (setting)
+        {
+            oldRsa = rsa;
+            rsa = next;
+            saved = s;
+        }
+        if (oldRsa != null) oldRsa.Dispose();
         int mine = Interlocked.Increment(ref run);
-        new Thread(delegate() { Listen(mine, (string)s["topic"]); }) { IsBackground = true, Name = "Bulut oturumları" }.Start();
+        new Thread(delegate() { Listen(mine, (string)topicObj); }) { IsBackground = true, Name = "Bulut oturumları" }.Start();
     }
 
-    public void Dispose() { Interlocked.Increment(ref run); }
+    public void Dispose()
+    {
+        Interlocked.Increment(ref run);
+        RSACryptoServiceProvider oldRsa;
+        lock (setting) { oldRsa = rsa; rsa = null; }
+        if (oldRsa != null) oldRsa.Dispose();
+    }
 
     void Listen(int mine, string topic)
     {
         var seen = new Dictionary<string, string>();       // yuva → son okunan ileti
         bool logged = false;
-        while (run == mine)
+        while (Interlocked.CompareExchange(ref run, 0, 0) == mine)
         {
             int code, wait = 15;
             try
             {
                 var doc = Json.Parse(CloudSync.ClaudeDoc("GET", topic, out code) ?? "") as Dictionary<string, object>;
                 object v;
-                if (code == 200 && doc.TryGetValue("fields", out v))
+                if (code == 200 && doc != null && doc.TryGetValue("fields", out v) && v is Dictionary<string, object>)
+                {
+                    if (error == "rules" || error == "net") { error = ""; changed(); }
                     foreach (var f in (Dictionary<string, object>)v)
                     {
-                        string message = ((Dictionary<string, object>)f.Value)["stringValue"] as string, old;
-                        if (f.Key == "ownerId" || seen.TryGetValue(f.Key, out old) && old == message) continue;
+                        if (f.Key == "ownerId") continue;
+                        var fv = f.Value as Dictionary<string, object>;
+                        object mv;
+                        if (fv == null || !fv.TryGetValue("stringValue", out mv)) continue;
+                        string message = mv as string, old;
+                        if (message == null || (seen.TryGetValue(f.Key, out old) && old == message)) continue;
                         seen[f.Key] = message;
-                        if (run == mine) Read(message);
+                        if (Interlocked.CompareExchange(ref run, 0, 0) == mine) Read(message);
                     }
-                else { wait = 60; changed(); if (!logged) { logged = true; Log.Write("Bulut oturumları okunamadı, yeniden denenecek: " + code); } }
+                }
+                else if (code != 200)
+                {
+                    wait = 60;
+                    if (code == 403 || code == 404) error = code == 403 ? "rules" : "net";
+                    changed();
+                    if (!logged) { logged = true; Log.Write("Bulut oturumları okunamadı, yeniden denenecek: " + code); }
+                }
                 if (DateTime.UtcNow < busy) wait = 5;      // günlük ücretsiz okuma hakkı için boştayken seyrek
             }
             catch (Exception ex) { if (!logged) { logged = true; Log.Write("Bulut oturumları okunamadı: " + ex.GetType().Name); } wait = 60; }
-            for (int i = 0; i < wait && run == mine; i++) Thread.Sleep(1000);
+            for (int i = 0; i < wait && Interlocked.CompareExchange(ref run, 0, 0) == mine; i++) Thread.Sleep(1000);
         }
+    }
+
+    internal static bool ParseMessage(Dictionary<string, object> o, DateTime nowUtc, out string id, out string state, out string name, out string note, out DateTime at)
+    {
+        id = state = name = note = "";
+        at = nowUtc;
+        if (o == null) return false;
+        object sv, iv, tv, nv, pv;
+        if (!o.TryGetValue("s", out sv) || !o.TryGetValue("i", out iv) || !o.TryGetValue("t", out tv)) return false;
+        state = sv as string;
+        if (state != "run" && state != "ask" && state != "done" && state != "end") return false;
+        id = iv as string;
+        if (string.IsNullOrEmpty(id)) return false;
+        double ms;
+        try { ms = Convert.ToDouble(tv); } catch (Exception) { return false; }
+        if (double.IsNaN(ms) || double.IsInfinity(ms) || ms < 0) return false;
+        try { at = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ms); } catch (Exception) { at = nowUtc; }
+        if (at > nowUtc) at = nowUtc;
+        name = o.TryGetValue("n", out nv) ? (nv as string ?? "") : "";
+        note = o.TryGetValue("p", out pv) ? (pv as string ?? "") : "";
+        return true;
     }
 
     void Read(string message)
     {
         Dictionary<string, object> o;
-        try { o = Open(rsa, message); } catch (Exception) { return; }   // başkasının ya da eski anahtarın iletisi
-        string state = o["s"] as string;
-        if (state != "run" && state != "ask" && state != "done" && state != "end") return;
-        var s = saved;
-        if (s != null && !true.Equals(s["ok"])) lock (setting) if (saved == s) { s["ok"] = true; try { Save(s); } catch (Exception) { } }
-        DateTime at = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Convert.ToDouble(o["t"]));
+        lock (setting)
+        {
+            if (rsa == null) return;
+            try { o = Open(rsa, message); } catch (Exception) { return; }   // başkasının ya da eski anahtarın iletisi
+        }
+        string id, state, name, note;
+        DateTime at;
+        if (!ParseMessage(o, DateTime.UtcNow, out id, out state, out name, out note, out at)) return;
+        lock (setting)
+        {
+            var s = saved;
+            if (s != null && !true.Equals(s["ok"])) { s["ok"] = true; try { Save(s); } catch (Exception) { } }
+        }
         if (state != "end" && at.AddMinutes(20) > busy) busy = at.AddMinutes(20);
-        status("cloud-" + o["i"], state, o["n"] as string ?? "", o["p"] as string ?? "", at);
+        status("cloud-" + id, state, name, note, at);
     }
 
     internal static Dictionary<string, object> Open(RSACryptoServiceProvider key, string message)

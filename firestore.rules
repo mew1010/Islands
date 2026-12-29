@@ -77,13 +77,14 @@ service cloud.firestore {
         return request.resource.data.get(key, '') is string && request.resource.data.get(key, '').size() <= 400;
       }
 
-      allow get, delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get, delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
       allow list: if false;
       allow create: if isAuthenticated()
         && channel.matches('^[A-Za-z0-9_-]{32,64}$')
         && hasOnlyAllowedFields(['ownerId'])
         && request.resource.data.ownerId == request.auth.uid;
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(slots())
+        && request.resource.data.diff(resource.data).affectedKeys().size() == 1
         && shortText('m0') && shortText('m1') && shortText('m2') && shortText('m3')
         && shortText('m4') && shortText('m5') && shortText('m6') && shortText('m7')
         && shortText('m8') && shortText('m9') && shortText('m10') && shortText('m11')

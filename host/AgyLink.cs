@@ -15,7 +15,7 @@ sealed class AgyLink : IDisposable
     const string HookName = "islands-agy";
     const string Command = "curl.exe -sS -m 2 -X POST -H \"Content-Type: application/json\" --data-binary @- " + Url + " >nul 2>&1 & echo {}";
 
-    sealed class Session { public string Id, Name, Cwd = "", Note = "", State = "run"; public DateTime At; public bool Seen, Cloud; }
+    sealed class Session { public string Id, Name, Note = "", State = "run"; public DateTime At; public bool Seen, Cloud; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -43,12 +43,13 @@ sealed class AgyLink : IDisposable
         try
         {
             Directory.CreateDirectory(Log.DataDir);
-            if (want) File.WriteAllText(Marker, ""); else File.Delete(Marker);
             bool listening = want && Listen();             // önce kapı, sonra kancalar
             Install(SettingsPath, listening);
             on = listening;
+            if (on) File.WriteAllText(Marker, "");
+            else if (!want && File.Exists(Marker)) File.Delete(Marker);
         }
-        catch (Exception ex) { error = "settings"; Log.Write("Antigravity ayarı değiştirilemedi: " + ex.GetType().Name); }
+        catch (Exception ex) { if (!want) on = false; error = "settings"; Log.Write("Antigravity ayarı değiştirilemedi: " + ex.GetType().Name); }
         if (!on) { Close(); Forget(false); }
         Send();
     }
@@ -116,7 +117,7 @@ sealed class AgyLink : IDisposable
         }
         else if (!want) return;
         else root = new Dictionary<string, object>();
-        if (want == root.ContainsKey(HookName)) return;
+        if (!want && !root.ContainsKey(HookName)) return;
         if (want)
         {
             object handler = Json.Obj("type", "command", "command", Command, "timeout", 5);
@@ -157,7 +158,10 @@ sealed class AgyLink : IDisposable
                 try
                 {
                     if (c.Request.HttpMethod == "POST" && c.Request.IsLocal && c.Request.Headers["Origin"] == null && c.Request.ContentLength64 < 4 << 20)
-                        using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) On(Json.Parse(r.ReadToEnd()) as Dictionary<string, object>);
+                    {
+                        string body = CloudSync.ReadCapped(c.Request.InputStream, 4 << 20);
+                        if (body != null) On(Json.Parse(body) as Dictionary<string, object>);
+                    }
                 }
                 catch (Exception) { }
                 try { c.Response.StatusCode = 200; c.Response.ContentLength64 = 0; c.Response.Close(); } catch (Exception) { }
@@ -177,7 +181,6 @@ sealed class AgyLink : IDisposable
         {
             Session s;
             if (!sessions.TryGetValue(id, out s)) sessions[id] = s = new Session { Id = id };
-            if (cwd != "") s.Cwd = cwd;
             string name = cwd.TrimEnd('\\', '/');
             name = name.Substring(name.LastIndexOfAny(new[] { '\\', '/' }) + 1);
             if (name != "") s.Name = name;

@@ -160,5 +160,23 @@
       "Closed pill micro-interactions: scroll wheel volume control, hover mini music controls, and right-click quick context menu",
       "Added dynamic accent color from album art, smart app exclusion list, and a subtle nav bar group divider"
     ]
+  },
+  "1.7.1": {
+    "tr": [
+      "Güvenlik ve kararlılık iyileştirmeleri: bulut girişinde çerçeveleme koruması, açık onay sonrası aktarım, HTML/görsel öznitelik kaçışı ve Firestore kurallarında tek-yuva sınırı",
+      "Bulut eşitleme ve yerel dinleyicilerde yarış durumu, boyut sınırı ve istek boyutu korumaları eklendi; Claude/Antigravity bulut betikleri daha güvenli hâle getirildi",
+      "Sabitlenmiş panel sabitleme kaldırılınca kapanmaz; çoklu ekranda ayar, hava durumu, zamanlayıcı ve pano değişiklikleri adalar arasında eşitlenir",
+      "Wi-Fi taraması gerçek zaman aşımı ve Türkçe karakter uyumlu OEM kodlaması kullanır; YouTube Shift+N yedeği yalnız hedef pencere öndeyken çalışır",
+      "Takvim ayrıştırıcıda (iCal) DST, RDATE, BYMONTHDAY/BYSETPOS, kaçış ve nesne anahtarı hataları düzeltildi; ortam sesinde gereksiz zamanlamalar engellendi",
+      "Sayaç hazır ayar vurgusu, hesap makinesi üs/işaret önceliği (-2^2 = -4), ekran başına parlaklık bekleme süresi ve kamera aynası temizliği düzeltildi"
+    ],
+    "en": [
+      "Security and stability hardening: clickjacking protection and explicit handoff on cloud sign-in, HTML/image attribute escaping, and single-slot Firestore update rules",
+      "Added race-condition, size-limit, and request-cap guards to cloud sync and local listeners; hardened Claude/Antigravity cloud helper scripts",
+      "Unpinning a pinned panel no longer closes it; settings, weather, timer, and local data now sync across multi-monitor islands",
+      "Wi-Fi scanning uses a real async timeout and OEM code page encoding; YouTube Shift+N fallback only fires when the target window actually gains focus",
+      "Fixed iCal DST, RDATE, BYMONTHDAY/BYSETPOS, unescape, and prototype-key edge cases; guarded ambient audio transitions when suspended",
+      "Fixed timer preset highlight, calculator unary/power precedence (-2^2 = -4), per-monitor brightness hold, and camera mirror stream cleanup"
+    ]
   }
 }

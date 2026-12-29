@@ -32,4 +32,24 @@ assert.equal(run('2026-12-28', '2026-12-31', ['DTSTART:20261229T080000Z', 'LOCAT
 assert.equal(run('2026-12-28', '2026-12-31', ['DTSTART:20261229T080000Z', 'STATUS:CANCELLED']).length, 0);
 assert.equal(run('2026-01-01', '2027-01-01', ['DTSTART:20260105T080000Z', 'RRULE:FREQ=DAILY;INTERVAL=7;BYDAY=TU']).length, 0);   // hiç denk gelmeyen kural sonsuza dek aramaz
 assert.deepEqual(icsEvents('bozuk', 0, 1), []);
+
+// Tekrarsız RDATE: asıl an ile birlikte iki etkinlik
+assert.deepEqual(iso(run('2026-01-01', '2026-02-01', ['DTSTART:20260105T080000Z', 'RDATE:20260110T080000Z,20260112T080000Z'])), ['2026-01-05T08:00', '2026-01-10T08:00', '2026-01-12T08:00']);
+// Aylık BYMONTHDAY + BYDAY ikisine de uymalı (Cuma 13'ü), BYSETPOS BYMONTHDAY'e de uygulanır, aynı gün iki kez çıkmaz
+assert.deepEqual(iso(run('2026-01-01', '2026-12-31', ['DTSTART:20260101T080000Z', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=13;BYDAY=FR'])), ['2026-02-13T08:00', '2026-03-13T08:00', '2026-11-13T08:00']);
+assert.deepEqual(iso(run('2026-01-01', '2026-03-01', ['DTSTART:20260101T080000Z', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=27,28,29,30,31;BYSETPOS=-1'])), ['2026-01-31T08:00', '2026-02-28T08:00']);
+assert.deepEqual(iso(run('2026-01-01', '2026-02-28', ['DTSTART:20260101T080000Z', 'RRULE:FREQ=MONTHLY;BYDAY=-1FR,-1FR'])), ['2026-01-30T08:00', '2026-02-27T08:00']);
+// BYMONTH sırasız ve yinelenen yazılsa da sıralı üretilir
+assert.deepEqual(iso(run('2026-01-01', '2026-04-01', ['DTSTART:20260101T080000Z', 'RRULE:FREQ=YEARLY;BYMONTH=6,3,3'])), ['2026-01-01T08:00', '2026-03-01T08:00'].slice(1));
+// Kaçışlar tek geçişte çözülür: "\\n" bir ters bölü ile n'dir, "\n" satır sonu
+assert.deepEqual(run('2026-01-01', '2026-02-01', ['DTSTART:20260105T080000Z', 'SUMMARY:a\\\\nb\\nc']).map(e => e.title), ['a\\nb\nc']);
+// TZID başındaki "/" atılır
+assert.deepEqual(iso(run('2027-01-01', '2027-01-02', ['DTSTART;TZID=/America/New_York:20270101T090000'])), ['2027-01-01T14:00']);
+// 1970 öncesi başlangıçla haftalık tekrar
+assert.deepEqual(iso(run('1969-12-30', '1970-01-05', ['DTSTART:19691231T080000Z', 'RRULE:FREQ=WEEKLY;BYDAY=WE,TH;COUNT=2'])), ['1969-12-31T08:00', '1970-01-01T08:00']);
+// Tüm gün: yaz saati geçişini içeren ilk örnek 47 saat, sonraki örnek duvar saatiyle 48 saat sürer
+const ay = run('2027-03-01', '2027-04-01', ['DTSTART;VALUE=DATE;TZID=America/New_York:20270313', 'DTEND;VALUE=DATE;TZID=America/New_York:20270315', 'RRULE:FREQ=WEEKLY;COUNT=2']);
+assert.deepEqual(ay.map(e => (e.end - e.start) / 36e5), [47, 48]);
+// Nesne anahtarı olarak tehlikeli adlar çökertmez
+assert.equal(icsEvents('BEGIN:VEVENT\r\nUID:__proto__\r\n__proto__:x\r\nDTSTART;TZID=constructor:20260105T080000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:__proto__\r\nRECURRENCE-ID:20260105T080000Z\r\nDTSTART:20260105T080000Z\r\nEND:VEVENT', U('2026-01-01'), U('2026-02-01')).length, 2);
 console.log('Takvim testleri geçti');

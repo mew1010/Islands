@@ -33,8 +33,11 @@ function New-Shortcut($path, $arguments) {
 function Stop-Islands {
     if (-not (Test-Path -LiteralPath $exe)) { return }
     & $exe --exit
-    Get-Process Islands -ErrorAction SilentlyContinue |
-        ForEach-Object { if (-not $_.WaitForExit(15000) -and $_.Path -eq $exe) { $_ | Stop-Process -Force } }
+    foreach ($p in @(Get-Process Islands -ErrorAction SilentlyContinue)) {
+        try {
+            if (-not $p.WaitForExit(15000) -and $p.Path -eq $exe) { $p | Stop-Process -Force; $p.WaitForExit() }   # dosya kilidi kalkmadan devam edilmesin
+        } catch { }   # süreç kendiliğinden kapandı ya da yolu okunamadı: sorun değil
+    }
 }
 function Invoke-Git {
     $ErrorActionPreference = 'Continue'   # git ilerlemeyi stderr'e yazar; hata sayılmasın

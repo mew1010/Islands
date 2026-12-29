@@ -200,6 +200,7 @@ function setStatus(msg, isErr) {
 }
 
 async function handoffToDesktop(user) {
+  if (window.self !== window.top) throw new Error('framed');
   setStatus(L.sending, false);
   const idToken = await user.getIdToken(true);
   const form = document.createElement('form');
@@ -221,6 +222,10 @@ async function handoffToDesktop(user) {
   }
   document.body.appendChild(form);
   form.submit();
+}
+
+async function safeHandoff(user) {
+  try { await handoffToDesktop(user); } catch (err) { setStatus(String(err?.message || err), true); }
 }
 
 function addRow(title, desc) {
@@ -251,8 +256,10 @@ async function loadCloudSummary(user) {
     addRow(L.lastSync, data.deviceName ? `${dt} (${data.deviceName})` : dt);
     $('btnDeleteCloud').hidden = false;
   } catch (err) {
-    if (String(err?.message || '').includes('permission')) handleFirestoreError(err, OperationType.GET, path);
     setStatus(String(err?.message || err), true);
+    if (String(err?.message || '').includes('permission')) {
+      try { handleFirestoreError(err, OperationType.GET, path); } catch (_) { /* ayrıntı konsola yazıldı */ }
+    }
   }
 }
 
@@ -260,8 +267,6 @@ const cfg = await (await fetch('/firebase-applet-config.json', { cache: 'no-stor
 const app = initializeApp(cfg);
 auth = getAuth(app);
 db = getFirestore(app, cfg.firestoreDatabaseId);
-
-let autoHandoffDone = false;
 
 onAuthStateChanged(auth, async user => {
   if (!user) {
@@ -278,10 +283,6 @@ onAuthStateChanged(auth, async user => {
   $('avatar').hidden = !user.photoURL;
   if (desktopMode) {
     $('btnSendDesktop').hidden = false;
-    if (!autoHandoffDone) {
-      autoHandoffDone = true;
-      await handoffToDesktop(user);
-    }
   } else {
     $('btnSendDesktop').hidden = true;
     await loadCloudSummary(user);
@@ -295,10 +296,7 @@ $('btnGoogle').onclick = async () => {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     const res = await signInWithPopup(auth, provider);
-    if (desktopMode && res.user && !autoHandoffDone) {
-      autoHandoffDone = true;
-      await handoffToDesktop(res.user);
-    }
+    if (desktopMode && res.user) await safeHandoff(res.user);
   } catch (err) {
     const code = err?.code || '';
     if (['auth/popup-blocked', 'auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/unauthorized-domain'].includes(code)) {
@@ -313,9 +311,7 @@ $('btnGoogle').onclick = async () => {
   }
 };
 
-$('btnSendDesktop').onclick = async () => {
-  if (auth.currentUser) await handoffToDesktop(auth.currentUser);
-};
+$('btnSendDesktop').onclick = () => { if (auth.currentUser) safeHandoff(auth.currentUser); };
 
 $('btnDeleteCloud').onclick = async () => {
   if (!auth.currentUser) return;
@@ -325,13 +321,14 @@ $('btnDeleteCloud').onclick = async () => {
     setStatus(L.deleted, false);
     await loadCloudSummary(auth.currentUser);
   } catch (err) {
-    if (String(err?.message || '').includes('permission')) handleFirestoreError(err, OperationType.DELETE, path);
     setStatus(String(err?.message || err), true);
+    if (String(err?.message || '').includes('permission')) {
+      try { handleFirestoreError(err, OperationType.DELETE, path); } catch (_) { /* ayrıntı konsola yazıldı */ }
+    }
   }
 };
 
 $('btnSignOut').onclick = async () => {
-  autoHandoffDone = false;
   await signOut(auth);
 };
 </script>

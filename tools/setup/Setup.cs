@@ -103,6 +103,18 @@ static class Setup
             base.OnFormClosing(e);
         }
 
+        // Arka plan iş parçacığından arayüze: pencere kapanmış ya da henüz oluşmamışsa sessizce vazgeç
+        void Post(MethodInvoker action)
+        {
+            try
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                BeginInvoke(action);
+            }
+            catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
+        }
+
         void Start()
         {
             running = true;
@@ -117,7 +129,7 @@ static class Setup
         {
             if (string.IsNullOrEmpty(line)) return;
             try { File.AppendAllText(LogPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + Environment.NewLine, Encoding.UTF8); } catch { }
-            BeginInvoke((MethodInvoker)delegate
+            Post(delegate
             {
                 log.AppendText(line + Environment.NewLine);
                 if (!line.StartsWith(" ") && line.Length < 160) status.Text = line;
@@ -134,7 +146,11 @@ static class Setup
                 bool temp = string.IsNullOrEmpty(script);
                 if (temp)
                 {
-                    script = Path.Combine(Path.GetTempPath(), "islands-install-" + Guid.NewGuid().ToString("N") + ".ps1");
+                    // Path.GetTempPath() kullanıcı adı uzunsa 8.3 kısa yol (KULLAN~1) döndürebilir; PowerShell'e uzun yol ver
+                    string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    string tmp = string.IsNullOrEmpty(local) ? null : Path.Combine(local, "Temp");
+                    if (tmp == null || !Directory.Exists(tmp)) tmp = Path.GetTempPath();
+                    script = Path.Combine(tmp, "islands-install-" + Guid.NewGuid().ToString("N") + ".ps1");
                     ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2
                     using (var wc = new WebClient()) wc.DownloadFile(ScriptUrl, script);
                 }
@@ -164,7 +180,7 @@ static class Setup
                 finally { if (temp) try { File.Delete(script); } catch { } }
             }
             catch (Exception ex) { Append(T("HATA: ", "ERROR: ") + ex.Message); }
-            BeginInvoke((MethodInvoker)delegate { Finish(code); });
+            Post(delegate { Finish(code); });
         }
 
         void Finish(int code)

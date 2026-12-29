@@ -133,7 +133,7 @@ sealed class IslandWindow : Form
         object t;
         if (m == null || !m.TryGetValue("t", out t)) return;
         if ("hello".Equals(t)) { lastState = null; Refresh(false); SendTuck(); onMessage(m); return; }
-        if ("pin".Equals(t)) { object pv; pinned = m.TryGetValue("v", out pv) && pv is int && (int)pv == 1; return; }
+        if ("pin".Equals(t)) { object pv; bool wasPin = pinned; pinned = m.TryGetValue("v", out pv) && pv is int && (int)pv == 1; if (wasPin && !pinned && open) { Activate(); web.Focus(); } return; }
         if ("mediaFocus".Equals(t) || "claudeOpen".Equals(t) || "agyOpen".Equals(t)) before = IntPtr.Zero;
         if (!"area".Equals(t)) { onMessage(m); Refresh(false); return; }
         bool was = open;
