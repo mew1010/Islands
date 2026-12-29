@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -203,5 +205,57 @@ static class Native
             Marshal.FreeHGlobal(inp.pbData);
             if (outp.pbData != IntPtr.Zero) LocalFree(outp.pbData);
         }
+    }
+
+    static readonly string[] BrowserProcs = { "chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "arc", "zen" };
+
+    public static void FocusAppWindow(string titleHint, string[] fallbackKeywords, bool cloud)
+    {
+        try
+        {
+            var pidNames = new Dictionary<uint, string>();
+            IntPtr p1 = IntPtr.Zero, p2 = IntPtr.Zero, pBrowser = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr h, IntPtr lParam)
+            {
+                if (!IsWindowVisible(h) || IsCloaked(h)) return true;
+                string wt = TitleOf(h);
+                if (wt == "" || wt == "Islands" || IsDesktopOrTaskbar(ClassOf(h))) return true;
+                bool isBrowser = false;
+                if (cloud)
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    string pname;
+                    if (!pidNames.TryGetValue(pid, out pname))
+                    {
+                        pname = "";
+                        try { using (Process pr = Process.GetProcessById((int)pid)) pname = pr.ProcessName.ToLowerInvariant(); }
+                        catch (Exception) { }
+                        pidNames[pid] = pname;
+                    }
+                    isBrowser = pname != "" && Array.IndexOf(BrowserProcs, pname) >= 0;
+                    if (isBrowser && pBrowser == IntPtr.Zero) pBrowser = h;
+                }
+                if (p1 == IntPtr.Zero && !string.IsNullOrEmpty(titleHint) && titleHint.Length >= 2
+                    && wt.IndexOf(titleHint, StringComparison.OrdinalIgnoreCase) >= 0 && (!cloud || isBrowser))
+                {
+                    p1 = h;
+                    return false;
+                }
+                if (p2 == IntPtr.Zero && fallbackKeywords != null && (!cloud || isBrowser))
+                {
+                    foreach (string kw in fallbackKeywords)
+                        if (!string.IsNullOrEmpty(kw) && wt.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) { p2 = h; break; }
+                }
+                return true;
+            }, IntPtr.Zero);
+            IntPtr target = p1 != IntPtr.Zero ? p1 : p2 != IntPtr.Zero ? p2 : cloud ? pBrowser : IntPtr.Zero;
+            if (target != IntPtr.Zero)
+            {
+                if (IsIconic(target)) ShowWindow(target, SW_RESTORE);
+                SetForegroundWindow(target);
+            }
+        }
+        catch (Exception) { }
     }
 }

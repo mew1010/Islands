@@ -530,6 +530,7 @@ class HostContext : ApplicationContext
         string t = m["t"] as string;
         if (live.OnPage(t, m) || feeds.OnPage(t, m)) return;
         if (t == "dragOut") { string path = live.PathOf(m["id"] as string); if (sender != null) sender.DragOut(path); return; }
+        if (t == "clipDrag") { object cid; m.TryGetValue("id", out cid); string path = feeds.ClipPathOf(cid as string); if (sender != null) sender.DragOut(path); return; }
         bool on = m.TryGetValue("v", out v) && v is int && (int)v == 1;
         var pref = Json.Obj("t", "pref", "key", t == "aura" ? "on" : "show", "v", on ? 1 : 0);
         if (on && (t == "wall" || t == "alive" || t == "aura") || t == "theme" || t == "pet" || t == "effect") SetPanic(false);

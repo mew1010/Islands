@@ -12,6 +12,9 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -56,13 +59,17 @@ static class Rt
 
 sealed class IslandFeeds : IDisposable
 {
+    sealed class ClipItem { public string Id, Kind, Text, Thumb, Path, Hash; }
+
     readonly Action<string> post;
     readonly Dictionary<string, Action> jobs = new Dictionary<string, Action>();   // aynı işten yalnız sonuncusu: kaydırıcı kuyruk biriktirmesin
     readonly Dictionary<string, string> sent = new Dictionary<string, string>();   // ileti türü → son gönderilen
     readonly HashSet<string> failed = new HashSet<string>();                       // bir hata günlüğe bir kez yazılır
     readonly AutoResetEvent wake = new AutoResetEvent(false);
     readonly AudioWatch audio = new AudioWatch();
-    readonly List<string> clips = new List<string>();
+    readonly List<ClipItem> clips = new List<ClipItem>();
+    static readonly string ClipDir = Path.Combine(Path.Combine(Path.GetTempPath(), "Islands"), "clip");
+    int nextClipId;
     volatile string view = "";
     volatile bool hidden, stop, keepClips;      // keepClips: Pano bölümü gizliyken kopyalananlar hiç okunmaz
 
@@ -74,7 +81,17 @@ sealed class IslandFeeds : IDisposable
     }
 
     public void SetHidden(bool on) { if (hidden == on) return; hidden = on; wake.Set(); }
-    public void Dispose() { stop = true; wake.Set(); }
+    public void Dispose() { stop = true; wake.Set(); ClearClips(); }
+
+    public string ClipPathOf(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        lock (clips)
+        {
+            ClipItem c = clips.Find(delegate(ClipItem x) { return x.Id == id; });
+            return c != null && c.Kind == "img" && !string.IsNullOrEmpty(c.Path) && File.Exists(c.Path) ? c.Path : null;
+        }
+    }
 
     void Do(string key, Action a) { lock (jobs) jobs[key] = a; wake.Set(); }
     // Komuttan sonra gerçek durum aynı kalsa da yeniden gönderilir: sayfa değişikliği olmuş sayar, Windows reddettiyse düzelsin
@@ -101,16 +118,51 @@ sealed class IslandFeeds : IDisposable
             case "appVol": if (key != null && n >= 0 && n <= 100) Command("app " + key, "", delegate { audio.SetApp(key, n / 100f); }); return true;
             case "bright": if (n >= 0 && n <= 100) Command("bright", "", delegate { SetBrightness(n); }); return true;
             case "radio": if (key == "wifi" || key == "bt") Command("radio " + key, "", delegate { SetRadio(key, n == 1); }); return true;
+            case "wifiScan": ThreadPool.QueueUserWorkItem(delegate { ScanWifi(); }); return true;
+            case "wifiConnect":
+                if (!string.IsNullOrEmpty(s)) { string ssid = s; ThreadPool.QueueUserWorkItem(delegate { ConnectWifi(ssid); }); }
+                return true;
+            case "btScan": ThreadPool.QueueUserWorkItem(delegate { ScanBt(); }); return true;
             case "winSettings":
-                string page = s == "focus" ? "ms-settings:quiethours" : s == "night" ? "ms-settings:nightlight" : null;
+                string page = s == "focus" ? "ms-settings:quiethours"
+                    : s == "night" ? "ms-settings:nightlight"
+                    : s == "wifi" ? "ms-settings:network-wifi"
+                    : s == "bt" ? "ms-settings:bluetooth"
+                    : null;
                 if (page != null) try { Process.Start(page); } catch (Exception ex) { Log.Write("Windows ayarı açılamadı: " + ex.Message); }
                 return true;
             case "clip":
-                if (!string.IsNullOrEmpty(s)) try { Clipboard.SetText(s); } catch (ExternalException) { }   // pano o an başka programda
+            {
+                ClipItem item = null;
+                if (!string.IsNullOrEmpty(key)) lock (clips) item = clips.Find(delegate(ClipItem x) { return x.Id == key; });
+                try
+                {
+                    if (item != null && item.Kind == "img" && !string.IsNullOrEmpty(item.Path) && File.Exists(item.Path))
+                    {
+                        using (Image im = Image.FromFile(item.Path)) Clipboard.SetImage(im);
+                    }
+                    else if (item != null && !string.IsNullOrEmpty(item.Text)) Clipboard.SetText(item.Text);
+                    else if (!string.IsNullOrEmpty(s)) Clipboard.SetText(s);
+                }
+                catch (Exception) { }   // pano o an başka programda
+                return true;
+            }
+            case "clipDel":
+                if (!string.IsNullOrEmpty(key))
+                {
+                    string delPath = null;
+                    lock (clips)
+                    {
+                        int idx = clips.FindIndex(delegate(ClipItem x) { return x.Id == key; });
+                        if (idx >= 0) { delPath = clips[idx].Path; clips.RemoveAt(idx); }
+                    }
+                    TryDeleteFile(delPath);
+                    wake.Set();
+                }
                 return true;
             case "locate": ThreadPool.QueueUserWorkItem(delegate { Locate(); }); return true;   // izin sorusu ve konum uzun sürebilir: veri iş parçacığı beklemez
-            case "clipClear": lock (clips) clips.Clear(); wake.Set(); return true;
-            case "clipKeep": keepClips = n == 1; if (n != 1) lock (clips) clips.Clear(); return true;
+            case "clipClear": ClearClips(); wake.Set(); return true;
+            case "clipKeep": keepClips = n == 1; if (n != 1) { ClearClips(); wake.Set(); } return true;
         }
         return false;
     }
@@ -129,7 +181,7 @@ sealed class IslandFeeds : IDisposable
                 if (v == "ctrl") Control();
                 else if (v == "vol") Try("sesler", delegate { Send(v, Json.Obj("master", audio.Master(), "apps", audio.Apps())); });
                 else if (v == "sys") Try("sistem", delegate { Send(v, Sys()); });
-                else if (v == "clip") lock (clips) Send(v, Json.Obj("items", clips.ToArray()));
+                else if (v == "clip") Send(v, ClipPayload());
             }
             wake.WaitOne(hidden ? Timeout.Infinite : v == "" ? 2000 : 1000);
         }
@@ -242,7 +294,7 @@ sealed class IslandFeeds : IDisposable
         using (var copy = new MemoryStream())
         {
             input.CopyTo(copy);
-            using (Image image = Image.FromStream(copy)) return DataUri(image, 344, ImageFormat.Jpeg);
+            using (Image image = Image.FromStream(copy)) return DataUri(image, 512, ImageFormat.Jpeg);
         }
     }
 
@@ -263,6 +315,25 @@ sealed class IslandFeeds : IDisposable
         }
     }
 
+    // En uzun kenarı en çok maxSide piksel olan oran korumalı küçük resim
+    internal static string DataUriRect(Image image, int maxSide, ImageFormat format)
+    {
+        int w = image.Width, h = image.Height;
+        if (w <= 0 || h <= 0) return "";
+        double k = Math.Min(1.0, (double)maxSide / Math.Max(w, h));
+        int dw = Math.Max(1, (int)Math.Round(w * k)), dh = Math.Max(1, (int)Math.Round(h * k));
+        using (var b = new Bitmap(dw, dh))
+        using (Graphics g = Graphics.FromImage(b))
+        using (var o = new MemoryStream())
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(image, new Rectangle(0, 0, dw, dh), new Rectangle(0, 0, w, h), GraphicsUnit.Pixel);
+            b.Save(o, format);
+            return "data:image/" + (format == ImageFormat.Png ? "png" : "jpeg") + ";base64," + Convert.ToBase64String(o.ToArray());
+        }
+    }
+
     // "Spotify.exe" → Spotify, "SpotifyAB.SpotifyMusic_zpdn!Spotify" → Spotify, "Microsoft.ZuneMusic_8we!App" → ZuneMusic
     internal static string AppName(string id)
     {
@@ -273,10 +344,25 @@ sealed class IslandFeeds : IDisposable
         return id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? id.Substring(0, id.Length - 4) : id;
     }
 
+    string CurrentMediaTitle()
+    {
+        try
+        {
+            Type t;
+            object s = Session(out t);
+            if (s == null) return "";
+            Type pt = t;
+            object p = Rt.Wait(ref pt, s, "TryGetMediaPropertiesAsync");
+            return (string)Rt.Get(pt, p, "Title") ?? "";
+        }
+        catch (Exception) { return ""; }
+    }
+
     void MediaCommand(string v)
     {
         string method = v == "play" ? "TryTogglePlayPauseAsync" : v == "next" ? "TrySkipNextAsync" : v == "prev" ? "TrySkipPreviousAsync" : null;
         if (method == null) return;
+        string prevTitle = lastMediaTitle, app = lastMediaApp;
         bool ok = false;
         try
         {
@@ -289,11 +375,38 @@ sealed class IslandFeeds : IDisposable
             }
         }
         catch (Exception) { ok = false; }
-        if (!ok && (v == "next" || v == "prev"))
+        if (v == "next" || v == "prev")
         {
-            byte vk = v == "next" ? (byte)0xB0 : (byte)0xB1;
-            Native.keybd_event(vk, 0, 0, UIntPtr.Zero);
-            Native.keybd_event(vk, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+            Thread.Sleep(180);
+            string curTitle = CurrentMediaTitle();
+            if (!ok || string.Equals(curTitle, prevTitle, StringComparison.Ordinal))
+            {
+                IntPtr hwnd = FindMediaWindow(app, prevTitle);
+                if (hwnd != IntPtr.Zero)
+                    Native.SendMessage(hwnd, 0x0319 /* WM_APPCOMMAND */, hwnd, new IntPtr((v == "next" ? 11 : 12) << 16));
+                byte vk = v == "next" ? (byte)0xB0 : (byte)0xB1;
+                Native.keybd_event(vk, 0, 0, UIntPtr.Zero);
+                Native.keybd_event(vk, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+                Thread.Sleep(220);
+                curTitle = CurrentMediaTitle();
+                if (string.Equals(curTitle, prevTitle, StringComparison.Ordinal)
+                    && hwnd != IntPtr.Zero
+                    && Native.TitleOf(hwnd).IndexOf("YouTube", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    IntPtr prevFg = Native.GetForegroundWindow();
+                    Native.SetForegroundWindow(hwnd);
+                    Thread.Sleep(60);
+                    byte key = v == "next" ? (byte)0x4E : (byte)0x50;
+                    Native.keybd_event(0x10 /* VK_SHIFT */, 0, 0, UIntPtr.Zero);
+                    Native.keybd_event(key, 0, 0, UIntPtr.Zero);
+                    Native.keybd_event(key, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+                    Native.keybd_event(0x10 /* VK_SHIFT */, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+                    Thread.Sleep(80);
+                    if (prevFg != IntPtr.Zero && prevFg != hwnd && Native.IsWindow(prevFg))
+                        Native.SetForegroundWindow(prevFg);
+                }
+            }
+            return;
         }
         Thread.Sleep(150);                              // yeni durum hemen okunursa eskisi gelir
     }
@@ -312,10 +425,9 @@ sealed class IslandFeeds : IDisposable
         return a == "" ? new string[0] : new[] { a };
     }
 
-    void FocusMedia()
+    static IntPtr FindMediaWindow(string app, string title)
     {
-        string app = lastMediaApp, title = lastMediaTitle;
-        if (string.IsNullOrEmpty(app) && string.IsNullOrEmpty(title)) return;
+        if (string.IsNullOrEmpty(app) && string.IsNullOrEmpty(title)) return IntPtr.Zero;
         string[] procs = TargetProcs(app);
         var pidNames = new Dictionary<uint, string>();
         IntPtr bestTitle = IntPtr.Zero, bestProc = IntPtr.Zero;
@@ -343,7 +455,12 @@ sealed class IslandFeeds : IDisposable
             else if (bestProc == IntPtr.Zero && procMatch) bestProc = h;
             return true;
         }, IntPtr.Zero);
-        IntPtr target = bestTitle != IntPtr.Zero ? bestTitle : bestProc;
+        return bestTitle != IntPtr.Zero ? bestTitle : bestProc;
+    }
+
+    void FocusMedia()
+    {
+        IntPtr target = FindMediaWindow(lastMediaApp, lastMediaTitle);
         if (target != IntPtr.Zero)
         {
             if (Native.IsIconic(target)) Native.ShowWindow(target, Native.SW_RESTORE);
@@ -413,10 +530,12 @@ sealed class IslandFeeds : IDisposable
     // Dizüstünün kendi ekranı WMI ile; o yoksa (masaüstü, kapağı kapalı dizüstü) monitörler DDC/CI ile, hepsi birlikte.
     // DDC/CI yavaştır (monitöre kablodan sorulur, 40 ms ve üstü): seyrek okunur, yanıt vermeyen monitöre dakikada bir bakılır
     bool ddc, missed;                                      // missed: son DDC okuması boşa gitti
-    DateTime ddcAt;                                        // bundan önce yeniden okunmaz
+    uint ddcMax = 100;
+    DateTime ddcAt, brightHoldUntil;                       // bundan önce yeniden okunmaz
 
     void ReadBrightness()
     {
+        if (DateTime.UtcNow < brightHoldUntil) return;
         try { foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE")) { control["bright"] = (int)b.CurrentBrightness; ddc = false; return; } }
         catch (Exception) { }                              // "Desteklenmiyor": kendi ekranı yok
         if (DateTime.UtcNow < ddcAt) return;
@@ -424,7 +543,7 @@ sealed class IslandFeeds : IDisposable
         Monitors(delegate(IntPtr h)
         {
             uint type, now, max;
-            if (v < 0 && Vcp(h, out type, out now, out max)) v = (int)Math.Round(now * 100.0 / max);
+            if (v < 0 && Vcp(h, out type, out now, out max)) { ddcMax = max; v = (int)Math.Round(now * 100.0 / max); }
         });
         bool keep = v < 0 && ddc && !missed;               // meşgul ya da uyanan monitör: kaydırıcı ikinci hatada kalkar
         missed = v < 0;
@@ -468,16 +587,204 @@ sealed class IslandFeeds : IDisposable
     {
         if (ddc)
         {
+            uint target = (uint)Math.Round(v * (ddcMax > 0 ? ddcMax : 100) / 100.0);
             Monitors(delegate(IntPtr h)
             {
-                uint type, now, max;
-                if (Vcp(h, out type, out now, out max)) SetVCPFeature(h, 0x10, (uint)Math.Round(v * max / 100.0));
+                for (int i = 0; i < 3; i++)
+                {
+                    if (SetVCPFeature(h, 0x10, target)) break;
+                    if (i < 2) Thread.Sleep(35);
+                }
             });
             control["bright"] = v;
-            ddcAt = DateTime.UtcNow.AddSeconds(5);         // monitör yeni değeri hemen bildirmeyebilir, kaydırıcı geri sıçramasın
+            ddcAt = DateTime.UtcNow.AddSeconds(4);         // monitör yeni değeri hemen bildirmeyebilir, kaydırıcı geri sıçramasın
             return;
         }
         foreach (dynamic m in Wmi("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE")) m.WmiSetBrightness(0, v);
+        control["bright"] = v;
+        brightHoldUntil = DateTime.UtcNow.AddSeconds(3);
+    }
+
+    // ---- Wi-Fi ağları ve Bluetooth aygıtları ----
+    static string RunNetsh(string args, int timeoutMs)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("netsh.exe", args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                StandardOutputEncoding = Encoding.UTF8
+            };
+            using (Process p = Process.Start(psi))
+            {
+                string output = p.StandardOutput.ReadToEnd();
+                p.WaitForExit(timeoutMs);
+                return output;
+            }
+        }
+        catch (Exception) { return ""; }
+    }
+
+    sealed class WifiNet { public string Ssid; public int Signal; public bool Connected, Secure = true; }
+
+    void ScanWifi()
+    {
+        var list = new List<object>();
+        try
+        {
+            string connectedSsid = "";
+            string iface = RunNetsh("wlan show interfaces", 4000);
+            foreach (string raw in iface.Split('\n'))
+            {
+                Match m = Regex.Match(raw, @"^\s*SSID\s*:\s*(.+)$");
+                if (m.Success) { connectedSsid = m.Groups[1].Value.Trim(); break; }
+            }
+
+            var nets = new Dictionary<string, WifiNet>(StringComparer.OrdinalIgnoreCase);
+            string rawNets = RunNetsh("wlan show networks mode=bssid", 6000);
+            WifiNet cur = null;
+            foreach (string line in rawNets.Split('\n'))
+            {
+                string tr = line.Trim();
+                Match sm = Regex.Match(tr, @"^SSID\s+\d+\s*:\s*(.*)$");
+                if (sm.Success)
+                {
+                    string ssid = sm.Groups[1].Value.Trim();
+                    if (ssid == "") { cur = null; continue; }
+                    if (!nets.TryGetValue(ssid, out cur))
+                    {
+                        cur = new WifiNet { Ssid = ssid, Connected = string.Equals(ssid, connectedSsid, StringComparison.OrdinalIgnoreCase) };
+                        nets[ssid] = cur;
+                    }
+                    continue;
+                }
+                if (cur == null) continue;
+                int colon = tr.IndexOf(':');
+                if (colon <= 0) continue;
+                string key = tr.Substring(0, colon).Trim();
+                string val = tr.Substring(colon + 1).Trim();
+                if (val.EndsWith("%"))
+                {
+                    int pct;
+                    if (int.TryParse(val.Substring(0, val.Length - 1).Trim(), out pct) && pct >= 0 && pct <= 100 && pct > cur.Signal)
+                        cur.Signal = pct;
+                }
+                else if (key.IndexOf("Auth", StringComparison.OrdinalIgnoreCase) >= 0 || key.IndexOf("Kimlik", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (string.Equals(val, "Open", StringComparison.OrdinalIgnoreCase) || string.Equals(val, "Açık", StringComparison.OrdinalIgnoreCase))
+                        cur.Secure = false;
+                }
+            }
+            if (connectedSsid != "" && !nets.ContainsKey(connectedSsid))
+                nets[connectedSsid] = new WifiNet { Ssid = connectedSsid, Signal = 100, Connected = true, Secure = true };
+            var sorted = new List<WifiNet>(nets.Values);
+            sorted.Sort(delegate(WifiNet a, WifiNet b)
+            {
+                if (a.Connected != b.Connected) return a.Connected ? -1 : 1;
+                int c = b.Signal.CompareTo(a.Signal);
+                return c != 0 ? c : string.Compare(a.Ssid, b.Ssid, StringComparison.OrdinalIgnoreCase);
+            });
+            foreach (WifiNet w in sorted)
+                list.Add(Json.Obj("ssid", w.Ssid, "signal", w.Signal, "connected", w.Connected, "secure", w.Secure));
+        }
+        catch (Exception) { }
+        post(Json.Stringify(Json.Obj("t", "wifiList", "items", list)));
+    }
+
+    void ConnectWifi(string ssid)
+    {
+        string clean = ssid.Replace("\"", "").Replace("\r", "").Replace("\n", "").Trim();
+        if (clean == "") return;
+        RunNetsh("wlan connect name=\"" + clean + "\"", 5000);
+        Thread.Sleep(1500);
+        ScanWifi();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BLUETOOTH_DEVICE_SEARCH_PARAMS
+    {
+        public int dwSize;
+        [MarshalAs(UnmanagedType.Bool)] public bool fReturnAuthenticated;
+        [MarshalAs(UnmanagedType.Bool)] public bool fReturnRemembered;
+        [MarshalAs(UnmanagedType.Bool)] public bool fReturnUnknown;
+        [MarshalAs(UnmanagedType.Bool)] public bool fReturnConnected;
+        [MarshalAs(UnmanagedType.Bool)] public bool fIssueInquiry;
+        public byte cTimeoutMultiplier;
+        public IntPtr hRadio;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SYSTEMTIME { public ushort wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct BLUETOOTH_DEVICE_INFO
+    {
+        public int dwSize;
+        public ulong Address;
+        public uint ulClassofDevice;
+        [MarshalAs(UnmanagedType.Bool)] public bool fConnected;
+        [MarshalAs(UnmanagedType.Bool)] public bool fRemembered;
+        [MarshalAs(UnmanagedType.Bool)] public bool fAuthenticated;
+        public SYSTEMTIME stLastSeen;
+        public SYSTEMTIME stLastUsed;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 248)]
+        public string szName;
+    }
+
+    [DllImport("bthprops.cpl", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern IntPtr BluetoothFindFirstDevice(ref BLUETOOTH_DEVICE_SEARCH_PARAMS searchParams, ref BLUETOOTH_DEVICE_INFO deviceInfo);
+    [DllImport("bthprops.cpl", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool BluetoothFindNextDevice(IntPtr hFind, ref BLUETOOTH_DEVICE_INFO deviceInfo);
+    [DllImport("bthprops.cpl", SetLastError = true)]
+    static extern bool BluetoothFindDeviceClose(IntPtr hFind);
+
+    sealed class BtDev { public string Name; public bool Connected, Remembered; }
+
+    void ScanBt()
+    {
+        var list = new List<object>();
+        try
+        {
+            var found = new List<BtDev>();
+            var sp = new BLUETOOTH_DEVICE_SEARCH_PARAMS
+            {
+                dwSize = Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_SEARCH_PARAMS)),
+                fReturnAuthenticated = true,
+                fReturnRemembered = true,
+                fReturnUnknown = false,
+                fReturnConnected = true,
+                fIssueInquiry = false,
+                cTimeoutMultiplier = 0,
+                hRadio = IntPtr.Zero
+            };
+            var di = new BLUETOOTH_DEVICE_INFO { dwSize = Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_INFO)) };
+            IntPtr h = BluetoothFindFirstDevice(ref sp, ref di);
+            if (h != IntPtr.Zero)
+            {
+                try
+                {
+                    do
+                    {
+                        string name = (di.szName ?? "").Trim();
+                        if (name != "") found.Add(new BtDev { Name = name, Connected = di.fConnected, Remembered = di.fRemembered });
+                        di.dwSize = Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_INFO));
+                    }
+                    while (BluetoothFindNextDevice(h, ref di));
+                }
+                finally { BluetoothFindDeviceClose(h); }
+            }
+            found.Sort(delegate(BtDev a, BtDev b)
+            {
+                if (a.Connected != b.Connected) return a.Connected ? -1 : 1;
+                return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+            foreach (BtDev d in found)
+                list.Add(Json.Obj("name", d.Name, "connected", d.Connected, "remembered", d.Remembered));
+        }
+        catch (Exception) { }
+        post(Json.Stringify(Json.Obj("t", "btList", "items", list)));
     }
 
     // ---- Konum (hava bölümü): yaklaşık 1 km'ye yuvarlanır, dosyaya ve günlüğe yazılmaz. Veri iş parçacığının dışında çalışır; sent, failed ve Try kullanılmaz ----
@@ -537,7 +844,7 @@ sealed class IslandFeeds : IDisposable
             "upMin", (int)(Stopwatch.GetTimestamp() / Stopwatch.Frequency / 60));
     }
 
-    // ---- Pano: son kopyalanan metinler. Parola yöneticilerinin "geçmişe alma" diye işaretledikleri hiç okunmaz ----
+    // ---- Pano: son kopyalanan metinler ve ekran görüntüleri. Parola yöneticilerinin "geçmişe alma" diye işaretledikleri hiç okunmaz ----
     [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr owner);
     [DllImport("user32.dll")] static extern bool CloseClipboard();
     [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint format);
@@ -548,31 +855,112 @@ sealed class IslandFeeds : IDisposable
 
     public void ClipChanged() { if (keepClips) Do("pano", ReadClip); }
 
+    static void TryDeleteFile(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try { if (File.Exists(path)) File.Delete(path); } catch (Exception) { }
+    }
+
+    void ClearClips()
+    {
+        var paths = new List<string>();
+        lock (clips)
+        {
+            foreach (ClipItem c in clips) if (!string.IsNullOrEmpty(c.Path)) paths.Add(c.Path);
+            clips.Clear();
+        }
+        foreach (string p in paths) TryDeleteFile(p);
+    }
+
+    Dictionary<string, object> ClipPayload()
+    {
+        var list = new List<object>();
+        lock (clips)
+            foreach (ClipItem c in clips)
+                list.Add(Json.Obj("id", c.Id, "kind", c.Kind, "text", c.Text ?? "", "thumb", c.Thumb ?? ""));
+        return Json.Obj("items", list);
+    }
+
     void ReadClip()
     {
         bool opened = false;
         for (int i = 0; i < 10 && !(opened = OpenClipboard(IntPtr.Zero)); i++) Thread.Sleep(30);   // kopyalayan program panoyu henüz bırakmamış olabilir
         if (!opened) return;
-        string text;
+        string text = null;
+        bool hasImg = false;
         try
         {
             if (IsClipboardFormatAvailable(RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"))
                 || IsClipboardFormatAvailable(RegisterClipboardFormat("Clipboard Viewer Ignore"))) return;
             IntPtr h = GetClipboardData(RegisterClipboardFormat("CanIncludeInClipboardHistory")), p = h == IntPtr.Zero ? h : GlobalLock(h);
             if (p != IntPtr.Zero) { int allowed = Marshal.ReadInt32(p); GlobalUnlock(h); if (allowed == 0) return; }
-            h = GetClipboardData(13 /* CF_UNICODETEXT */);
-            p = h == IntPtr.Zero ? h : GlobalLock(h);
-            if (p == IntPtr.Zero) return;
-            text = Marshal.PtrToStringUni(p);
-            GlobalUnlock(h);
+            if (IsClipboardFormatAvailable(13 /* CF_UNICODETEXT */))
+            {
+                h = GetClipboardData(13 /* CF_UNICODETEXT */);
+                p = h == IntPtr.Zero ? h : GlobalLock(h);
+                if (p != IntPtr.Zero) { text = Marshal.PtrToStringUni(p); GlobalUnlock(h); }
+            }
+            else if (IsClipboardFormatAvailable(2 /* CF_BITMAP */) || IsClipboardFormatAvailable(8 /* CF_DIB */))
+            {
+                hasImg = true;
+            }
         }
         finally { CloseClipboard(); }
-        if (text.Trim() == "" || text.Length > 20000) return;
-        lock (clips)
+
+        if (text != null)
         {
-            clips.Remove(text);
-            clips.Insert(0, text);
-            if (clips.Count > 12) clips.RemoveAt(12);
+            if (text.Trim() == "" || text.Length > 20000) return;
+            string evicted = null;
+            lock (clips)
+            {
+                clips.RemoveAll(delegate(ClipItem x) { return x.Kind == "text" && x.Text == text; });
+                string id = "c" + Interlocked.Increment(ref nextClipId);
+                clips.Insert(0, new ClipItem { Id = id, Kind = "text", Text = text, Thumb = "", Path = "", Hash = "" });
+                if (clips.Count > 12) { evicted = clips[12].Path; clips.RemoveAt(12); }
+            }
+            TryDeleteFile(evicted);
+            return;
+        }
+
+        if (!hasImg) return;
+        Bitmap img = null;
+        var sta = new Thread(delegate()
+        {
+            try
+            {
+                if (Clipboard.ContainsImage())
+                {
+                    using (Image raw = Clipboard.GetImage())
+                        if (raw != null) img = new Bitmap(raw);
+                }
+            }
+            catch (Exception) { }
+        }) { IsBackground = true };
+        sta.SetApartmentState(ApartmentState.STA);
+        sta.Start();
+        sta.Join(3000);
+        if (img == null) return;
+        using (img)
+        {
+            byte[] png;
+            using (var ms = new MemoryStream()) { img.Save(ms, ImageFormat.Png); png = ms.ToArray(); }
+            string sig;
+            using (SHA256 sha = SHA256.Create())
+                sig = img.Width + "x" + img.Height + ":" + Convert.ToBase64String(sha.ComputeHash(png));
+            lock (clips)
+                if (clips.Count > 0 && clips[0].Kind == "img" && clips[0].Hash == sig) return;
+            string id = "c" + Interlocked.Increment(ref nextClipId);
+            string thumb = DataUriRect(img, 240, ImageFormat.Jpeg);
+            Directory.CreateDirectory(ClipDir);
+            string path = Path.Combine(ClipDir, "ss_" + id + ".png");
+            File.WriteAllBytes(path, png);
+            string evicted = null;
+            lock (clips)
+            {
+                clips.Insert(0, new ClipItem { Id = id, Kind = "img", Text = img.Width + "×" + img.Height, Thumb = thumb, Path = path, Hash = sig });
+                if (clips.Count > 12) { evicted = clips[12].Path; clips.RemoveAt(12); }
+            }
+            TryDeleteFile(evicted);
         }
     }
 
@@ -584,7 +972,7 @@ sealed class IslandFeeds : IDisposable
         lock (icons)
         {
             if (icons.TryGetValue(path, out uri)) return uri;
-            try { using (Icon i = Icon.ExtractAssociatedIcon(path)) using (Bitmap b = i.ToBitmap()) uri = DataUri(b, 32, ImageFormat.Png); }
+            try { using (Icon i = Icon.ExtractAssociatedIcon(path)) using (Bitmap b = i.ToBitmap()) uri = DataUri(b, 96, ImageFormat.Png); }
             catch { uri = ""; }
             return icons[path] = uri;
         }

@@ -117,8 +117,14 @@ static class LiveTest
                 Is("agy SessionStart", State(agyLast), "run deneme merhaba");
                 agy.On(Json.Obj("conversationId", "c1", "hookEventName", "PreToolUse", "toolName", "ask_question", "cwd", "C:\\kod\\deneme"));
                 Is("agy PreToolUse ask_question", State(agyLast), "ask deneme merhaba");
+                agy.On(Json.Obj("conversationId", "c1", "hookEventName", "PreToolUse", "toolCall", Json.Obj("name", "read_file"), "cwd", "C:\\kod\\deneme"));
+                Is("agy PreToolUse toolCall other", State(agyLast), "run deneme merhaba");
+                agy.On(Json.Obj("conversationId", "c1", "hookEventName", "PreToolUse", "toolCall", Json.Obj("name", "ask_question"), "cwd", "C:\\kod\\deneme"));
+                Is("agy PreToolUse toolCall ask_question", State(agyLast), "ask deneme merhaba");
                 agy.On(Json.Obj("conversationId", "c1", "hookEventName", "Stop", "cwd", "C:\\kod\\deneme"));
                 Is("agy Stop", State(agyLast), "done deneme merhaba");
+                agy.Open("c1");
+                Is("agy Open removes session", State(agyLast), "");
             }
         }
         finally { Directory.Delete(agyDir, true); }
@@ -126,6 +132,8 @@ static class LiveTest
         Is("kulaklık", IslandLive.KindOf(0x240404), "head"); Is("fare", IslandLive.KindOf(0x002580), "mouse"); Is("klavye", IslandLive.KindOf(0x002540), "keyboard"); Is("kol", IslandLive.KindOf(0x002508), "pad");
         Is("zoom", IslandLive.MeetingLink("https://uni.zoom.us/j/1"), true);
         foreach (string s in new[] { "https://evilzoom.us/j", "http://zoom.us/j", "https://zoom.us.x.com/", "file:///c:/x.exe", "calc.exe", null }) Is("açılmaz " + s, IslandLive.MeetingLink(s), false);
+        Is("takvim linki", IslandLive.CalendarEventLink("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Test"), true);
+        foreach (string s in new[] { "http://calendar.google.com/calendar/render", "https://calendar.google.com.evil.com/", "https://evil.com/https://calendar.google.com/", "calc.exe", null }) Is("takvim açılmaz " + s, IslandLive.CalendarEventLink(s), false);
         Is("geçici ad", IslandLive.IsPartial("a.pdf.crdownload") && !IslandLive.IsPartial("a.pdf"), true);
         return fails;
     }

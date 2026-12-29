@@ -112,5 +112,26 @@
       "Settings opens at full height without scrolling; added toggles for nav icon labels and a mini music bar when tucked",
       "Moved PC battery to the bottom of Control and added it to the idle island while running on battery"
     ]
+  },
+  "1.6.0": {
+    "major": true,
+    "tr": [
+      "Pano artık PrintScreen ekran görüntülerini de tutar: tek tıkla yeniden kopyala veya doğrudan başka uygulamalara sürükle-bırak",
+      "Kontrol'de Wi-Fi ağları ve Bluetooth cihazları için açılır listeler eklendi; parlaklık kaydırıcısı (DDC/CI ve WMI) düzeltildi",
+      "Claude ve Antigravity biten iş bildirimi ve iş satırları tıklanabilir: tıklayınca ilgili pencere öne gelir ve iş listeden silinir; dönen halkalar akıcı SVG'ye geçti, Antigravity simgesi ve bulut kancası güncellendi",
+      "Takvim yenilendi: güne tıklayarak etkinlik ekleme, tek tıkla Google Takvim'e aktarma, boşluğa tıklayınca genel görünüme dönme ve daha derli toplu tarih başlığı",
+      "Ayarlar modern kartlarla yeniden düzenlendi: tüm ada için saydamlık yüzdesi eklendi, 1080p'de alt köşe yuvarlatma sorunu giderildi",
+      "Gizlenen bölümler kalıcı küçük adada da görünmez; odak sayacına elle dakika girilebilir",
+      "YouTube tarayıcı ileri/geri tuşu düzeltildi, simge/kapak çözünürlüğü 4K'ya yükseltildi ve saklanan üst çizgi siyah ve biraz daha uzun hâle getirildi"
+    ],
+    "en": [
+      "Clipboard now captures PrintScreen screenshots too: click to re-copy or drag-and-drop directly into other apps",
+      "Added expandable Wi-Fi networks and Bluetooth devices drawers in Control; fixed DDC/CI & WMI brightness slider",
+      "Claude & Antigravity finished notifications and job rows are now clickable: focuses the app window and clears the job; smooth SVG spinner rings, updated Antigravity icon and cloud hook",
+      "Calendar upgraded: add custom events on any day, 1-click Google Calendar export, click empty space to return to upcoming view, and compact date header",
+      "Settings reorganized into modern cards with an island transparency slider and fixed bottom rounded corners on 1080p screens",
+      "Hidden sections now stay hidden in the idle pill too; custom minute input added to Focus timer",
+      "Fixed YouTube browser next/previous track, upgraded icons/thumbnails for 4K clarity, and made the tucked top bar sleek black and slightly taller"
+    ]
   }
 }

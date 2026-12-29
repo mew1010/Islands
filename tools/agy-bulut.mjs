@@ -42,7 +42,7 @@ if (mode === 'kur') {
       const mem = path.join(os.tmpdir(), `islands-agy-${topic.slice(-8)}-${id}.json`);
       let was = {};
       try { was = JSON.parse(fs.readFileSync(mem, 'utf8')); } catch {}
-      const tool = m.toolName || '';
+      const tool = (m.toolCall && m.toolCall.name) || m.toolName || '';
       const s = ev === 'Stop' ? 'done' : ev === 'PreToolUse' && (!tool || tool === 'ask_question') ? 'ask' : 'run';
       if (!(ev === 'PostToolUse' && was.s === 'run' && t - was.t < 6e5)) {
         const cwd = path.basename(m.cwd || '');
@@ -52,9 +52,9 @@ if (mode === 'kur') {
         fs.writeFileSync(mem, JSON.stringify(o));
         const slot = 'm' + crypto.createHash('sha256').update(id).digest()[0] % 16, body = JSON.stringify({ fields: { [slot]: { stringValue: seal(o) } } });
         const url = `https://firestore.googleapis.com/v1/projects/durable-net-b3x0l/databases/flowers-db/documents/claudeStatus/${topic}?updateMask.fieldPaths=${slot}&currentDocument.exists=true`;
-        for (const wait of [0, 3e3, 15e3]) {
+        for (const wait of [0, 1500]) {
           await new Promise(r => setTimeout(r, wait));
-          try { execFileSync('curl', ['-fsS', '-m', '8', '-X', 'PATCH', '-H', 'Content-Type: application/json', '-d', body, url], { stdio: 'ignore' }); break; } catch (e) { if (e.status === 22) break; }
+          try { execFileSync('curl', ['-fsS', '-m', '5', '-X', 'PATCH', '-H', 'Content-Type: application/json', '-d', body, url], { stdio: 'ignore' }); break; } catch (e) { if (e.status === 22) break; }
         }
       }
     }

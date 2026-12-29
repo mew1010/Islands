@@ -60,10 +60,12 @@ sealed class IslandLive : IDisposable
             case "claudeCloud": bool cloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { claude.SetCloud(cloudOn); }); return true;
             case "cloudCopy": if (claude.CloudLine != "") try { Clipboard.SetText(claude.CloudLine); } catch (ExternalException) { } return true;
             case "claudeSeen": claude.Seen(); return true;
+            case "claudeOpen": claude.Open(id as string); return true;
             case "agyLink": agy.Set(v is int && (int)v == 1); return true;
             case "agyCloud": bool agyCloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { agy.SetCloud(agyCloudOn); }); return true;
             case "agyCloudCopy": if (agy.CloudLine != "") try { Clipboard.SetText(agy.CloudLine); } catch (ExternalException) { } return true;
             case "agySeen": agy.Seen(); return true;
+            case "agyOpen": agy.Open(id as string); return true;
             case "drop":
                 object paths;
                 if (m.TryGetValue("paths", out paths)) foreach (string p in (string[])paths) AddLater(p, "drop");
@@ -77,6 +79,9 @@ sealed class IslandLive : IDisposable
             case "shelfClear": lock (shelf) shelf.Clear(); SendShelf(""); return true;
             case "calUrl": ThreadPool.QueueUserWorkItem(delegate { Try("takvim", delegate { SetCalendar(s ?? ""); }); }); return true;
             case "join": if (MeetingLink(s)) try { Process.Start(s); } catch (Exception ex) { Log.Write("Toplantı bağlantısı açılamadı: " + ex.GetType().Name); } return true;
+            case "openUrl":
+                if (CalendarEventLink(s)) try { Process.Start(s); } catch (Exception ex) { Log.Write("Takvim bağlantısı açılamadı: " + ex.GetType().Name); }
+                return true;
         }
         return false;
     }
@@ -361,7 +366,7 @@ sealed class IslandLive : IDisposable
                     {
                         if (new FileInfo(path).Length > 40 << 20) break;
                         using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                        using (Image image = Image.FromStream(f)) thumb = IslandFeeds.DataUri(image, 160, ImageFormat.Jpeg);
+                        using (Image image = Image.FromStream(f)) thumb = IslandFeeds.DataUri(image, 256, ImageFormat.Jpeg);
                         break;
                     }
                     catch (FileNotFoundException) { return; }
@@ -480,5 +485,15 @@ sealed class IslandLive : IDisposable
         foreach (string host in new[] { "zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com" })
             if (u.Host == host || u.Host.EndsWith("." + host, StringComparison.Ordinal)) return true;
         return false;
+    }
+
+    internal static bool CalendarEventLink(string s)
+    {
+        Uri u;
+        return !string.IsNullOrEmpty(s)
+            && s.StartsWith("https://calendar.google.com/", StringComparison.OrdinalIgnoreCase)
+            && Uri.TryCreate(s, UriKind.Absolute, out u)
+            && u.Scheme == "https"
+            && string.Equals(u.Host, "calendar.google.com", StringComparison.OrdinalIgnoreCase);
     }
 }

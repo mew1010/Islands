@@ -15,7 +15,7 @@ sealed class AgyLink : IDisposable
     const string HookName = "islands-agy";
     const string Command = "curl.exe -sS -m 2 -X POST -H \"Content-Type: application/json\" --data-binary @- " + Url + " >nul 2>&1 & echo {}";
 
-    sealed class Session { public string Id, Name, Note = "", State = "run"; public DateTime At; public bool Seen, Cloud; }
+    sealed class Session { public string Id, Name, Cwd = "", Note = "", State = "run"; public DateTime At; public bool Seen, Cloud; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -79,6 +79,21 @@ sealed class AgyLink : IDisposable
     }
 
     public void Seen() { lock (sessions) foreach (Session s in sessions.Values) if (s.State == "done") s.Seen = true; Send(); }
+    public void Open(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return;
+        string name = "";
+        bool isCloud = false, found;
+        lock (sessions)
+        {
+            Session s;
+            found = sessions.TryGetValue(id, out s);
+            if (found) { name = s.Name ?? ""; isCloud = s.Cloud; sessions.Remove(id); }
+        }
+        if (!found) return;
+        Send();
+        Native.FocusAppWindow(name, new[] { "Antigravity" }, isCloud);
+    }
     public void Dispose()
     {
         if (on) try { Install(SettingsPath, false); } catch (Exception ex) { Log.Write("Antigravity kancaları silinemedi: " + ex.GetType().Name); }
@@ -162,6 +177,7 @@ sealed class AgyLink : IDisposable
         {
             Session s;
             if (!sessions.TryGetValue(id, out s)) sessions[id] = s = new Session { Id = id };
+            if (cwd != "") s.Cwd = cwd;
             string name = cwd.TrimEnd('\\', '/');
             name = name.Substring(name.LastIndexOfAny(new[] { '\\', '/' }) + 1);
             if (name != "") s.Name = name;
@@ -173,6 +189,12 @@ sealed class AgyLink : IDisposable
                 s.Note = note.Length > 90 ? note.Substring(0, 90) + "…" : note;
             }
             string tool = Str(m, "toolName");
+            if (tool == "")
+            {
+                object tc;
+                if (m.TryGetValue("toolCall", out tc) && tc is Dictionary<string, object>)
+                    tool = Str((Dictionary<string, object>)tc, "name");
+            }
             s.State = ev == "Stop" ? "done" : ev == "PreToolUse" && (tool == "" || tool == "ask_question") ? "ask" : "run";
             s.At = DateTime.UtcNow;
             s.Seen = false;

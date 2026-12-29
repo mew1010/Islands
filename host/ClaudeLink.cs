@@ -19,7 +19,7 @@ sealed class ClaudeLink : IDisposable
     static readonly string[,] Events = { { "UserPromptSubmit", null }, { "PreToolUse", "AskUserQuestion|ExitPlanMode" }, { "PostToolUse", null }, { "PermissionRequest", null },
         { "Notification", "permission_prompt|elicitation_dialog|agent_needs_input" }, { "Stop", null }, { "SessionEnd", null } };
 
-    sealed class Session { public string Id, Name, Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
+    sealed class Session { public string Id, Name, Cwd = "", Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -87,6 +87,21 @@ sealed class ClaudeLink : IDisposable
     }
 
     public void Seen() { lock (sessions) foreach (Session s in sessions.Values) if (s.State == "done") s.Seen = true; Send(); }
+    public void Open(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return;
+        string name = "";
+        bool isCloud = false, found;
+        lock (sessions)
+        {
+            Session s;
+            found = sessions.TryGetValue(id, out s);
+            if (found) { name = s.Name ?? ""; isCloud = s.Cloud; sessions.Remove(id); }
+        }
+        if (!found) return;
+        Send();
+        Native.FocusAppWindow(name, new[] { "Claude" }, isCloud);
+    }
     public void Dispose()
     {
         if (on) try { Install(SettingsPath, false); } catch (Exception ex) { Log.Write("Claude kancaları silinemedi: " + ex.GetType().Name); }
@@ -258,6 +273,7 @@ sealed class ClaudeLink : IDisposable
             {
                 Session s;
                 if (!sessions.TryGetValue(id, out s)) sessions[id] = s = new Session { Id = id };
+                if (cwd != "") s.Cwd = cwd;
                 string name = cwd.TrimEnd('\\', '/');
                 name = name.Substring(name.LastIndexOfAny(new[] { '\\', '/' }) + 1);
                 if (name != "") s.Name = name;
