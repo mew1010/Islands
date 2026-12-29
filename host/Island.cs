@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 sealed class IslandWindow : Form
 {
-    const int W = 1040, H = 860;                        // sayfanın boyu (mantıksal px): menü, gölge payı ve yan adalar
+    const int W = 1200, H = 860;                        // sayfanın boyu (mantıksal px): menü, gölge payı ve sol/sağ yan adalar
     readonly WebView2 web;
     readonly string pageDir;
     readonly Action<Dictionary<string, object>> onMessage;
@@ -18,7 +18,7 @@ sealed class IslandWindow : Form
     string lastState;
     float scale = 1;
     IntPtr before;                                      // menü açılmadan önce çalışılan pencere: menü kapanınca ona dönülür
-    double pill = 180, side;                            // kapalı adanın ve sağındaki yan adaların genişliği (mantıksal px)
+    double pill = 180, sideL, sideR;                    // kapalı adanın ve sol/sağındaki yan adaların genişliği (mantıksal px)
     bool open, closing, tucked, covering, pinned;       // tucked: üst kenarda yalnız çizgi görünüyor; covering: ada bir pencerenin başlık çubuğunu örtüyor; pinned: menü dışarı tıklamayla kapanmaz
 
     public Screen Area;
@@ -71,8 +71,12 @@ sealed class IslandWindow : Form
     {
         double m = tucked ? 0 : open ? 56 : 15, top = tucked ? 0 : 6;
         int pw = Math.Min(Width, (int)Math.Ceiling((w + 2 * m) * scale)), ph = Math.Min(Height, (int)Math.Ceiling((top + h + m) * scale));
+        int l = !tucked && !open && sideL > 0 ? (int)Math.Ceiling((sideL + 16) * scale) : 0;
+        int r = !tucked && !open && sideR > 0 ? (int)Math.Ceiling((sideR + 16) * scale) : 0;
+        int x = Math.Max(0, (Width - pw) / 2 - l);
+        int rw = Math.Min(Width - x, pw + l + r);
         Region old = Region;
-        Region = new Region(new Rectangle((Width - pw) / 2, 0, pw + (tucked || open ? 0 : (int)Math.Ceiling(side * scale)), ph));
+        Region = new Region(new Rectangle(x, 0, rw, ph));
         if (old != null) old.Dispose();
     }
 
@@ -136,7 +140,9 @@ sealed class IslandWindow : Form
         open = Convert.ToInt32(m["open"]) == 1;
         tucked = Convert.ToInt32(m["tuck"]) == 1;
         pill = Convert.ToDouble(m["pill"]);
-        side = Convert.ToDouble(m["side"]);
+        object sv;
+        sideR = m.TryGetValue("sideR", out sv) ? Convert.ToDouble(sv) : (m.TryGetValue("side", out sv) ? Convert.ToDouble(sv) : 0);
+        sideL = m.TryGetValue("sideL", out sv) ? Convert.ToDouble(sv) : 0;
         SetShape(Convert.ToDouble(m["w"]), Convert.ToDouble(m["h"]));
         if (open && !was)                               // klavye ve dışarı tıklama için menü açıkken pencere öne alınır
         {
@@ -200,8 +206,8 @@ sealed class IslandWindow : Form
         Native.RaiseTopmost(Handle);
         Refresh(true);
         Rectangle b = Area.Bounds;                      // adanın çekilmemiş, kapalı hâlinin yeri
-        int w = (int)(pill * scale);
-        bool cover = Settings.Tuck && Occlusion.OverTitle(new Rectangle(b.Left + (b.Width - w) / 2, b.Top + (int)(6 * scale), w + (int)(side * scale), (int)(34 * scale)), (int)(48 * scale));
+        int w = (int)(pill * scale), sl = (int)(sideL * scale), sr = (int)(sideR * scale);
+        bool cover = Settings.Tuck && Occlusion.OverTitle(new Rectangle(b.Left + (b.Width - w) / 2 - sl, b.Top + (int)(6 * scale), w + sl + sr, (int)(34 * scale)), (int)(48 * scale));
         if (cover != covering) { covering = cover; SendTuck(); }
     }
 

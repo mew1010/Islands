@@ -135,6 +135,20 @@ static class LiveTest
         Is("takvim linki", IslandLive.CalendarEventLink("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Test"), true);
         foreach (string s in new[] { "http://calendar.google.com/calendar/render", "https://calendar.google.com.evil.com/", "https://evil.com/https://calendar.google.com/", "calc.exe", null }) Is("takvim açılmaz " + s, IslandLive.CalendarEventLink(s), false);
         Is("geçici ad", IslandLive.IsPartial("a.pdf.crdownload") && !IslandLive.IsPartial("a.pdf"), true);
+
+        // Akıllı uygulama hariç tutma (HideApps)
+        Is("hideApps eşleşir", Settings.IsExcludedApp("obs64", "obs64, valorant"), true);
+        Is("hideApps büyük/küçük ve .exe", Settings.IsExcludedApp("VALORANT.exe", " obs64 , Valorant.EXE , "), true);
+        Is("hideApps eşleşmez", Settings.IsExcludedApp("chrome", "obs64, valorant"), false);
+        Is("hideApps boş", Settings.IsExcludedApp("obs64", " , "), false);
+
+        // Hızlı kısayollar (openShortcut)
+        Is("kısayol https", IslandLive.AllowedShortcut("https://example.com"), true);
+        Is("kısayol http", IslandLive.AllowedShortcut("http://localhost:5178"), true);
+        Is("kısayol ms-settings", IslandLive.AllowedShortcut("ms-settings:display"), true);
+        Is("kısayol klasör", IslandLive.AllowedShortcut(Path.GetTempPath()), true);
+        foreach (string s in new[] { "", "   ", "calc.exe", "javascript:alert(1)", "file:///etc/passwd", "/yok/boyle/bir/dosya", null })
+            Is("kısayol açılmaz " + s, IslandLive.AllowedShortcut(s), false);
         return fails;
     }
 

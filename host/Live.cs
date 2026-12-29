@@ -82,6 +82,14 @@ sealed class IslandLive : IDisposable
             case "openUrl":
                 if (CalendarEventLink(s)) try { Process.Start(s); } catch (Exception ex) { Log.Write("Takvim bağlantısı açılamadı: " + ex.GetType().Name); }
                 return true;
+            case "openShortcut":
+            {
+                string target = (s ?? "").Trim();
+                if (AllowedShortcut(target))
+                    try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+                    catch (Exception ex) { Log.Write("Kısayol açılamadı: " + ex.GetType().Name); }
+                return true;
+            }
         }
         return false;
     }
@@ -495,5 +503,20 @@ sealed class IslandLive : IDisposable
             && Uri.TryCreate(s, UriKind.Absolute, out u)
             && u.Scheme == "https"
             && string.Equals(u.Host, "calendar.google.com", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool AllowedShortcut(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return false;
+        string t = s.Trim();
+        if (t.Length == 0) return false;
+        if (t.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || t.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || t.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase))
+        {
+            Uri u;
+            return Uri.TryCreate(t, UriKind.Absolute, out u);
+        }
+        return File.Exists(t) || Directory.Exists(t);
     }
 }

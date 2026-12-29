@@ -502,12 +502,29 @@ class HostContext : ApplicationContext
         bool allHidden = true;
         foreach (IslandWindow w in islands.ToArray())
         {
-            bool hide = hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(w.Area);
+            bool hide = hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(w.Area) || ExcludedFront(w.Area);
             w.Tick(hide);
             if (!hide) allHidden = false;
         }
         feeds.SetHidden(allHidden);
         live.SetHidden(allHidden);
+    }
+
+    static bool ExcludedFront(Screen area)
+    {
+        if (string.IsNullOrEmpty(Settings.HideApps)) return false;
+        IntPtr fg = Native.GetForegroundWindow();
+        if (fg == IntPtr.Zero) return false;
+        if (Screen.FromHandle(fg).DeviceName != area.DeviceName) return false;
+        uint pid;
+        Native.GetWindowThreadProcessId(fg, out pid);
+        if (pid == 0) return false;
+        try
+        {
+            using (Process pr = Process.GetProcessById((int)pid))
+                return Settings.IsExcludedApp(pr.ProcessName, Settings.HideApps);
+        }
+        catch (Exception) { return false; }
     }
 
     string IslandState()
@@ -517,7 +534,7 @@ class HostContext : ApplicationContext
             "alive", pet != null && !PetSettings.Hidden && !panic, "aura", aura != null && AuraSettings.On && !panic,
             "pet", PetSettings.Pet, "coat", PetSettings.Coat, "kitten", PetSettings.Kitten, "effect", AuraSettings.Effect,
             "tuck", Settings.Tuck, "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
-            "monitors", Settings.MonitorList(), "monitor", Settings.Monitor, "islandMonitor", Settings.IslandMonitor,
+            "monitors", Settings.MonitorList(), "monitor", Settings.Monitor, "islandMonitor", Settings.IslandMonitor, "hideApps", Settings.HideApps,
             "update", Json.Obj("version", updateVersion, "status", updateStatus, "error", updateError,
                 "percent", updateStatus == "installing" && updatePercent >= 0 ? (object)updatePercent : null),
             "sync", CloudSync.StateObj()));
@@ -550,6 +567,7 @@ class HostContext : ApplicationContext
                 Log.Write("Ada ekranı: " + (mid == "" ? "birincil" : mid == "*" ? "tümü" : mid));
                 return;
             }
+            case "hideApps": Settings.HideApps = (v as string ?? "").Trim(); SaveSoon(); return;
             case "wall": SetWall(on); return;
             case "tuck": Settings.Tuck = on; SaveSoon(); return;
             case "pet":

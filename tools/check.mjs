@@ -189,6 +189,24 @@ for (const file of fs.readdirSync(proto).sort()) {
   }
 }
 
+// 6b. island.html CSS [hidden] koruması: JS'de $('id').hidden = ... ile yönetilen ve CSS'te display: verilen öğelerde #id[hidden] { display: none } olmalı
+{
+  const styleText = (islandHtml.match(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/) || [, ''])[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  const scriptText = [...islandHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
+  const hiddenIds = new Set([...scriptText.matchAll(/\$\(\s*['"]([a-zA-Z0-9_-]+)['"]\s*\)\.hidden\s*=/g)].map(m => m[1]));
+  const cssRules = [];
+  for (const m of styleText.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+    const sels = m[1].split(',').map(s => s.trim()).filter(Boolean);
+    cssRules.push({ sels, body: m[2] });
+  }
+  for (const id of hiddenIds) {
+    const hasDisplay = cssRules.some(r => r.sels.some(s => s === `#${id}`) && /\bdisplay\s*:\s*(?!none\b)/.test(r.body));
+    if (!hasDisplay) continue;
+    const hasHiddenNone = cssRules.some(r => r.sels.some(s => s === `#${id}[hidden]`) && /\bdisplay\s*:\s*none\b/.test(r.body));
+    if (!hasHiddenNone) fail(`prototype/island.html: #${id} için CSS display: tanımı var ama #${id}[hidden] { display: none; } eksik`);
+  }
+}
+
 // 7. host/*.cs build.ps1 kapsama ve C# 5 uyumluluk denetimi
 const buildPs1 = read('host/build.ps1');
 for (const f of hostFiles)

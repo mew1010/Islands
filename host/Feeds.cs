@@ -70,6 +70,7 @@ sealed class IslandFeeds : IDisposable
     readonly List<ClipItem> clips = new List<ClipItem>();
     static readonly string ClipDir = Path.Combine(Path.Combine(Path.GetTempPath(), "Islands"), "clip");
     int nextClipId;
+    DateTime ignoreClipUntil = DateTime.MinValue;
     volatile string view = "";
     volatile bool hidden, stop, keepClips;      // keepClips: Pano bölümü gizliyken kopyalananlar hiç okunmaz
 
@@ -116,7 +117,7 @@ sealed class IslandFeeds : IDisposable
             case "seek": if (n >= 0) Command("seek", "media", delegate { Seek(n); }); return true;
             case "master": if (n >= 0 && n <= 100) Command("master", "", delegate { audio.SetMaster(n / 100f); }); return true;
             case "appVol": if (key != null && n >= 0 && n <= 100) Command("app " + key, "", delegate { audio.SetApp(key, n / 100f); }); return true;
-            case "bright": if (n >= 0 && n <= 100) Command("bright", "", delegate { SetBrightness(n); }); return true;
+            case "bright": if (n >= 0 && n <= 100) Command("bright " + (key ?? ""), "", delegate { SetBrightness(n, key); }); return true;
             case "radio": if (key == "wifi" || key == "bt") Command("radio " + key, "", delegate { SetRadio(key, n == 1); }); return true;
             case "wifiScan": ThreadPool.QueueUserWorkItem(delegate { ScanWifi(); }); return true;
             case "wifiConnect":
@@ -139,10 +140,19 @@ sealed class IslandFeeds : IDisposable
                 {
                     if (item != null && item.Kind == "img" && !string.IsNullOrEmpty(item.Path) && File.Exists(item.Path))
                     {
+                        ignoreClipUntil = DateTime.UtcNow.AddMilliseconds(1200);
                         using (Image im = Image.FromFile(item.Path)) Clipboard.SetImage(im);
                     }
-                    else if (item != null && !string.IsNullOrEmpty(item.Text)) Clipboard.SetText(item.Text);
-                    else if (!string.IsNullOrEmpty(s)) Clipboard.SetText(s);
+                    else if (item != null && !string.IsNullOrEmpty(item.Text))
+                    {
+                        ignoreClipUntil = DateTime.UtcNow.AddMilliseconds(1200);
+                        Clipboard.SetText(item.Text);
+                    }
+                    else if (!string.IsNullOrEmpty(s))
+                    {
+                        ignoreClipUntil = DateTime.UtcNow.AddMilliseconds(1200);
+                        Clipboard.SetText(s);
+                    }
                 }
                 catch (Exception) { }   // pano o an başka programda
                 return true;
@@ -488,7 +498,7 @@ sealed class IslandFeeds : IDisposable
         return kind == 1 ? "wifi" : kind == 3 ? "bt" : "";
     }
 
-    readonly Dictionary<string, object> control = Json.Obj("vol", null, "wifi", null, "bt", null, "bright", null, "battery", null, "charging", false);   // null: bu bilgisayarda yok ya da henüz okunmadı
+    readonly Dictionary<string, object> control = Json.Obj("vol", null, "wifi", null, "bt", null, "bright", null, "brights", new List<object>(), "battery", null, "charging", false);   // null: bu bilgisayarda yok ya da henüz okunmadı
 
     // Hazır olan hemen gönderilir: radyo ve parlaklığın ilk okunuşu birkaç saniye sürebilir
     void Control()
@@ -527,29 +537,70 @@ sealed class IslandFeeds : IDisposable
         }
     }
 
-    // Dizüstünün kendi ekranı WMI ile; o yoksa (masaüstü, kapağı kapalı dizüstü) monitörler DDC/CI ile, hepsi birlikte.
+    // Dizüstünün kendi ekranı WMI ile, harici monitörler DDC/CI ile ayrı ayrı okunur ve ayarlanır.
     // DDC/CI yavaştır (monitöre kablodan sorulur, 40 ms ve üstü): seyrek okunur, yanıt vermeyen monitöre dakikada bir bakılır
-    bool ddc, missed;                                      // missed: son DDC okuması boşa gitti
-    uint ddcMax = 100;
+    sealed class BrightEntry { public string Id; public int Idx, Val; }
+    bool ddc, missed, hasWmi;                              // missed: son DDC okuması boşa gitti
+    int wmiVal = -1;
+    readonly Dictionary<string, uint> ddcMaxMap = new Dictionary<string, uint>();
+    List<BrightEntry> ddcEntries = new List<BrightEntry>();
     DateTime ddcAt, brightHoldUntil;                       // bundan önce yeniden okunmaz
+
+    void SyncBrightControl()
+    {
+        var list = new List<object>();
+        if (hasWmi && wmiVal >= 0)
+            list.Add(Json.Obj("id", "wmi", "idx", 1, "val", wmiVal));
+        for (int i = 0; i < ddcEntries.Count; i++)
+            list.Add(Json.Obj("id", ddcEntries[i].Id, "idx", ddcEntries[i].Idx, "val", ddcEntries[i].Val));
+        control["brights"] = list;
+        control["bright"] = list.Count > 0 ? ((Dictionary<string, object>)list[0])["val"] : null;
+    }
 
     void ReadBrightness()
     {
-        if (DateTime.UtcNow < brightHoldUntil) return;
-        try { foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE")) { control["bright"] = (int)b.CurrentBrightness; ddc = false; return; } }
-        catch (Exception) { }                              // "Desteklenmiyor": kendi ekranı yok
-        if (DateTime.UtcNow < ddcAt) return;
-        int v = -1;
-        Monitors(delegate(IntPtr h)
+        if (DateTime.UtcNow >= brightHoldUntil)
         {
-            uint type, now, max;
-            if (v < 0 && Vcp(h, out type, out now, out max)) { ddcMax = max; v = (int)Math.Round(now * 100.0 / max); }
-        });
-        bool keep = v < 0 && ddc && !missed;               // meşgul ya da uyanan monitör: kaydırıcı ikinci hatada kalkar
-        missed = v < 0;
-        ddc = v >= 0 || keep;
-        if (!keep) control["bright"] = ddc ? (object)v : null;
-        ddcAt = DateTime.UtcNow.AddSeconds(ddc ? 5 : 60);
+            bool foundWmi = false;
+            try
+            {
+                foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE"))
+                {
+                    wmiVal = (int)b.CurrentBrightness;
+                    foundWmi = true;
+                    break;
+                }
+            }
+            catch (Exception) { }                          // "Desteklenmiyor": kendi ekranı yok
+            hasWmi = foundWmi;
+            if (!foundWmi) wmiVal = -1;
+        }
+        if (DateTime.UtcNow >= ddcAt)
+        {
+            var found = new List<BrightEntry>();
+            Screen[] screens = Screen.AllScreens;
+            for (int i = 0; i < screens.Length; i++)
+            {
+                Screen s = screens[i];
+                int val = -1;
+                MonitorHandles(s, delegate(IntPtr h)
+                {
+                    uint type, now, max;
+                    if (val < 0 && Vcp(h, out type, out now, out max))
+                    {
+                        ddcMaxMap[s.DeviceName] = max;
+                        val = (int)Math.Round(now * 100.0 / max);
+                    }
+                });
+                if (val >= 0) found.Add(new BrightEntry { Id = s.DeviceName, Idx = i + 1, Val = val });
+            }
+            bool keep = found.Count == 0 && ddc && !missed; // meşgul ya da uyanan monitör: kaydırıcı ikinci hatada kalkar
+            missed = found.Count == 0;
+            ddc = found.Count > 0 || keep;
+            if (!keep) ddcEntries = found;
+            ddcAt = DateTime.UtcNow.AddSeconds(ddc ? 5 : 60);
+        }
+        SyncBrightControl();
     }
 
     // 0x10: parlaklık. Hat meşgulken ilk soru boşa gidebilir
@@ -560,17 +611,14 @@ sealed class IslandFeeds : IDisposable
         return false;
     }
 
-    static void Monitors(Action<IntPtr> each)
+    static void MonitorHandles(Screen s, Action<IntPtr> each)
     {
-        foreach (System.Windows.Forms.Screen s in System.Windows.Forms.Screen.AllScreens)
-        {
-            IntPtr m = MonitorFromPoint(new POINT { X = s.Bounds.X + s.Bounds.Width / 2, Y = s.Bounds.Y + s.Bounds.Height / 2 }, 0);
-            uint n;
-            if (m == IntPtr.Zero || !GetNumberOfPhysicalMonitorsFromHMONITOR(m, out n) || n == 0) continue;
-            var all = new PhysicalMonitor[n];
-            if (!GetPhysicalMonitorsFromHMONITOR(m, n, all)) continue;
-            try { foreach (PhysicalMonitor p in all) each(p.Handle); } finally { DestroyPhysicalMonitors(n, all); }
-        }
+        IntPtr m = MonitorFromPoint(new POINT { X = s.Bounds.X + s.Bounds.Width / 2, Y = s.Bounds.Y + s.Bounds.Height / 2 }, 0);
+        uint n;
+        if (m == IntPtr.Zero || !GetNumberOfPhysicalMonitorsFromHMONITOR(m, out n) || n == 0) return;
+        var all = new PhysicalMonitor[n];
+        if (!GetPhysicalMonitorsFromHMONITOR(m, n, all)) return;
+        try { foreach (PhysicalMonitor p in all) each(p.Handle); } finally { DestroyPhysicalMonitors(n, all); }
     }
 
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -583,26 +631,38 @@ sealed class IslandFeeds : IDisposable
     [DllImport("dxva2.dll")] static extern bool SetVCPFeature(IntPtr monitor, byte code, uint value);
 
     static dynamic Wmi(string query) { dynamic w = Marshal.BindToMoniker(@"winmgmts:\\.\root\wmi"); return w.ExecQuery(query); }
-    void SetBrightness(int v)
+    void SetBrightness(int v, string id)
     {
-        if (ddc)
+        if (id == "wmi" || (string.IsNullOrEmpty(id) && !ddc))
         {
-            uint target = (uint)Math.Round(v * (ddcMax > 0 ? ddcMax : 100) / 100.0);
-            Monitors(delegate(IntPtr h)
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    if (SetVCPFeature(h, 0x10, target)) break;
-                    if (i < 2) Thread.Sleep(35);
-                }
-            });
-            control["bright"] = v;
-            ddcAt = DateTime.UtcNow.AddSeconds(4);         // monitör yeni değeri hemen bildirmeyebilir, kaydırıcı geri sıçramasın
+            foreach (dynamic m in Wmi("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE")) m.WmiSetBrightness(0, v);
+            wmiVal = v;
+            hasWmi = true;
+            brightHoldUntil = DateTime.UtcNow.AddSeconds(3);
+            SyncBrightControl();
             return;
         }
-        foreach (dynamic m in Wmi("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE")) m.WmiSetBrightness(0, v);
-        control["bright"] = v;
-        brightHoldUntil = DateTime.UtcNow.AddSeconds(3);
+        Screen[] screens = Screen.AllScreens;
+        for (int i = 0; i < screens.Length; i++)
+        {
+            Screen s = screens[i];
+            if (!string.IsNullOrEmpty(id) && s.DeviceName != id) continue;
+            uint max;
+            if (!ddcMaxMap.TryGetValue(s.DeviceName, out max) || max == 0) max = 100;
+            uint target = (uint)Math.Round(v * max / 100.0);
+            MonitorHandles(s, delegate(IntPtr h)
+            {
+                if (!SetVCPFeature(h, 0x10, target))
+                {
+                    Thread.Sleep(35);
+                    SetVCPFeature(h, 0x10, target);
+                }
+            });
+        }
+        for (int i = 0; i < ddcEntries.Count; i++)
+            if (string.IsNullOrEmpty(id) || ddcEntries[i].Id == id) ddcEntries[i].Val = v;
+        ddcAt = DateTime.UtcNow.AddSeconds(4);             // monitör yeni değeri hemen bildirmeyebilir, kaydırıcı geri sıçramasın
+        SyncBrightControl();
     }
 
     // ---- Wi-Fi ağları ve Bluetooth aygıtları ----
@@ -853,7 +913,7 @@ sealed class IslandFeeds : IDisposable
     [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
     [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
 
-    public void ClipChanged() { if (keepClips) Do("pano", ReadClip); }
+    public void ClipChanged() { if (keepClips && DateTime.UtcNow >= ignoreClipUntil) Do("pano", ReadClip); }
 
     static void TryDeleteFile(string path)
     {
@@ -883,6 +943,7 @@ sealed class IslandFeeds : IDisposable
 
     void ReadClip()
     {
+        if (DateTime.UtcNow < ignoreClipUntil) return;
         bool opened = false;
         for (int i = 0; i < 10 && !(opened = OpenClipboard(IntPtr.Zero)); i++) Thread.Sleep(30);   // kopyalayan program panoyu henüz bırakmamış olabilir
         if (!opened) return;

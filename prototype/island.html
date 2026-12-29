@@ -67,7 +67,7 @@
   }
 
   /* Şekil önce değişir, içerik ardından belirir; kapanırken içerik önce söner */
-  #pill { position: absolute; inset: 0 auto auto 50%; translate: -50% 0; height: 34px; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap; border-radius: 17px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; transition: opacity .16s .16s; }
+  #pill { position: absolute; inset: 0 auto auto 50%; translate: -50% 0; height: 34px; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap; border-radius: 17px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: opacity .16s .16s; }
   #pill:has(.art) { padding-left: 5px; }
   #pill:focus-visible { outline-offset: -2px; }
   #pill svg { width: 16px; height: 16px; flex: none; }
@@ -82,6 +82,11 @@
   #pill .bpill { display: inline-flex; align-items: center; gap: 4px; color: #a3aba8; font-weight: 500; }
   #pill .bpill svg { width: 15px; height: 15px; }
   #pill .bpill.low { color: #ff9b5e; }
+  #pill .pill-ctl { position: absolute; right: 4px; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; padding: 0 4px 0 18px; border-radius: 0 17px 17px 0; background: linear-gradient(90deg, transparent, rgba(8, 11, 10, .96) 16px); opacity: 0; pointer-events: none; transition: opacity .16s; }
+  #isle:not(.open):hover #pill .pill-ctl, #isle:not(.open):focus-within #pill .pill-ctl { opacity: 1; pointer-events: auto; }
+  #pill .pill-ctl button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: #f4f6f5; transition: background-color .15s, scale .15s; }
+  #pill .pill-ctl button:hover { background: rgba(255, 255, 255, .22); scale: 1.08; }
+  #pill .pill-ctl svg { width: 12px; height: 12px; fill: currentColor; }
   .open #pill { opacity: 0; transition: opacity .08s; }
   #panel { position: absolute; top: 0; left: 50%; width: 640px; translate: -50% 0; opacity: 0; transition: opacity .12s; }
   .open #panel { opacity: 1; transition: opacity .22s .1s; }
@@ -89,10 +94,12 @@
   #pill .dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ff9f2e; }
   #pill .dot.cam { background: #3ddc6b; }
 
-  /* Yan adalar: hapın sağındaki yuvarlaklar. Genişliği JS verir (içeriğin boyu), geçişi buradadır */
-  #buds { position: fixed; top: 6px; left: calc(50% + var(--pw, 180px) / 2 + 6px); display: flex; gap: 6px; transition: left .32s cubic-bezier(.3, .9, .35, 1), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
-  .up ~ #buds { translate: 0 -58px; transition-timing-function: ease-in; }
-  .open ~ #buds { opacity: 0; pointer-events: none; }
+  /* Yan adalar: hapın solundaki ve sağındaki yuvarlaklar. Genişliği JS verir (içeriğin boyu), geçişi buradadır */
+  .buds { position: fixed; top: 6px; display: flex; gap: 6px; transition: left .32s cubic-bezier(.3, .9, .35, 1), right .32s cubic-bezier(.3, .9, .35, 1), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
+  #budsL { right: calc(50% + var(--pw, 180px) / 2 + 6px); flex-direction: row-reverse; }
+  #budsR { left: calc(50% + var(--pw, 180px) / 2 + 6px); }
+  .up ~ .buds { translate: 0 -58px; transition-timing-function: ease-in; }
+  .open ~ .buds { opacity: 0; pointer-events: none; }
   .bud { height: 34px; width: 34px; flex: none; overflow: hidden; border-radius: 17px; background: rgba(8, 11, 10, var(--bg-a, 1)); backdrop-filter: blur(18px); box-shadow: 0 0 0 .5px rgba(255, 255, 255, .09), 0 3px 10px rgba(0, 0, 0, .3); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: left; transition: width .42s var(--spring), scale .25s, opacity .2s; }
   .bud:hover { scale: 1.05; }
   .bud.off { scale: .3; opacity: 0; }
@@ -147,8 +154,11 @@
   #nav.labels .lbl { display: block; font-size: 8.5px; line-height: 1.05; color: #8d9693; text-align: center; white-space: normal; word-break: keep-all; }
   #nav.labels button[aria-current="true"] .lbl { color: #06110e; font-weight: 600; }
   #nav button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+  #nav button:focus-visible { outline-offset: -2px; }
   #nav button[aria-current="true"], #nav button[aria-current="true"]:hover { background: var(--accent); color: #06110e; }
   #nav button[hidden] { display: none; }
+  .nav-sep { width: 1px; height: 20px; background: rgba(255, 255, 255, .14); margin: 0 2px; flex: none; align-self: center; }
+  .nav-sep[hidden] { display: none; }
   /* Düzenleme kipi: simgeler sallanır, tutulan parmağı izler */
   #nav.edit button { cursor: grab; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); animation: wobble .14s ease-in-out infinite alternate; }
   #nav.edit button:nth-child(2n) { animation-duration: .16s; animation-delay: -.09s; }
@@ -308,26 +318,48 @@
   .disks:not(.batt) > :nth-child(4n), .disks > small { text-align: right; }
   .wi { display: block; width: 26px; height: 26px; flex: none; }
   #pill .wi { width: 18px; height: 18px; }
-  .pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .clip-item { position: relative; padding: 0; overflow: hidden; transition: background-color .15s; }
+  .pin { columns: 3; column-gap: 10px; }
+  .clip-item { position: relative; padding: 0; overflow: hidden; break-inside: avoid; margin-bottom: 10px; transition: background-color .15s; }
   .clip-item:hover { background: rgba(255, 255, 255, .13); }
-  .clip-btn { display: block; width: 100%; height: 82px; padding: 11px 13px; overflow: hidden; text-align: left; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
-  .clip-btn.img { padding: 4px; display: grid; place-items: center; cursor: grab; touch-action: none; }
-  .clip-btn.img img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; pointer-events: none; display: block; }
-  .clip-btn span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+  .clip-btn { display: block; width: 100%; padding: 10px 12px; overflow: hidden; text-align: left; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+  .clip-btn.img { padding: 4px; cursor: grab; touch-action: none; }
+  .clip-btn.img img { width: 100%; height: auto; border-radius: 10px; pointer-events: none; display: block; }
+  .clip-btn span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
   .clip-del { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: rgba(14, 18, 17, .88); color: #cfd6d4; opacity: 0; transition: opacity .15s, background-color .15s, color .15s; }
   .clip-del svg { width: 13px !important; height: 13px !important; }
   .clip-item:hover .clip-del, .clip-item:focus-within .clip-del { opacity: 1; }
   .clip-del:hover { background: rgba(255, 90, 90, .85); color: #fff; }
+  .calc-bar { display: flex; align-items: center; gap: 6px; flex: 0 1 230px; min-width: 140px; }
+  .calc-bar .field { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 9px; }
+  .calc-res { flex: none; display: inline-flex; align-items: center; height: 28px; max-width: 120px; padding: 0 10px; border-radius: 9px; background: var(--accent); color: #06110e; font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: filter .15s; }
+  .calc-res:hover { filter: brightness(1.1); }
+  #calcOut[hidden] { display: none; }
+  .mirror-box { margin-top: 10px; }
+  #mirrorVid { width: 100%; max-height: 190px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: #000; transform: scaleX(-1); display: block; }
+  .sc-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .sc-item { position: relative; display: inline-flex; align-items: center; border-radius: 9px; background: rgba(255, 255, 255, .09); transition: background-color .15s; }
+  .sc-item:hover { background: rgba(255, 255, 255, .16); }
+  .sc-open { height: 28px; padding: 0 11px; font-size: 12px; font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-del { width: 20px; height: 20px; margin-right: 4px; display: grid; place-items: center; border-radius: 6px; color: #9aa3a0; opacity: 0; transition: opacity .15s, background-color .15s, color .15s; }
+  .sc-item:hover .sc-del, .sc-item:focus-within .sc-del { opacity: 1; }
+  .sc-del:hover { background: rgba(255, 90, 90, .85); color: #fff; }
+  .sc-del svg { width: 11px !important; height: 11px !important; }
+  .sc-form { display: flex; gap: 6px; margin-top: 8px; }
+  .sc-form .field { height: 30px; padding: 0 9px; font-size: 12px; border-radius: 9px; }
   .field { flex: 1; min-width: 0; height: 36px; padding: 0 13px; border: 0; border-radius: 11px; background: rgba(255, 255, 255, .1); color: #fff; font: inherit; user-select: text; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 12px; }
   .chip { height: 28px; padding: 0 11px; border-radius: 9px; background: rgba(255, 255, 255, .06); font-size: 12px; font-weight: 600; color: #8d9693; }
   .chip:hover { background: rgba(255, 255, 255, .12); }
   .chip[aria-pressed="true"] { background: rgba(255, 255, 255, .17); color: #fff; }
 
-  /* Hayvanın cinsleri: küçük pencere */
+  /* Hayvanın cinsleri ve sağ tık menüsü: küçük pencere */
   .pop { position: absolute; z-index: 2; border-radius: 14px; background: #1a201e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 12px 32px rgba(0, 0, 0, .6); animation: pop .18s cubic-bezier(.3, .9, .35, 1); }
   .pop[hidden] { display: none; }
+  #ctxMenu { position: fixed; top: 46px; left: 50%; translate: -50% 0; z-index: 10; min-width: 215px; padding: 5px; display: flex; flex-direction: column; gap: 2px; }
+  #ctxMenu[hidden] { display: none; }
+  #ctxMenu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 600; text-align: left; color: #e8eeec; transition: background-color .15s; }
+  #ctxMenu button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+  #ctxMenu svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
   #coatPop { max-width: calc(100% - 16px); padding: 11px 12px 12px; transform-origin: var(--ox) 0; }
   #coatPop header { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; font-size: 12.5px; font-weight: 600; }
   #coatPop header button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; color: #aab2af; }
@@ -354,64 +386,76 @@
   .name { display: block; margin: 6px 2px 0; font-size: 11.5px; color: #aab2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card:hover .name, .card[aria-pressed="true"] .name { color: #fff; }
 
-  /* Çark menüsü */
-  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; text-align: left; }
+  /* Çark menüsü: kompakt 2 sütunlu yerleşim */
+  .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; text-align: left; }
   .row + .row { border-top: 1px solid rgba(255, 255, 255, .07); }
   #grid[hidden] { display: none; }
-  #cfg { padding: 12px 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+  #cfg { padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
   #cfg[hidden] { display: none; }
-  .cfg-card { border-radius: 15px; padding: 10px 14px 12px; background: rgba(255, 255, 255, .055); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); }
-  .cfg-h { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8c9693; margin: 2px 0 4px; }
-  .cfg-card .chips { padding: 4px 0 2px; }
-  .cfg-sl { display: grid; grid-template-columns: 1fr 124px 38px; gap: 10px; align-items: center; min-height: 44px; }
-  .cfg-sl .num { text-align: right; font-size: 12px; color: #a3aba8; }
-  .txt { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; }
-  .txt small { display: block; font-size: 11.5px; font-weight: 400; color: #9aa3a0; overflow-wrap: anywhere; }
-  .btn { flex: none; min-height: 28px; padding: 0 12px; border-radius: 9px; background: rgba(255, 255, 255, .1); font-size: 12px; font-weight: 600; transition: background-color .2s; }
+  .cfg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; }
+  .cfg-card { border-radius: 13px; padding: 8px 12px 9px; background: rgba(255, 255, 255, .055); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); }
+  .cfg-h { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8c9693; margin: 0 0 4px; }
+  .cfg-card .chips { gap: 5px; padding: 3px 0 1px; }
+  .cfg-card .chip { height: 25px; padding: 0 9px; font-size: 11.5px; border-radius: 8px; }
+  .cfg-sl { display: grid; grid-template-columns: auto 1fr 34px; gap: 8px; align-items: center; min-height: 32px; }
+  .cfg-sl .num { text-align: right; font-size: 11.5px; color: #a3aba8; }
+  .cfg-in { width: 126px; height: 26px; padding: 0 8px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .1); color: #fff; font: 11.5px/1 inherit; user-select: text; }
+  .cfg-in::placeholder { color: #7e8885; }
+  .txt { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; }
+  .txt small { display: block; font-size: 11px; font-weight: 400; color: #9aa3a0; overflow-wrap: anywhere; }
+  .btn { flex: none; min-height: 26px; padding: 0 10px; border-radius: 8px; background: rgba(255, 255, 255, .1); font-size: 11.5px; font-weight: 600; transition: background-color .2s; }
   .btn:hover:enabled { background: rgba(255, 255, 255, .18); }
   .btn.hot { background: var(--accent); color: #06110e; }
   .btn:disabled { cursor: default; background: rgba(255, 255, 255, .1); color: #b9c2bf; }
-  /* Güncelleme kartı: her zaman vurgu renginde, yeni sürüm varken parlar */
-  #up { position: relative; margin-top: 2px; padding: 14px; border-radius: 16px; overflow: hidden; background: radial-gradient(120% 160% at 0 0, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%), linear-gradient(120deg, #18211f, #141a19); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); }
+  /* Güncelleme şeridi: tek kompakt satır, üstüne gelince parlar */
+  #up { position: relative; padding: 10px 14px; border-radius: 14px; overflow: hidden; background: radial-gradient(120% 160% at 0 0, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%), linear-gradient(120deg, #18211f, #141a19); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); transition: box-shadow .25s; }
   #up.new { background: radial-gradient(120% 170% at 0 0, color-mix(in srgb, var(--accent) 62%, transparent), transparent 70%), linear-gradient(120deg, #18211f, #141a19); box-shadow: inset 0 0 0 1px var(--accent), 0 0 22px color-mix(in srgb, var(--accent) 28%, transparent); }
   #up.bad { --accent: #ff9b5e; }
-  .main { display: flex; align-items: center; gap: 13px; }
-  .orb { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; color: #06110e; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 65%, #fff), var(--accent)); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent); }
-  .orb svg { width: 22px; height: 22px; stroke-width: 2.2; }
+  #up::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, .14) 50%, transparent 75%); transform: translateX(-120%); }
+  #up:hover::after { animation: sheen .85s ease-out; }
+  @keyframes sheen { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+  .main { display: flex; align-items: center; gap: 10px; }
+  .orb { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: #06110e; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 65%, #fff), var(--accent)); box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 40%, transparent); transition: box-shadow .25s; }
+  #up:hover .orb { box-shadow: 0 0 22px var(--accent), 0 0 8px rgba(255, 255, 255, .55); }
+  .orb svg { width: 18px; height: 18px; stroke-width: 2.2; }
   .spin svg { animation: spin 1.1s linear infinite; }
   @keyframes spin { to { rotate: 360deg; } }
-  #up .txt { font-size: 14px; }
-  #up .txt small { margin-top: 1px; font-size: 12px; color: #b9c2bf; }
-  #up .btn { min-height: 34px; padding: 0 16px; border-radius: 11px; }
-  .bar { height: 5px; margin-top: 12px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), rgba(255, 255, 255, .14) var(--p)); }
-  #hist { display: flex; align-items: center; gap: 5px; margin-top: 11px; font-size: 12px; font-weight: 600; color: #b9c2bf; }
-  #hist:hover { color: #fff; }
-  #hist .chev { width: 13px; height: 13px; }
-  .flag { width: 34px; height: 24px; border-radius: 6px; overflow: hidden; opacity: .55; transition: opacity .2s; }
+  #up .txt { font-size: 13px; }
+  #up .txt small { margin-top: 1px; font-size: 11.5px; color: #b9c2bf; }
+  #up .btn { min-height: 30px; padding: 0 13px; border-radius: 10px; }
+  #upd { position: relative; overflow: hidden; transition: background-color .2s, box-shadow .25s; }
+  #upd:hover:enabled { box-shadow: 0 0 22px var(--accent), 0 0 8px rgba(255, 255, 255, .55); }
+  #upd::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, .45) 50%, transparent 80%); transform: translateX(-120%); }
+  #upd:hover:enabled::after { animation: sheen .75s ease-out; }
+  .bar { height: 4px; margin-top: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--p), rgba(255, 255, 255, .14) var(--p)); }
+  #hist { display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 8px; border-radius: 8px; font-size: 11.5px; font-weight: 600; color: #b9c2bf; flex: none; transition: background-color .15s, color .15s; }
+  #hist:hover { color: #fff; background: rgba(255, 255, 255, .09); }
+  #hist .chev { width: 12px; height: 12px; }
+  .flag { width: 28px; height: 19px; border-radius: 5px; overflow: hidden; opacity: .55; transition: opacity .2s; }
   .flag svg { display: block; width: 100%; height: 100%; }
   .flag:hover, .flag[aria-pressed="true"] { opacity: 1; }
-  .flag[aria-pressed="true"] { box-shadow: 0 0 0 2px #080b0a, 0 0 0 4px var(--accent); }
-  .sw { flex: none; width: 38px; height: 22px; padding: 3px; border-radius: 11px; background: rgba(255, 255, 255, .18); transition: background-color .2s; }
-  .sw::after { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: translate .2s; }
+  .flag[aria-pressed="true"] { box-shadow: 0 0 0 2px #080b0a, 0 0 0 3.5px var(--accent); }
+  .sw { flex: none; width: 34px; height: 20px; padding: 2.5px; border-radius: 10px; background: rgba(255, 255, 255, .18); transition: background-color .2s; }
+  .sw::after { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: translate .2s; }
   .sw[aria-checked="true"] { background: var(--accent); }
-  .sw[aria-checked="true"]::after { translate: 16px 0; }
+  .sw[aria-checked="true"]::after { translate: 14px 0; }
   .sw:disabled { opacity: .4; cursor: default; }
-  .face { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+  .face { width: 22px; height: 22px; border-radius: 50%; flex: none; }
   .chev { width: 16px; height: 16px; color: #9aa3a0; transition: rotate .2s; }
   [aria-expanded="true"] > .chev { rotate: 90deg; }
-  #notes { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: #c3cac7; }
+  #notes { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: #c3cac7; }
   #notes li { padding: 2px 0 2px 16px; position: relative; }
   #notes li:not(.ver)::before { content: "•"; position: absolute; left: 4px; color: #7c8582; }
   #notes li.top::before { content: "★"; left: 1px; color: #ffc94d; }
   #notes .ver { padding: 6px 0 2px; font-weight: 600; color: #fff; }
-  @media (max-width: 680px) { #panel { width: calc(100vw - 16px); } #ttl { display: none; } #head { padding: 0 10px; } #nav { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; } #grid { grid-template-columns: repeat(3, 1fr); } #tabs span { display: none; } .mus { grid-template-columns: 96px 1fr; gap: 14px; } .ctl .v { margin-left: 0; } .two, .three { grid-template-columns: 1fr; } .sl { grid-template-columns: 24px 74px 1fr 38px; } }
+  @media (max-width: 680px) { #panel { width: calc(100vw - 16px); } #ttl { display: none; } #head { padding: 0 10px; } #nav { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; } #grid { grid-template-columns: repeat(3, 1fr); } #tabs span { display: none; } .mus { grid-template-columns: 96px 1fr; gap: 14px; } .ctl .v { margin-left: 0; } .two, .three, .cfg-grid { grid-template-columns: 1fr; } .pin { columns: 2; } .sl { grid-template-columns: 24px 74px 1fr 38px; } }
   @media (prefers-reduced-motion: reduce) { *, #isle, #isle.open { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
 <div id="isle">
-  <button type="button" id="pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"></button>
+  <div id="pill" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"></div>
   <section id="panel" role="dialog" aria-label="Islands" inert>
     <header id="head"><h1 id="ttl"></h1><nav id="nav"></nav></header>
     <div id="scroll">
@@ -427,7 +471,9 @@
     <div id="coatPop" class="pop" role="dialog" hidden></div>
   </section>
 </div>
-<div id="buds"></div>
+<div id="budsL" class="buds"></div>
+<div id="budsR" class="buds"></div>
+<div id="ctxMenu" class="pop" role="menu" hidden></div>
 <!-- Renkli hava simgeleri; wi() ile <use> olarak basılır. display:none degradeleri bozar, bu yüzden boyu sıfırdır -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -459,7 +505,7 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
 const host = window.chrome?.webview, send = (t, o) => host?.postMessage(JSON.stringify({ t, ...o }));
 // Durum: programda ana programdan gelir, tarayıcıda yalnız burada yaşar
-const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {}, monitors: [], monitor: '', islandMonitor: '' };
+const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {}, monitors: [], monitor: '', islandMonitor: '', hideApps: '' };
 let themes, ui, al, names, pets, effects, theme, areaTimer, sent = 0, sentW = 0, tab, sec, cfg = false, notes = '';
 
 const nameOf = t => names[t.id]?.name || t.name;
@@ -486,8 +532,16 @@ function size() {
   document.documentElement.style.setProperty('--pw', $('pill').offsetWidth + 'px');
   if (!host) return;
   // Büyürken alan önce, küçülürken animasyon bitince değişir: şekil yarıda kesilmez
-  const up = $('isle').classList.contains('up'), line = $('edge');
-  const o = { open: +open, w: (up ? line : from).offsetWidth, h: up ? line.offsetHeight : h, tuck: +up, pill: $('pill').offsetWidth, side: budsWidth() }, wide = o.w + o.side, tell = () => { sent = o.h; sentW = wide; send('area', o); };
+  const up = $('isle').classList.contains('up'), line = $('edge'), ctxOpen = !open && !$('ctxMenu').hidden;
+  const sL = sideWidth($('budsL')), sR = sideWidth($('budsR'));
+  let w = (up ? line : from).offsetWidth, outH = up ? line.offsetHeight : h, tuckVal = +up;
+  if (ctxOpen) {
+    const mr = $('ctxMenu').getBoundingClientRect();
+    w = Math.max(w, Math.ceil($('ctxMenu').offsetWidth) + 16);
+    outH = Math.max(outH, Math.ceil(mr.bottom) + 8);
+    tuckVal = 0;
+  }
+  const o = { open: +open, w, h: outH, tuck: tuckVal, pill: $('pill').offsetWidth, side: sR, sideL: sL, sideR: sR }, wide = o.w + sL + sR, tell = () => { sent = o.h; sentW = wide; send('area', o); };
   clearTimeout(areaTimer);
   if (o.h > sent || o.h === sent && (open || wide >= sentW)) tell(); else areaTimer = setTimeout(tell, open ? 480 : 350);
 }
@@ -508,7 +562,7 @@ function settle() {
   $('edge').classList.toggle('on', up);
   $('edge').classList.toggle('hot', TM.done || claudeIs('ask') || agyIs('ask'));
   drawEdge();
-  $('pill').inert = $('buds').inert = up || open;
+  $('pill').inert = $('budsL').inert = $('budsR').inert = up || open;
   size();
 }
 function setPeek(on, ms, stay = 5000) {
@@ -518,7 +572,7 @@ function setPeek(on, ms, stay = 5000) {
     if (on && !over) setPeek(false, stay);              // fare üstünde değil: haber verildi ya da dokunuldu
   }, ms);
 }
-for (const el of [$('edge'), $('isle'), $('buds')]) {
+for (const el of [$('edge'), $('isle'), $('budsL'), $('budsR')]) {
   // pointermove da dinlenir: menü kapanınca over düşer, fare ise hâlâ adanın içinde olabilir
   for (const ev of ['pointerenter', 'pointermove']) el.addEventListener(ev, () => { if (!over) { over = true; if (covered) setPeek(true, peek ? 0 : 150); } });
   el.addEventListener('pointerleave', e => { over = false; if (covered) setPeek(false, e.pointerType === 'touch' ? 5000 : 600); });
@@ -551,7 +605,8 @@ function mark() {
 }
 function go(next) {                                   // bölüm: M'deki bir anahtar
   if (next !== 'clip' && next !== 'files') setPin(false);
-  if (next !== 'ctrl') ctrlOpen = '';
+  if (next !== 'ctrl') { ctrlOpen = ''; scAdd = false; }
+  if (next !== sec) stopMirror();
   sec = next; cfg = sec === 'gear'; closePops();
   wxEdit = calEdit = false;
   if (sec === 'ai' && host) { send('claudeSeen'); send('agySeen'); }
@@ -560,6 +615,7 @@ function go(next) {                                   // bölüm: M'deki bir ana
   localStorage.setItem('sec', sec);
   $('ttl').textContent = M[sec][0]();
   $('nav').querySelectorAll('button').forEach(b => { b.setAttribute('aria-current', b.dataset.sec === sec); b.hidden = hide.includes(b.dataset.sec); });
+  syncNavSep();
   send('view', { v: sec });
   render(); size();
   $('scroll').scrollTop = 0;
@@ -633,11 +689,13 @@ function drawCoats(def) {
 async function coatChanged() { drawPets(); if (!$('coatPop').hidden && coatFor === S.pet) { drawCoats((await sheetOf(coatFor))[0]); fitCoats(); } }
 function fitCoats() { $('panel').style.minHeight = $('coatPop').offsetHeight + 76 + 'px'; size(); }
 function closePops() {
-  const was = !$('coatPop').hidden;
+  const was = !$('coatPop').hidden, wasCtx = !$('ctxMenu').hidden;
   $('coatPop').hidden = true; coatFor = '';
+  $('ctxMenu').hidden = true;
   $('panel').classList.remove('dim');
   if ($('panel').style.minHeight) { $('panel').style.minHeight = ''; size(); }
-  return was;
+  else if (wasCtx) size();
+  return was || wasCtx;
 }
 $('coatPop').addEventListener('click', async e => {
   if (e.target.closest('#coatX')) { const id = coatFor; closePops(); return $('grid').querySelector(`[data-id="${id}"]`).focus({ preventScroll: true }); }
@@ -691,17 +749,20 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   pad:'M7.500 7h9a5 5 0 0 1 4.900 5.500l-.6 3.700a2.200 2.200 0 0 1-3.900.8L15.500 15h-7l-1.400 2a2.200 2.200 0 0 1-3.900-.8l-.6-3.700A5 5 0 0 1 7.500 7zM8 9.500v3M6.500 11h3M16 11v.1',
   other:'M7 7.500l10 9L12 21V3l5 4.500-10 9',
   left:'M15 5l-7 7 7 7',
-  right:'M9 5l7 7-7 7'};
+  right:'M9 5l7 7-7 7',
+  cam:'M3.5 8A1.5 1.5 0 0 1 5 6.5h9A1.5 1.5 0 0 1 15.5 8v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 16zM15.5 10.5l5-3v9l-5-3',
+  plus:'M12 5v14M5 12h14'};
 const wi = k => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><use href="#w-${k}"/></svg>`;   // renkli hava simgesi
 const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, wifiList: null, btList: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, agy: { items: [] }, ics: { state: 'none' } };   // ana programdan gelen son iletiler
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const migrate = list => [...new Set(list.map(k => k === 'claude' ? 'ai' : k))];
-let hide = migrate(stored('hide', [])), navLabels = stored('navLabels', false), tuckMini = stored('tuckMini', false), pinned = false;
+let hide = migrate(stored('hide', [])), navLabels = stored('navLabels', false), tuckMini = stored('tuckMini', false), autoAccent = stored('autoAccent', true), pinned = false;
 let islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100));
 const applyAlpha = () => document.documentElement.style.setProperty('--bg-a', (islandAlpha / 100).toFixed(2));
 applyAlpha();
-let ctrlOpen = '', brightHold = 0, brightTimer = 0, localCal = stored('localCal', []);
+let ctrlOpen = '', brightHold = 0, brightTimer = 0, brightPending = null, hudTimer = 0, localCal = stored('localCal', []);
+let shortcuts = stored('shortcuts', []), scAdd = false, mirrorOn = false, mirrorStream = null, mirrorErr = '', calcExpr = '', calcResult = '';
 let calOff = 0, calDay = '', calEvents = [], wx = stored('wx', null), wxEdit = false, wxNote = '', locating = false, copied = -1, cloudCopied = false, agyCloudCopied = false, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
 const TM = Object.assign({ total: 1500, left: 1500, end: 0, run: false, done: false }, stored('timer', {}));   // end: bitiş anı (ms); program kapanıp açılsa da sürer
 const open_ = () => $('isle').classList.contains('open');
@@ -715,6 +776,160 @@ const none = (title, note = '') => `<div class="none"><b>${esc(title)}</b><small
 const btnA = (a, label, hot = '') => `<button type="button" class="btn ${hot}" data-a="${a}">${esc(label)}</button>`;
 const pinBtn = () => `<button type="button" class="pinbtn${pinned ? ' on' : ''}" data-a="pin" aria-pressed="${pinned}" title="${esc(t(pinned ? 'unpin' : 'pin'))}" aria-label="${esc(t(pinned ? 'unpin' : 'pin'))}">${ic('pin')}</button>`;
 function setPin(on) { if (pinned === on) return; pinned = on; send('pin', { v: +pinned }); }
+
+/* ---------- Albüm kapağından vurgu rengi ---------- */
+const accentCache = {};
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  if (!d) return [0, 0, l];
+  const s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6;
+  return [h, s, l];
+}
+function hslToHex(h, s, l) {
+  const hue = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  return '#' + [hue(p, q, h + 1 / 3), hue(p, q, h), hue(p, q, h - 1 / 3)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+function extractAccent(uri) {
+  if (!uri || uri in accentCache) return accentCache[uri] || null;
+  accentCache[uri] = null;
+  const img = new Image();
+  if (/^https?:/i.test(uri)) img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 16;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(img, 0, 0, 16, 16);
+      const data = cx.getImageData(0, 0, 16, 16).data;
+      const bins = Array.from({ length: 12 }, () => ({ w: 0, h: 0, s: 0, l: 0 }));
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+        if (s < .18 || l < .14 || l > .9) continue;
+        const w = s * s * (1 - Math.abs(l - .52) * 1.4);
+        if (w <= 0) continue;
+        const b = bins[Math.min(11, Math.floor(h * 12))];
+        b.w += w; b.h += h * w; b.s += s * w; b.l += l * w;
+      }
+      const best = bins.reduce((a, b) => b.w > a.w ? b : a, { w: 0 });
+      if (best.w > 0) {
+        const H = (best.h / best.w) % 1, S = Math.max(.55, Math.min(.88, (best.s / best.w) * 1.15)), L = Math.max(.56, Math.min(.68, best.l / best.w));
+        accentCache[uri] = hslToHex(H, S, L);
+        syncAccent();
+      }
+    } catch {}
+  };
+  img.src = uri;
+  return null;
+}
+function syncAccent() {
+  const base = theme?.accent || '#2ad4c4';
+  if (autoAccent && D.media.playing && D.media.cover) {
+    const hit = accentCache[D.media.cover];
+    if (hit) { document.documentElement.style.setProperty('--accent', hit); return; }
+    extractAccent(D.media.cover);
+  }
+  document.documentElement.style.setProperty('--accent', base);
+}
+
+/* ---------- Hızlı kamera aynası ---------- */
+function stopMirror() {
+  if (mirrorStream) { mirrorStream.getTracks().forEach(tr => tr.stop()); mirrorStream = null; }
+  mirrorOn = false; mirrorErr = '';
+}
+function attachMirror() {
+  const v = $('mirrorVid');
+  if (v && mirrorStream && v.srcObject !== mirrorStream) v.srcObject = mirrorStream;
+}
+async function startMirror() {
+  if (!navigator.mediaDevices?.getUserMedia) { mirrorErr = t('ctrlMirrorErr'); if (open_()) renderMod(true); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } }, audio: false });
+    if (!mirrorOn || !open_()) { stream.getTracks().forEach(tr => tr.stop()); return; }
+    mirrorStream = stream; mirrorErr = '';
+    attachMirror();
+  } catch {
+    mirrorErr = t('ctrlMirrorErr');
+    if (open_()) renderMod(true);
+  }
+}
+const mirrorBox = () => !mirrorOn ? '' : `<div class="c mirror-box"><div class="r" style="margin-bottom:8px"><b class="sp">${esc(t('ctrlMirror'))}</b><button type="button" class="round" data-a="mirror:0" title="${esc(t('close'))}" aria-label="${esc(t('close'))}">${ic('x')}</button></div>${mirrorErr ? `<small style="color:#ffb27a;padding:6px 2px">${esc(mirrorErr)}</small>` : '<video id="mirrorVid" autoplay playsinline muted></video>'}</div>`;
+
+/* ---------- Güvenli mini hesap makinesi (eval / Function kullanılmaz) ---------- */
+function evalMath(src) {
+  const s = String(src || '').trim();
+  if (!s || !/[+\-*/%^()]/.test(s) || /[^0-9.+\-*/%^()\s]/.test(s)) return null;
+  let i = 0;
+  const skip = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  const parseExpr = () => {
+    let v = parseTerm();
+    while (true) {
+      skip();
+      const op = s[i];
+      if (op !== '+' && op !== '-') break;
+      i++;
+      const r = parseTerm();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  };
+  const parseTerm = () => {
+    let v = parsePow();
+    while (true) {
+      skip();
+      const op = s[i];
+      if (op !== '*' && op !== '/' && op !== '%') break;
+      i++;
+      const r = parsePow();
+      v = op === '*' ? v * r : op === '/' ? v / r : v % r;
+    }
+    return v;
+  };
+  const parsePow = () => {
+    let v = parseUnary();
+    skip();
+    if (s[i] === '^') { i++; v = Math.pow(v, parsePow()); }
+    return v;
+  };
+  const parseUnary = () => {
+    skip();
+    if (s[i] === '+') { i++; return parseUnary(); }
+    if (s[i] === '-') { i++; return -parseUnary(); }
+    return parseAtom();
+  };
+  const parseAtom = () => {
+    skip();
+    if (s[i] === '(') {
+      i++;
+      const v = parseExpr();
+      skip();
+      if (s[i] !== ')') throw 0;
+      i++;
+      return v;
+    }
+    const start = i;
+    let dot = false;
+    while (i < s.length && (s[i] >= '0' && s[i] <= '9' || s[i] === '.' && !dot)) { if (s[i] === '.') dot = true; i++; }
+    if (i === start || s.slice(start, i) === '.') throw 0;
+    return parseFloat(s.slice(start, i));
+  };
+  try {
+    const val = parseExpr();
+    skip();
+    if (i !== s.length || !Number.isFinite(val)) return null;
+    return Number.isInteger(val) ? String(val) : String(parseFloat(val.toPrecision(12)));
+  } catch { return null; }
+}
+function syncCalcOut() {
+  const out = $('calcOut');
+  if (!out) return;
+  calcResult = evalMath(calcExpr) || '';
+  out.hidden = !calcResult;
+  if (calcResult) out.textContent = '= ' + calcResult;
+}
 
 // Windows konumu arada bir bildirir; araları burada saatle doldurulur
 function songPos() {
@@ -757,10 +972,22 @@ const M = {
       }
       return '';
     })();
-    const sl = (c.vol == null ? '' : line(ic('vol'), t('ctrlVolume'), 'master', c.vol)) + (c.bright == null ? '' : line(ic('sun'), t('ctrlBright'), 'bright', c.bright));
+    const brights = Array.isArray(c.brights) && c.brights.length > 1 ? c.brights : null;
+    const brightSl = brights
+      ? brights.map(b => line(ic('sun'), t('ctrlBrightMon', { n: b.idx }), 'bright:' + b.id, b.val)).join('')
+      : (c.bright == null ? '' : line(ic('sun'), t('ctrlBright'), 'bright', c.bright));
+    const sl = (c.vol == null ? '' : line(ic('vol'), t('ctrlVolume'), 'master', c.vol)) + brightSl;
     const pcBatt = D.batt.items.find(d => d.kind === 'pc'), bPct = pcBatt ? pcBatt.pct : c.battery, bChg = pcBatt ? pcBatt.charging : c.charging;
     const battCard = bPct == null ? '' : `<div class="c" style="margin-top:10px"><div class="r"><span class="ic">${ic(bChg ? 'bolt' : 'batt')}</span><span class="sp"><b>${esc(t('sysBattery'))}</b><small>${esc(bChg ? t('sysCharging') : t('sysOnBattery'))}</small></span><b class="num" style="font-size:19px">${t('pct', { n: bPct })}</b></div><div class="meter" style="--v:${Math.max(0, bPct)}%${bPct <= 20 && !bChg ? ';--accent:#ff9b5e' : ''}"></div></div>`;
-    return `<div class="g two">${radio('wifi', 'Wi-Fi')}${radio('bt', 'Bluetooth')}${tile('win:focus', 'bell', t('ctrlFocus'), t('ctrlOpen'))}${tile('win:night', 'moon', t('ctrlNight'), t('ctrlOpen'))}</div>` + dropCard + (sl && `<div class="c g" style="margin-top:10px">${sl}</div>`) + battCard;
+    const gear = D.batt.items.filter(d => d.kind !== 'pc');
+    const gearCard = gear.length ? `<div class="c g disks batt" style="margin-top:10px">${gear.map(d => `<span class="r" title="${esc(d.name)}">${ic(d.kind)}<b class="ell">${esc(d.name || kindName(d.kind))}</b></span><div class="meter" style="--v:${d.pct}%${low(d) ? ';--accent:#ff9b5e' : ''}"></div><b class="num">${t('pct', { n: d.pct })}</b>`).join('')}</div>` : '';
+    const scCard = `<div class="c" style="margin-top:10px"><div class="r" style="gap:8px"><b class="sp">${esc(t('shortcutsTitle'))}</b>${shortcuts.length < 6 || scAdd ? `<button type="button" class="round" data-a="scToggle" title="${esc(t('shortcutAdd'))}" aria-label="${esc(t('shortcutAdd'))}">${ic(scAdd ? 'x' : 'plus')}</button>` : ''}</div>`
+      + (shortcuts.length ? `<div class="sc-list">${shortcuts.map(x => `<span class="sc-item"><button type="button" class="sc-open" data-a="scOpen:${esc(x.id)}" title="${esc(x.url)}">${esc(x.name)}</button><button type="button" class="sc-del" data-a="scDel:${esc(x.id)}" title="${esc(t('shortcutDel'))}" aria-label="${esc(t('shortcutDel'))}">${ic('x')}</button></span>`).join('')}</div>` : '')
+      + (scAdd ? `<form id="scForm" class="sc-form"><input class="field" id="scName" maxlength="24" autocomplete="off" placeholder="${esc(t('shortcutName'))}" aria-label="${esc(t('shortcutName'))}" style="flex:0 0 120px"><input class="field" id="scUrl" maxlength="300" autocomplete="off" placeholder="${esc(t('shortcutUrl'))}" aria-label="${esc(t('shortcutUrl'))}"><button class="btn hot" style="height:30px">${esc(t('calAddBtn'))}</button></form>` : '')
+      + '</div>';
+    return `<div class="g two">${radio('wifi', 'Wi-Fi')}${radio('bt', 'Bluetooth')}</div>`
+      + `<div class="g three" style="margin-top:10px">${tile('win:focus', 'bell', t('ctrlFocus'), t('ctrlOpen'))}${tile('win:night', 'moon', t('ctrlNight'), t('ctrlOpen'))}${tile('mirror', 'cam', t('ctrlMirror'), t('ctrlMirrorNote'), mirrorOn)}</div>`
+      + dropCard + mirrorBox() + (sl && `<div class="c g" style="margin-top:10px">${sl}</div>`) + battCard + gearCard + scCard;
   }],
   vol: [() => t('sideSound'), () => `<div class="c g">${D.vol ? line(ic('vol'), t('volMaster'), 'master', D.vol.master) : ''}${line(ic('theme'), t('volTheme'), 'vol', S.vol)}</div>`
     + (D.vol ? `<h3 style="margin-top:16px">${esc(t('volApps'))}</h3>` + (D.vol.apps.length ? `<div class="c g">${D.vol.apps.map(a => line(a.icon ? `<img src="${a.icon}" alt="">` : ic('vol'), a.name, 'app:' + a.id, a.vol)).join('')}</div>` : `<small style="margin:0 2px">${esc(t('volNone'))}</small>`) : '')],
@@ -776,7 +1003,7 @@ const M = {
         const cls = [d.getMonth() !== first.getMonth() && 'o', d.toDateString() === now.toDateString() && 't', k === calDay && 'sel'].filter(Boolean).join(' ');
         const dots = evs.length ? `<span class="cdots">${evs.slice(0, 3).map(ev => `<i style="background:${evColor(ev)}"></i>`).join('')}</span>` : '';
         return `<button type="button" class="day${cls ? ' ' + cls : ''}" data-a="calDay:${k}"><span>${d.getDate()}</span>${dots}</button>`;
-      }).join('') + '</div></div></div>' + calForm() + '</div>';
+      }).join('') + '</div></div></div>' + mirrorBox() + calForm() + '</div>';
   }],
   time: [() => t('secTime'), () => `<div class="g two" style="align-items:center"><div class="ring num" id="ring" style="--v:${TM.left / TM.total * 100}%">${mmss(TM.left)}</div><div><b style="font-size:20px">${esc(t('timeFocus'))}</b><small>${esc(t('timeNote'))}</small>`
     + `<div class="r" style="margin:16px 0 14px">${btnA('run', TM.run ? t('musicPause') : t('timeStart'), 'hot')}${btnA('reset', t('timeReset'))}</div><div class="seg">${[5, 10, 25, 50].map(n => btnA('min:' + n, t('timeMin', { n }), TM.total === n * 60 ? 'on' : '')).join('')}</div>`
@@ -788,16 +1015,20 @@ const M = {
     return head + `<div class="r">${wi(w.icon).replace('class', 'style="width:62px;height:62px" class')}<div class="big1 num">${w.temp}°</div><div><b>${esc(wxText(w.icon))}</b><small>${esc(t('wxRange', w))}</small></div></div>`
       + `<div class="c hr num" style="margin-top:18px">${wx.hours.map((h, i) => `<div><small>${i ? h.at : esc(t('wxNow'))}</small>${wi(h.icon)}<b>${h.temp}°</b></div>`).join('')}</div><small style="margin:9px 2px 0">Open-Meteo</small>`;
   }],
-  clip: [() => t('secClip'), () => !D.clip?.items.length
-    ? `<div class="r" style="margin-bottom:10px"><span class="sp"></span>${pinBtn()}</div>${none(t('clipNone'))}`
-    : `<div class="r" style="margin-bottom:10px"><small class="sp" role="status">${esc(copied >= 0 ? t('clipDone') : t('clipNote'))}</small>${btnA('clipClear', t('clipClear'))}${pinBtn()}</div><div class="pin">${D.clip.items.map((x, i) => {
+  clip: [() => t('secClip'), () => {
+    const has = !!D.clip?.items.length;
+    const calcBar = `<div class="calc-bar"><input class="field num" id="calcIn" autocomplete="off" spellcheck="false" value="${esc(calcExpr)}" placeholder="${esc(t('calcPh'))}" aria-label="${esc(t('calcPh'))}"><button type="button" class="calc-res num" id="calcOut" data-a="calcCopy" title="${esc(t('calcCopy'))}"${calcResult ? '' : ' hidden'}>${calcResult ? '= ' + esc(calcResult) : ''}</button></div>`;
+    const head = `<div class="r" style="margin-bottom:10px;gap:8px">${calcBar}<small class="sp ell" role="status">${esc(copied >= 0 ? t('clipDone') : has ? t('clipNote') : '')}</small>${has ? btnA('clipClear', t('clipClear')) : ''}${pinBtn()}</div>`;
+    if (!has) return head + none(t('clipNone'));
+    return head + `<div class="pin">${D.clip.items.map((x, i) => {
       const o = typeof x === 'string' ? { id: String(i), kind: 'text', text: x } : x;
       const isImg = o.kind === 'img' && o.thumb;
       const main = isImg
         ? `<button type="button" class="clip-btn img" data-a="clip:${i}" data-clip="${esc(o.id)}" title="${esc(t('clipImgTip'))}"><img src="${o.thumb}" alt=""></button>`
         : `<button type="button" class="clip-btn" data-a="clip:${i}"><span>${esc((o.text || '').trim().slice(0, 300))}</span></button>`;
       return `<div class="c clip-item">${main}<button type="button" class="clip-del" data-a="clipDel:${esc(o.id)}" title="${esc(t('clipDel'))}" aria-label="${esc(t('clipDel'))}">${ic('x')}</button></div>`;
-    }).join('')}</div>`],
+    }).join('')}</div>`;
+  }],
   files: [() => t('secFiles'), () => {
     const list = D.shelf.items, go = D.dl.items.map(d => `<div><span style="color:var(--accent)">${ic('down')}</span><span class="sp"><b class="ell">${esc(d.name || t('dlNow'))}</b></span><small class="num">${esc(t('dlSize', { n: d.mb.toLocaleString(lang) }))}</small></div>`).join('');
     if (!list.length && !go) return `<div class="r" style="margin-bottom:10px"><span class="sp"></span>${pinBtn()}</div>${none(t('filesNone'), t('filesNote'))}`;
@@ -826,11 +1057,9 @@ const M = {
   sys: [() => t('secSys'), () => {
     const s = D.sys, box = (name, v, note) => `<div class="c"><div class="r"><b class="sp">${esc(name)}</b><b class="num" style="font-size:21px">${v < 0 ? '…' : t('pct', { n: v })}</b></div><small>${esc(note)}</small><div class="meter" style="--v:${Math.max(0, v)}%"></div></div>`;
     if (!s) return none('');
-    const gear = D.batt.items.filter(d => d.kind !== 'pc');
     return `<div class="g three">${box(t('sysCpu'), s.cpu, t('sysCores', { n: s.cores }))}${box(t('sysRam'), s.ram, t('sysOf', { a: s.ramUsed.toLocaleString(lang), b: s.ramTotal }))}`
       + `<div class="c"><b>${esc(t('sysUp'))}</b><b class="num" style="font-size:21px;margin-top:8px">${esc(t('sysUpTime', { h: s.upMin / 60 | 0, m: s.upMin % 60 }))}</b></div></div>`
-      + (s.disks.length ? `<div class="c g disks">${s.disks.map(d => `<b>${esc(t('sysDisk') + ' ' + d.name)}</b><div class="meter" style="--v:${d.used}%${d.used > 90 ? ';--accent:#ff9b5e' : ''}"></div><small class="num" title="${esc(t('sysOf', { a: (d.total - d.free).toLocaleString(lang), b: d.total.toLocaleString(lang) }))}">${esc(t('sysFree', { n: d.free.toLocaleString(lang) }))}</small><b class="num">${t('pct', { n: d.used })}</b>`).join('')}</div>` : '')
-      + (gear.length ? `<div class="c g disks batt">${gear.map(d => `<span class="r" title="${esc(d.name)}">${ic(d.kind)}<b class="ell">${esc(d.name || kindName(d.kind))}</b></span><div class="meter" style="--v:${d.pct}%${low(d) ? ';--accent:#ff9b5e' : ''}"></div><b class="num">${t('pct', { n: d.pct })}</b>`).join('')}</div>` : '');
+      + (s.disks.length ? `<div class="c g disks">${s.disks.map(d => `<b>${esc(t('sysDisk') + ' ' + d.name)}</b><div class="meter" style="--v:${d.used}%${d.used > 90 ? ';--accent:#ff9b5e' : ''}"></div><small class="num" title="${esc(t('sysOf', { a: (d.total - d.free).toLocaleString(lang), b: d.total.toLocaleString(lang) }))}">${esc(t('sysFree', { n: d.free.toLocaleString(lang) }))}</small><b class="num">${t('pct', { n: d.used })}</b>`).join('')}</div>` : '');
   }],
   theme: [() => t('themes')],
   gear: [() => t('settings')],
@@ -847,6 +1076,8 @@ function renderMod(force) {
   renderMod.last = html;
   const key = document.activeElement?.dataset;
   $('mod').innerHTML = html;
+  if (mirrorOn && mirrorStream) attachMirror();
+  if (sec === 'clip') syncCalcOut();
   if (key?.a) $('mod').querySelector(`[data-a="${CSS.escape(key.a)}"]`)?.focus({ preventScroll: true });
   if (key?.r) $('mod').querySelector(`[data-r="${CSS.escape(key.r)}"]`)?.focus({ preventScroll: true });
   size();
@@ -857,11 +1088,12 @@ function drawPill() {
   const now = Date.now(), dot = (list, c, k) => list?.length ? `<i class="dot ${c}" title="${esc(t(k, { app: list.join(', ') }))}"></i>` : '';
   const pcBatt = D.batt.items.find(d => d.kind === 'pc') || (D.ctrl.battery != null ? { pct: D.ctrl.battery, charging: D.ctrl.charging } : null);
   const battPill = pcBatt && !pcBatt.charging && !hide.includes('ctrl') ? `${sep}<span class="bpill${pcBatt.pct <= 20 ? ' low' : ''}">${ic('batt')}<span>${t('pct', { n: pcBatt.pct })}</span></span>` : '';
+  const pCtl = `<span class="pill-ctl"><button type="button" data-pm="prev" title="${esc(t('musicPrev'))}" aria-label="${esc(t('musicPrev'))}">${solid('M6 5h2.2v14H6zM19 5v14L9 12z')}</button><button type="button" data-pm="play" title="${esc(t('musicPause'))}" aria-label="${esc(t('musicPause'))}">${solid('M6.5 5h4v14h-4zM13.5 5h4v14h-4z')}</button><button type="button" data-pm="next" title="${esc(t('musicNext'))}" aria-label="${esc(t('musicNext'))}">${solid('M15.8 5H18v14h-2.2zM5 5v14l10-7z')}</button></span>`;
   const html = (dropping ? `<span class="hot">${ic('files')}</span><span>${esc(t('filesDrop'))}</span>`
     : hud.until > now ? `${ic(hud.k === 'vol' ? 'vol' : 'sun')}<span class="hud" style="--v:${hud.v}%${hud.k === 'vol' ? '' : ';--accent:#ffc94d'}"></span><span style="min-width:34px;text-align:right">${t('pct', { n: hud.v })}</span>`
     : TM.done && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
     : TM.run && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeFocus'))}</span><span class="hot">${mmss(TM.left)}</span>`
-    : m.title && m.playing && !hide.includes('music') ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl"><span>${esc(m.title)}</span>${m.artist ? ` <span class="dim">${esc(m.artist)}</span>` : ''}</span>${bars(5)}`
+    : m.title && m.playing && !hide.includes('music') ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl"><span>${esc(m.title)}</span>${m.artist ? ` <span class="dim">${esc(m.artist)}</span>` : ''}</span>${bars(5)}${pCtl}`
     : (wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span>${wx.now.temp}°</span>${sep}` : '') + `<span>${clock()}</span>${sep}<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>` + battPill) + dot(D.inUse.mic, 'mic', 'micOn') + dot(D.inUse.cam, 'cam', 'camOn');
   if ($('isle').classList.contains('up') && drawEdge()) size();
   if (drawPill.last === html) return;
@@ -871,7 +1103,7 @@ function drawPill() {
   if (!open_()) { const w = $('pill').offsetWidth; if (w !== drawPill.w) { drawPill.w = w; size(); } }
 }
 
-/* ---------- Yan adalar ---------- */
+/* ---------- Yan adalar: sol (müzik & piller) ve sağ (bildirim & işlemler) ---------- */
 let hud = { until: 0 }, dropping = false, dragging = false, fresh = null;
 const flash = {};                                      // yan ada → yazıyla geniş duracağı son an
 const kindName = k => ({ head: t('kind_head'), mouse: t('kind_mouse'), keyboard: t('kind_keyboard'), phone: t('kind_phone'), pad: t('kind_pad') })[k] || t('kind_other');
@@ -881,42 +1113,44 @@ const announce = (k, ms) => { flash[k] = Date.now() + ms; if (covered && !open_(
 
 // Öncelik sırasıyla görünmesi gerekenler: {k, o: yuvarlağın içi, c: renk, p: halka %, spin, text, wide: hep geniş, n: sayı, sec, run: tıklayınca}
 function budList() {
-  const list = [], e = nextUp(), files = D.shelf.items.filter(f => f.kind === 'drop'), f = fresh?.until > Date.now() && D.shelf.items.find(f => f.id === fresh.id);
+  const L = [], R = [], e = nextUp(), files = D.shelf.items.filter(f => f.kind === 'drop'), f = fresh?.until > Date.now() && D.shelf.items.find(f => f.id === fresh.id);
   const addAi = (k, color, state) => {
     const items = D[k].items, ask = items.filter(x => x.state === 'ask'), run = items.filter(x => x.state === 'run'), done = items.filter(x => x.state === 'done' && !x.seen);
     const mark = `<span style="color:${color}">${ic(k)}</span>`;
-    if (state === 'ask' && ask.length) list.push({ k, o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'ai', cls: 'ask', title: ask.map(x => x.name).join(', ') });
-    if (state === 'run' && !ask.length && run.length) list.push({ k, o: mark, c: color, p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'ai', title: run.map(x => x.name).join(', ') });
-    if (state === 'done' && !ask.length && !run.length && done.length) list.push({ k, o: `<span style="color:#5fd38a">${ic('ok')}</span>`, c: '#5fd38a', p: 100, text: t('clDone') + (done[0].name ? ' · ' + done[0].name : ''), sec: 'ai', title: done.map(x => x.name).join(', '), run: () => act.aiOpen(k + ':' + done[0].id) });
+    if (state === 'ask' && ask.length) R.push({ k, o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'ai', cls: 'ask', title: ask.map(x => x.name).join(', ') });
+    if (state === 'run' && !ask.length && run.length) R.push({ k, o: mark, c: color, p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'ai', title: run.map(x => x.name).join(', ') });
+    if (state === 'done' && !ask.length && !run.length && done.length) R.push({ k, o: `<span style="color:#5fd38a">${ic('ok')}</span>`, c: '#5fd38a', p: 100, text: t('clDone') + (done[0].name ? ' · ' + done[0].name : ''), sec: 'ai', title: done.map(x => x.name).join(', '), run: () => act.aiOpen(k + ':' + done[0].id) });
   };
   addAi('claude', '#e58a64', 'ask');
   addAi('agy', '#4fb8ff', 'ask');
-  if ((TM.run || TM.done) && D.media.title && D.media.playing) list.push({ k: 'music', o: D.media.cover ? `<img src="${D.media.cover}" alt="">` : ic('music'), c: 'var(--accent)', p: 100, spin: false, text: D.media.title, sec: 'music', title: [D.media.title, D.media.artist].filter(Boolean).join(' · ') });
-  if (e) list.push({ k: 'cal', o: esc(minutes(e) > 0 ? minutes(e) : '•'), c: 'var(--accent)', p: Math.max(0, Math.min(100, minutes(e) * 10)), text: [e.title, minutes(e) > 0 ? t('timeMin', { n: minutes(e) }) : t('wxNow')].filter(Boolean).join(' · '), sec: 'cal', wide: minutes(e) <= 1, run: e.link && (() => send('join', { v: e.link })) });
-  if (f) list.push({ k: 'fresh', o: f.thumb ? `<img src="${f.thumb}" alt="">` : ic('file'), c: '#5fd38a', p: 100, text: f.kind === 'shot' ? t('shotNew') : f.name, wide: true, sec: 'files' });
-  for (const d of [...D.batt.items].sort((a, b) => low(b) - low(a))) if (flash['b' + d.id] > Date.now() || low(d)) list.push({ k: 'b' + d.id, o: ic(d.charging ? 'bolt' : d.kind), c: low(d) ? '#ff9b5e' : '#5fd38a', p: d.pct, text: (d.kind === 'pc' ? '' : (d.name || kindName(d.kind)) + ' ') + t('pct', { n: d.pct }), sec: d.kind === 'pc' ? 'ctrl' : 'sys' });
+  if ((TM.run || TM.done) && D.media.title && D.media.playing) L.push({ k: 'music', o: D.media.cover ? `<img src="${D.media.cover}" alt="">` : ic('music'), c: 'var(--accent)', p: 100, spin: false, text: D.media.title, sec: 'music', title: [D.media.title, D.media.artist].filter(Boolean).join(' · ') });
+  if (e) R.push({ k: 'cal', o: esc(minutes(e) > 0 ? minutes(e) : '•'), c: 'var(--accent)', p: Math.max(0, Math.min(100, minutes(e) * 10)), text: [e.title, minutes(e) > 0 ? t('timeMin', { n: minutes(e) }) : t('wxNow')].filter(Boolean).join(' · '), sec: 'cal', wide: minutes(e) <= 1, run: e.link && (() => send('join', { v: e.link })) });
+  if (f) R.push({ k: 'fresh', o: f.thumb ? `<img src="${f.thumb}" alt="">` : ic('file'), c: '#5fd38a', p: 100, text: f.kind === 'shot' ? t('shotNew') : f.name, wide: true, sec: 'files' });
+  for (const d of [...D.batt.items].sort((a, b) => low(b) - low(a))) if (flash['b' + d.id] > Date.now() || low(d)) L.push({ k: 'b' + d.id, o: ic(d.charging ? 'bolt' : d.kind), c: low(d) ? '#ff9b5e' : '#5fd38a', p: d.pct, text: (d.kind === 'pc' ? '' : (d.name || kindName(d.kind)) + ' ') + t('pct', { n: d.pct }), sec: 'ctrl' });
   addAi('claude', '#e58a64', 'run');
   addAi('agy', '#4fb8ff', 'run');
-  if (D.dl.items.length) list.push({ k: 'dl', o: ic('down'), c: '#6fb5ff', p: 28, spin: true, text: D.dl.items[0].name || t('dlNow'), n: D.dl.items.length > 1 ? D.dl.items.length : 0, sec: 'files', title: D.dl.items.map(d => t('dlSize', { n: d.mb.toLocaleString(lang) })).join(', ') });
+  if (D.dl.items.length) R.push({ k: 'dl', o: ic('down'), c: '#6fb5ff', p: 28, spin: true, text: D.dl.items[0].name || t('dlNow'), n: D.dl.items.length > 1 ? D.dl.items.length : 0, sec: 'files', title: D.dl.items.map(d => t('dlSize', { n: d.mb.toLocaleString(lang) })).join(', ') });
   addAi('claude', '#e58a64', 'done');
   addAi('agy', '#4fb8ff', 'done');
-  if (files.length && !f) list.push({ k: 'files', o: ic('files'), c: '#6fb5ff', p: 100, text: '', n: files.length, sec: 'files' });
-  return list.filter(b => !hide.includes(b.sec)).slice(0, 4);
+  if (files.length && !f) R.push({ k: 'files', o: ic('files'), c: '#6fb5ff', p: 100, text: '', n: files.length, sec: 'files' });
+  return { L: L.filter(b => !hide.includes(b.sec)).slice(0, 2), R: R.filter(b => !hide.includes(b.sec)).slice(0, 3) };
 }
-const live = () => [...$('buds').children].filter(b => !b.classList.contains('off'));
-const budsWidth = () => live().reduce((w, b) => w + 6 + parseFloat(b.style.width || 34), 0);
-function drawBuds() {
-  const list = budList(), was = budsWidth(), room = innerWidth / 2 - $('pill').offsetWidth / 2 - 20;   // pencerenin kenarına sığsın
-  for (const el of live()) if (!list.some(b => b.k === el.dataset.k)) { el.classList.add('off'); el.inert = true; setTimeout(() => el.remove(), 250); }
-  const isWide = b => b.text && (b.wide || flash[b.k] > Date.now()), widest = list.find(isWide);   // aynı anda biri yazıyla genişler
+const liveIn = box => [...box.children].filter(b => !b.classList.contains('off'));
+const sideWidth = box => {
+  const items = liveIn(box);
+  return items.length ? items.reduce((w, b) => w + 6 + Math.ceil(parseFloat(b.style.width || 34)), 0) + 16 : 0;
+};
+function paintBudBox(box, list, room) {
+  for (const el of liveIn(box)) if (!list.some(b => b.k === el.dataset.k)) { el.classList.add('off'); el.inert = true; setTimeout(() => el.remove(), 250); }
+  const isWide = b => b.text && (b.wide || flash[b.k] > Date.now()), widest = list.find(isWide);   // her yanda aynı anda biri yazıyla genişler
   list.forEach((b, i) => {
-    let el = live().find(x => x.dataset.k === b.k);
+    let el = liveIn(box).find(x => x.dataset.k === b.k);
     if (!el) {
       el = document.createElement('button');
       el.type = 'button'; el.dataset.k = b.k; el.className = 'bud';
-      $('buds').append(el);
+      box.append(el);
     }
-    const wide = b === widest, max = Math.min(170, room - (list.length - 1) * 40 - 45);
+    const wide = b === widest, max = Math.max(40, Math.min(170, room - (list.length - 1) * 40 - 45));
     const sig = `${!!b.spin}|${b.o}|${b.c}`;
     el.onclick = () => b.run ? b.run() : (setOpen(true), go(b.sec));
     el.style.order = i;
@@ -943,7 +1177,12 @@ function drawBuds() {
     const w = el.firstChild.offsetWidth;
     if (el.w !== w) { el.w = w; el.style.width = w + 'px'; }
   });
-  if (budsWidth() !== was) size();
+}
+function drawBuds() {
+  const { L, R } = budList(), wasL = sideWidth($('budsL')), wasR = sideWidth($('budsR')), room = innerWidth / 2 - $('pill').offsetWidth / 2 - 20;
+  paintBudBox($('budsL'), L, room);
+  paintBudBox($('budsR'), R, room);
+  if (sideWidth($('budsL')) !== wasL || sideWidth($('budsR')) !== wasR) size();
 }
 
 // Yeni gelen ileti neyi haber veriyor? Sayfa yeni açılmışken (old boş) eskiler haber sayılmaz
@@ -1000,7 +1239,7 @@ function agenda() {
     return day[0].toLocaleUpperCase(lang) + day.slice(1) + (e.allDay ? '' : ' ' + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
   };
   const timeOf = e => e.allDay ? t('calAllDay') : new Date(e.start).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
-  const itemRow = (e, sub) => `<div><span class="sp"><b class="ell" title="${esc(e.title)}"><i class="cdot" style="background:${evColor(e)}"></i>${esc(e.title)}</b><small class="num">${esc(sub)}</small></span>${e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : ''}${e.local ? `<button type="button" class="cal-x" data-a="calDelLocal:${esc(e.id)}" title="${esc(t('calDelEvent'))}" aria-label="${esc(t('calDelEvent'))}">${ic('x')}</button>` : ''}</div>`;
+  const itemRow = (e, sub) => `<div><span class="sp"><b class="ell" title="${esc(e.title)}"><i class="cdot" style="background:${evColor(e)}"></i>${esc(e.title)}</b><small class="num">${esc(sub)}</small></span>${e.link || (!calDay && !e.allDay) ? `<button type="button" class="round" data-a="mirror" title="${esc(t('ctrlMirror'))}" aria-label="${esc(t('ctrlMirror'))}">${ic('cam')}</button>` : ''}${e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : ''}${e.local ? `<button type="button" class="cal-x" data-a="calDelLocal:${esc(e.id)}" title="${esc(t('calDelEvent'))}" aria-label="${esc(t('calDelEvent'))}">${ic('x')}</button>` : ''}</div>`;
   const foot = !host ? '' : D.ics.state === 'ok' ? btnA('calDrop', t('calUnlink')) : `<small style="margin:10px 0 8px">${esc(t('calOff'))}</small>${btnA('calEdit', t('calLink'))}`;
   if (calDay) {
     const [y, m, d] = calDay.split('-').map(Number), label = date({ day: 'numeric', month: 'long', weekday: 'short' }, new Date(y, m - 1, d));
@@ -1122,6 +1361,17 @@ $('mod').addEventListener('submit', async e => {
     if (n >= 1 && n <= 180) { act.min(n); renderMod(true); drawPill(); }
     return;
   }
+  if (e.target.id === 'scForm') {
+    const name = $('scName').value.trim(), url = $('scUrl').value.trim();
+    if (!name || !url) return;
+    if (shortcuts.length < 6) {
+      shortcuts.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, url });
+      localStorage.setItem('shortcuts', JSON.stringify(shortcuts));
+    }
+    scAdd = false;
+    renderMod(true);
+    return;
+  }
   if (e.target.id === 'calAddForm') {
     const title = $('calTitle').value.trim(), time = $('calTime').value.trim();
     if (!title || !calDay) return;
@@ -1148,12 +1398,32 @@ $('mod').addEventListener('submit', async e => {
 });
 
 const act = {
-  media: v => { if (v === 'play') { D.media.pos = songPos(); D.media.at = 0; D.media.got = Date.now(); D.media.playing = !D.media.playing; document.documentElement.classList.toggle('playing', D.media.playing); drawPill(); drawBuds(); } send('media', { v }); },
+  media: v => { if (v === 'play') { D.media.pos = songPos(); D.media.at = 0; D.media.got = Date.now(); D.media.playing = !D.media.playing; document.documentElement.classList.toggle('playing', D.media.playing); syncAccent(); drawPill(); drawBuds(); } send('media', { v }); },
   mediaFocus: () => { send('mediaFocus'); setOpen(false); },
   radio: k => { D.ctrl[k] = !D.ctrl[k]; send('radio', { id: k, v: +D.ctrl[k] }); },
   ctrlDrop: k => { ctrlOpen = ctrlOpen === k ? '' : k; if (ctrlOpen === 'wifi') { D.wifiList = null; send('wifiScan'); } if (ctrlOpen === 'bt') { D.btList = null; send('btScan'); } },
   ctrlScan: k => { if (k === 'wifi') { D.wifiList = null; send('wifiScan'); } if (k === 'bt') { D.btList = null; send('btScan'); } },
   wifiConnect: ssid => { send('wifiConnect', { v: ssid }); },
+  mirror: v => {
+    const next = v === '0' ? false : !mirrorOn;
+    if (next) { mirrorOn = true; mirrorErr = ''; startMirror(); }
+    else stopMirror();
+  },
+  scToggle: () => { scAdd = !scAdd; },
+  scOpen: id => {
+    const x = shortcuts.find(s => s.id === id);
+    if (!x) return;
+    if (host) { send('openShortcut', { v: x.url }); setOpen(false); }
+    else if (/^https?:\/\//i.test(x.url)) window.open(x.url, '_blank', 'noopener');
+  },
+  scDel: id => { shortcuts = shortcuts.filter(s => s.id !== id); localStorage.setItem('shortcuts', JSON.stringify(shortcuts)); },
+  calcCopy: () => {
+    if (!calcResult) return;
+    copied = 999;
+    send('clip', { v: calcResult });
+    if (!host) navigator.clipboard?.writeText(calcResult).catch(() => {});
+    setTimeout(() => { copied = -1; if (open_() && sec === 'clip') renderMod(); }, 1500);
+  },
   win: v => { send('winSettings', { v }); setOpen(false); },
   cal: n => { calOff = +n ? calOff + +n : 0; if (!+n) calDay = ''; readCal(); },
   calDay: v => { calDay = !v || calDay === v ? '' : v; },
@@ -1231,20 +1501,31 @@ $('mod').addEventListener('click', e => {
   renderMod(true); drawPill();
   if (k === 'wxEdit') $('wxCity').focus();
   if (k === 'calEdit') $('calUrl').focus();
+  if (k === 'scToggle' && scAdd) $('scName')?.focus();
 });
 $('mod').addEventListener('input', e => {
   const r = e.target;
+  if (r.id === 'calcIn') { calcExpr = r.value; syncCalcOut(); return; }
   if (!r.dataset.r) return;
-  const i = r.dataset.r.indexOf(':'), k = i < 0 ? r.dataset.r : r.dataset.r.slice(0, i), id = r.dataset.r.slice(i + 1), v = +r.value;
+  const i = r.dataset.r.indexOf(':'), k = i < 0 ? r.dataset.r : r.dataset.r.slice(0, i), id = i < 0 ? '' : r.dataset.r.slice(i + 1), v = +r.value;
   r.style.setProperty('--v', v + '%');
   if (k === 'seek') return void ($('songTime').firstChild.textContent = mmss(Math.round(v / 100 * D.media.dur)));   // bırakınca gönderilir (change)
   r.nextElementSibling.textContent = t('pct', { n: v });
   if (sec === 'music') D.media.vol = v;
   if (k === 'app') { const a = D.vol?.apps.find(a => a.id === id); if (a) a.vol = v; return send('appVol', { id, v }); }
   if (k === 'bright') {
-    D.ctrl.bright = v;
+    if (id && Array.isArray(D.ctrl.brights)) {
+      const b = D.ctrl.brights.find(x => String(x.id) === id);
+      if (b) b.val = v;
+    }
+    if (!id || !D.ctrl.brights?.length) D.ctrl.bright = v;
     brightHold = Date.now() + 1800;
-    if (!brightTimer) brightTimer = setTimeout(() => { brightTimer = 0; send('bright', { v: D.ctrl.bright }); }, 120);
+    brightPending = { id, v };
+    if (!brightTimer) brightTimer = setTimeout(() => {
+      brightTimer = 0;
+      const p = brightPending;
+      if (p) send('bright', p.id ? { id: p.id, v: p.v } : { v: p.v });
+    }, 120);
     return;
   }
   if (k === 'vol') { S.vol = v; if (!host) document.querySelectorAll('.wall.on').forEach(applyTo); }
@@ -1252,14 +1533,19 @@ $('mod').addEventListener('input', e => {
   send(k, { v });
 });
 $('mod').addEventListener('change', e => {
-  if (e.target.dataset.r === 'bright') {
-    const v = +e.target.value;
-    D.ctrl.bright = v;
+  const rk = e.target.dataset.r || '';
+  if (rk === 'bright' || rk.startsWith('bright:')) {
+    const id = rk.includes(':') ? rk.slice(rk.indexOf(':') + 1) : '', v = +e.target.value;
+    if (id && Array.isArray(D.ctrl.brights)) {
+      const b = D.ctrl.brights.find(x => String(x.id) === id);
+      if (b) b.val = v;
+    }
+    if (!id || !D.ctrl.brights?.length) D.ctrl.bright = v;
     brightHold = Date.now() + 1800;
     clearTimeout(brightTimer); brightTimer = 0;
-    return send('bright', { v });
+    return send('bright', id ? { id, v } : { v });
   }
-  if (e.target.dataset.r !== 'seek') return;
+  if (rk !== 'seek') return;
   const v = Math.round(e.target.value / 100 * D.media.dur);
   Object.assign(D.media, { pos: v, at: 0, got: Date.now() });
   send('seek', { v });
@@ -1275,30 +1561,36 @@ function applyNavLabels() {
   $('head').classList.toggle('labels', navLabels);
 }
 function renderCfg() {
+  if ($('hideAppsIn') && document.activeElement === $('hideAppsIn')) return;
   const u = S.update, y = S.sync, busy = u.status === 'installing', checking = u.status === 'checking', failed = u.status === 'error' && !!u.version, offer = u.status === 'available';
-  const row = (title, note, rest) => `<div class="row"><span class="txt"${rest.includes('labelledby') ? ` id="${/labelledby="(\w+)"/.exec(rest)[1]}"` : ''}>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}</span>${rest}</div>`;
+  const row = (title, tip, rest) => `<div class="row"${tip ? ` title="${esc(tip)}"` : ''}><span class="txt ell"${rest.includes('labelledby') ? ` id="${/labelledby="(\w+)"/.exec(rest)[1]}"` : ''}>${esc(title)}</span>${rest}</div>`;
   const btn = (id, label, cls = '', off = false) => `<button type="button" class="btn ${cls}" id="${id}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
-  const card_ = (title, body) => `<div class="cfg-card"><div class="cfg-h">${esc(title)}</div>${body}</div>`;
+  const card_ = (title, body, tip = '') => `<div class="cfg-card"><div class="cfg-h"${tip ? ` title="${esc(tip)}"` : ''}>${esc(title)}</div>${body}</div>`;
   const upNote = busy ? t('updateInstalling') : failed ? t({ local: 'updateFailedLocal', net: 'updateFailedNet' }[u.error] || 'updateFailed') : offer ? t('updateVersion', u)
     : u.status === 'error' ? t('updateCheckFailedTitle') : u.status === 'latest' ? t('updateLatest', { version: S.version }) : S.version && t('versionLabel', { version: S.version });
   const upText = checking ? t('updateChecking') : busy ? t('updateWorking') + (u.percent == null ? '' : ' ' + t('pct', { n: u.percent })) : t(offer ? 'updateProgram' : failed ? 'updateRetry' : 'checkUpdates');
   const syncing = y.status === 'syncing' || y.status === 'signing_in', state = syncing ? t('syncWorking') : y.status === 'error' ? t('syncError') : y.lastSync ? t('syncSyncedAt', { time: y.lastSync }) : t('syncSynced');
   const icon = failed || u.status === 'error' ? '<path d="M12 6v7M12 17.5v.1"/>' : busy || offer ? '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>' : checking ? '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/>' : u.status === 'latest' ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/>';
-  const alphaRow = `<div class="cfg-sl"><span class="txt">${esc(t('islandAlpha'))}<small>${esc(t('islandAlphaNote'))}</small></span><input type="range" id="alphaRange" min="45" max="100" value="${islandAlpha}" aria-label="${esc(t('islandAlpha'))}" style="--v:${((islandAlpha - 45) / 55 * 100).toFixed(1)}%"><span class="num" id="alphaVal">${t('pct', { n: islandAlpha })}</span></div>`;
+  const alphaRow = `<div class="cfg-sl" title="${esc(t('islandAlphaNote'))}"><span class="txt">${esc(t('islandAlpha'))}</span><input type="range" id="alphaRange" min="45" max="100" value="${islandAlpha}" aria-label="${esc(t('islandAlpha'))}" style="--v:${((islandAlpha - 45) / 55 * 100).toFixed(1)}%"><span class="num" id="alphaVal">${t('pct', { n: islandAlpha })}</span></div>`;
   const appearanceCard = card_(t('cfgAppearance'), alphaRow
     + row(t('navLabels'), t('navLabelsNote'), sw('navLabels', navLabels))
     + row(t('tuck'), t('tuckNote'), sw('tuck', S.tuck))
-    + row(t('tuckMini'), t('tuckMiniNote'), sw('tuckMini', tuckMini)));
-  const displaysCard = S.monitors.length > 1 ? card_(t('cfgDisplays'), row(t('islandMonitor'), t('islandMonitorNote'), '') + `<div class="chips">${monChips(S.islandMonitor, 'imon')}</div>`) : '';
-  const sectionsCard = card_(t('cfgSections'), row(t('islandSections'), t('islandSectionsNote'), '') + `<div class="chips">${order.filter(k => k !== 'gear').map(k => `<button type="button" class="chip" id="sec-${k}" data-hide="${k}" aria-pressed="${!hide.includes(k)}">${esc(M[k][0]())}</button>`).join('')}</div>`);
-  const generalCard = card_(t('cfgGeneral'), (y.signedIn ? `<div class="row">${y.photo ? `<img class="face" src="${esc(y.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="txt">${esc(y.name || y.email)}<small>${esc(state)}</small></span>${btn('syncNow', t('syncNow'), '', syncing)}${btn('syncSignOut', t('syncSignOut'))}</div>`
-      : row(t('syncTitle'), y.status === 'error' || y.error ? t('syncSignInFail') : '', btn('syncSignIn', t(y.status === 'signing_in' ? 'syncWaiting' : 'syncSignIn'), '', y.status === 'signing_in')))
-    + row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
-    + row(t('autostart'), '', sw('auto', S.autostart, S.isolated)));
-  const updateCard = `<div id="up" class="${offer || busy ? 'new' : u.status === 'error' ? 'bad' : ''}"><div class="main"><span class="orb${checking ? ' spin' : ''}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span class="txt" role="status">${esc(t(offer ? 'updateAvailable' : 'update'))}<small>${esc(upNote)}</small></span>${btn('upd', upText, 'hot', busy || checking)}</div>`
+    + row(t('tuckMini'), t('tuckMiniNote'), sw('tuckMini', tuckMini))
+    + row(t('autoAccent'), t('autoAccentNote'), sw('autoAccent', autoAccent)));
+  const syncRow = y.signedIn
+    ? `<div class="row" title="${esc(state)}">${y.photo ? `<img class="face" src="${esc(y.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="txt ell">${esc(y.name || y.email)}</span>${btn('syncNow', t('syncNow'), '', syncing)}${btn('syncSignOut', t('syncSignOut'))}</div>`
+    : row(t('syncTitle'), y.status === 'error' || y.error ? t('syncSignInFail') : '', btn('syncSignIn', t(y.status === 'signing_in' ? 'syncWaiting' : 'syncSignIn'), '', y.status === 'signing_in'));
+  const monRow = S.monitors.length > 1 ? `<div class="row" title="${esc(t('islandMonitorNote'))}"><span class="txt ell">${esc(t('islandMonitor'))}</span><div class="chips" style="padding:0">${monChips(S.islandMonitor, 'imon')}</div></div>` : '';
+  const hideAppsRow = `<div class="row" title="${esc(t('hideAppsNote'))}"><span class="txt ell">${esc(t('hideApps'))}</span><input class="cfg-in" id="hideAppsIn" value="${esc(S.hideApps || '')}" placeholder="${esc(t('hideAppsPh'))}" aria-label="${esc(t('hideApps'))}"></div>`;
+  const generalCard = card_(S.monitors.length > 1 ? `${t('cfgGeneral')} · ${t('cfgDisplays')}` : t('cfgGeneral'),
+    row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
+    + row(t('autostart'), '', sw('auto', S.autostart, S.isolated))
+    + syncRow + monRow + hideAppsRow);
+  const sectionsCard = card_(t('cfgSections'), `<div class="chips">${order.filter(k => k !== 'gear').map(k => `<button type="button" class="chip" id="sec-${k}" data-hide="${k}" aria-pressed="${!hide.includes(k)}">${esc(M[k][0]())}</button>`).join('')}</div>`, `${t('islandSections')} — ${t('islandSectionsNote')}`);
+  const updateCard = `<div id="up" class="${offer || busy ? 'new' : u.status === 'error' ? 'bad' : ''}"><div class="main"><span class="orb${checking ? ' spin' : ''}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span class="txt ell" role="status">${esc(t(offer ? 'updateAvailable' : 'update'))}<small class="ell">${esc(upNote)}</small></span><button type="button" id="hist" aria-expanded="${!!notes}">${esc(t('whatsNewHistoryTitle'))}<svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${btn('upd', upText, 'hot', busy || checking)}</div>`
     + (busy ? '<div class="bar"></div>' : '')
-    + `<button type="button" id="hist" aria-expanded="${!!notes}">${esc(t('whatsNewHistoryTitle'))}<svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${notes}</div>`;
-  const html = appearanceCard + displaysCard + sectionsCard + generalCard + updateCard;
+    + `${notes}</div>`;
+  const html = `<div class="cfg-grid">${appearanceCard}${generalCard}</div>${sectionsCard}${updateCard}`;
   if (renderCfg.last === html) return;
   renderCfg.last = html;
   const focus = document.activeElement?.id;
@@ -1311,6 +1603,12 @@ async function toggleNotes() {
     `<li class="ver">${esc(t('versionLabel', { version: v }))}</li>` + (e[lang] || e.en || []).map((x, i) => `<li${e.major && !i ? ' class="top"' : ''}>${esc(x)}</li>`).join('')).join('') + '</ul>';
   renderCfg(); size();
 }
+function saveHideApps(el) {
+  const v = el.value.trim();
+  if (v === (S.hideApps || '')) return;
+  S.hideApps = v;
+  send('hideApps', { v });
+}
 $('cfg').addEventListener('input', e => {
   if (e.target.id !== 'alphaRange') return;
   islandAlpha = +e.target.value;
@@ -1319,6 +1617,8 @@ $('cfg').addEventListener('input', e => {
   applyAlpha();
   localStorage.setItem('islandAlpha', JSON.stringify(islandAlpha));
 });
+$('cfg').addEventListener('change', e => { if (e.target.id === 'hideAppsIn') saveHideApps(e.target); });
+$('cfg').addEventListener('keydown', e => { if (e.target.id === 'hideAppsIn' && e.key === 'Enter') { e.preventDefault(); saveHideApps(e.target); e.target.blur(); } });
 $('cfg').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -1329,6 +1629,7 @@ $('cfg').addEventListener('click', e => {
     hide = hide.includes(k) ? hide.filter(x => x !== k) : [...hide, k];
     localStorage.setItem('hide', JSON.stringify(hide));
     $('nav').querySelector(`[data-sec="${k}"]`).hidden = hide.includes(k);
+    syncNavSep();
     drawBuds(); drawPill();
     if (k === 'clip') keepClips();
     renderCfg();
@@ -1338,6 +1639,7 @@ $('cfg').addEventListener('click', e => {
   else if (b.id === 'tuck') { S.tuck = !S.tuck; renderCfg(); send('tuck', { v: +S.tuck }); }
   else if (b.id === 'tuckMini') { tuckMini = !tuckMini; localStorage.setItem('tuckMini', JSON.stringify(tuckMini)); renderCfg(); drawEdge(); size(); }
   else if (b.id === 'navLabels') { navLabels = !navLabels; localStorage.setItem('navLabels', JSON.stringify(navLabels)); applyNavLabels(); renderCfg(); size(); }
+  else if (b.id === 'autoAccent') { autoAccent = !autoAccent; localStorage.setItem('autoAccent', JSON.stringify(autoAccent)); syncAccent(); renderCfg(); }
   else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
   else send(b.id);
 });
@@ -1358,7 +1660,7 @@ function setOpen(on) {
     const first = TM.run || TM.done ? 'time' : D.media.title && D.media.playing && !hide.includes('music') ? 'music' : M[last] && !hide.includes(last) ? last : ['theme', ...Object.keys(M)].find(k => !hide.includes(k));
     if (TM.done) act.reset();
     go(first);
-  } else { cfg = false; setPin(false); $('panel').classList.remove('full'); send('view', { v: '' }); }
+  } else { stopMirror(); cfg = false; setPin(false); $('panel').classList.remove('full'); send('view', { v: '' }); }
   $('isle').classList.toggle('open', on);
   $('pill').setAttribute('aria-expanded', on);
   $('panel').inert = !on;
@@ -1387,7 +1689,7 @@ function show(next) {
   theme = next;
   lastOf[tabOf(theme)] = theme.id;
   localStorage.setItem('lastOf', JSON.stringify(lastOf));
-  document.documentElement.style.setProperty('--accent', theme.accent);
+  syncAccent();
   mark();
   size();
 }
@@ -1417,7 +1719,50 @@ function pick(id) {
   $('isle').before(wall);
 }
 
-$('pill').addEventListener('click', () => setOpen(true));
+/* ---------- Sağ tık hızlı menüsü & kapalı hap etkileşimleri ---------- */
+function openCtxMenu(e) {
+  if (open_()) return;
+  e.preventDefault();
+  const up = $('isle').classList.contains('up');
+  const m = $('ctxMenu');
+  m.innerHTML = `<button type="button" role="menuitem" data-ctx="open">${ic('theme')}<span>${esc(t('ctxOpen'))}</span></button>`
+    + `<button type="button" role="menuitem" data-ctx="tuck">${ic('pin')}<span>${esc(t(S.tuck ? 'ctxTuckOff' : 'ctxTuckOn'))}</span></button>`
+    + `<button type="button" role="menuitem" data-ctx="gear">${ic('gear')}<span>${esc(t('settings'))}</span></button>`;
+  m.style.top = (up ? $('edge').offsetHeight + 6 : 46) + 'px';
+  m.hidden = false;
+  size();
+}
+$('ctxMenu').addEventListener('click', e => {
+  const a = e.target.closest('[data-ctx]')?.dataset.ctx;
+  if (!a) return;
+  $('ctxMenu').hidden = true;
+  if (a === 'open') setOpen(true);
+  else if (a === 'tuck') { S.tuck = !S.tuck; send('tuck', { v: +S.tuck }); if (cfg) renderCfg(); size(); }
+  else if (a === 'gear') { setOpen(true); go('gear'); }
+});
+$('pill').addEventListener('click', e => {
+  const pm = e.target.closest('[data-pm]');
+  if (pm) { e.stopPropagation(); act.media(pm.dataset.pm); return; }
+  setOpen(true);
+});
+$('pill').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target === $('pill')) { e.preventDefault(); setOpen(true); }
+});
+$('pill').addEventListener('wheel', e => {
+  if (open_()) return;
+  e.preventDefault();
+  const cur = D.vol?.master ?? D.ctrl.vol ?? 50;
+  const next = Math.max(0, Math.min(100, cur + (e.deltaY < 0 ? 5 : -5)));
+  if (D.vol) D.vol.master = next;
+  D.ctrl.vol = next;
+  send('master', { v: next });
+  hud = { k: 'vol', v: next, until: Date.now() + 2000 };
+  clearTimeout(hudTimer);
+  hudTimer = setTimeout(drawPill, 2050);
+  drawPill();
+}, { passive: false });
+$('pill').addEventListener('contextmenu', openCtxMenu);
+$('edge').addEventListener('contextmenu', openCtxMenu);
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b?.dataset.tab) { tab = b.dataset.tab; go('theme'); $('tabs').querySelector(`[data-tab="${tab}"]`).focus({ preventScroll: true }); }
@@ -1426,14 +1771,25 @@ $('tabs').addEventListener('click', e => {
 $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !editing()) go(b.dataset.sec); });
 
 /* ---------- Simgelerin sırası: uzun basınca düzenleme kipi. Sürüklerken yalnız kaydırılırlar, sayfadaki yerleri bırakınca değişir (yoksa tutma kopar) ---------- */
+const NAV_DAILY = new Set(['music', 'ctrl', 'vol', 'cal', 'time', 'weather', 'clip', 'files']);
+function syncNavSep() {
+  const nav = $('nav');
+  let sep = $('navSep');
+  if (!sep) { sep = document.createElement('i'); sep.id = 'navSep'; sep.className = 'nav-sep'; sep.setAttribute('aria-hidden', 'true'); nav.append(sep); }
+  const btns = [...nav.querySelectorAll('button')].filter(b => !b.hidden);
+  const split = btns.find((b, i) => i > 0 && NAV_DAILY.has(btns[i - 1].dataset.sec) !== NAV_DAILY.has(b.dataset.sec));
+  if (split) { nav.insertBefore(sep, split); sep.hidden = false; }
+  else sep.hidden = true;
+}
 let hold = null, drag = null;                          // hold: {timer,x,y} uzun basış bekleniyor; drag: {b,id,x,all,slots,from,to}
-const editing = () => $('nav').classList.contains('edit'), shown = () => [...$('nav').children].filter(b => !b.hidden);
+const editing = () => $('nav').classList.contains('edit'), shown = () => [...$('nav').querySelectorAll('button')].filter(b => !b.hidden);
 function reorder(all) {                                // all: görünen düğmeler yeni sırasıyla; gizliler yerinde kalır
   const mid = b => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };   // sallanırken orta nokta oynamaz
   const was = all.map(mid), focus = document.activeElement, next = [...all];
   order = order.map(k => hide.includes(k) ? k : next.shift().dataset.sec);
   localStorage.setItem('order', JSON.stringify(order));
   $('nav').append(...order.map(k => $('nav').querySelector(`[data-sec="${k}"]`)));
+  syncNavSep();
   if ($('nav').contains(focus)) focus.focus({ preventScroll: true });
   all.forEach(b => { b.style.transition = 'none'; b.style.translate = '0px'; });
   const now = all.map(mid);
@@ -1495,12 +1851,14 @@ $('grid').addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => {
   document.documentElement.classList.remove('kbd');
-  if (!$('isle').contains(e.target)) { if (!pinned) setOpen(false); return; }
+  if (!e.target.closest('.pop') && !$('ctxMenu').hidden) closePops();
+  if (!$('isle').contains(e.target)) { if (!pinned && !e.target.closest('#ctxMenu')) setOpen(false); return; }
   if (!e.target.closest('#nav button')) endEdit();
   if (!e.target.closest('.pop')) closePops();
 });
+document.addEventListener('click', e => { if (e.detail > 0) document.documentElement.classList.remove('kbd'); });
 addEventListener('resize', size);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (editing()) return endEdit(); const from = $('grid').querySelector(`[data-id="${coatFor}"]`); if (closePops()) from.focus({ preventScroll: true }); else setOpen(false); } else document.documentElement.classList.add('kbd'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (editing()) return endEdit(); const from = coatFor ? $('grid').querySelector(`[data-id="${coatFor}"]`) : null; if (closePops()) from?.focus({ preventScroll: true }); else setOpen(false); } else document.documentElement.classList.add('kbd'); });
 
 Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aura/i18n/${lang}.json`].map(json)).then(([reg, dict, pet, au]) => {
   document.documentElement.lang = lang;
@@ -1512,6 +1870,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
   document.querySelector('[data-tab="pixel"] span').textContent = t('tabPixel');
   $('nav').innerHTML = order.map(k => `<button type="button" data-sec="${k}" title="${esc(M[k][0]())}" aria-label="${esc(M[k][0]())}">${ic(k === 'weather' ? 'sun' : k)}<span class="lbl">${esc(M[k][0]())}</span></button>`).join('');
   applyNavLabels();
+  syncNavSep();
   drawPill();
   setInterval(tick, 1000); loadWeather();
   document.querySelectorAll('[data-pw]').forEach(b => {
@@ -1531,20 +1890,24 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         if (open_() || hide.includes(m.k === 'vol' ? 'vol' : 'ctrl')) return;
         hud = { k: m.k, v: m.v, until: Date.now() + 2000 };
         if (covered) setPeek(true, 0, 2000);
-        setTimeout(drawPill, 2050);
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(drawPill, 2050);
         return drawPill();
       }
       if (m.t === 'fresh') { fresh = { id: m.id, until: Date.now() + (D.shelf.items.find(f => f.id === m.id)?.kind === 'drop' ? 2000 : 7000) }; return announce('fresh', fresh.until - Date.now()); }
       if (m.t in D) {
         const old = D[m.t];
-        if (m.t === 'ctrl' && Date.now() < brightHold && old.bright != null) m.bright = old.bright;
+        if (m.t === 'ctrl' && Date.now() < brightHold) {
+          if (old.bright != null) m.bright = old.bright;
+          if (Array.isArray(old.brights) && old.brights.length) m.brights = old.brights;
+        }
         D[m.t] = m;
         news(m.t, old);
         if (m.t === 'inUse' || m.t === 'batt' || m.t === 'ctrl') drawPill();
         if (m.t === 'claude' || m.t === 'agy') $('edge').classList.toggle('hot', TM.done || claudeIs('ask') || agyIs('ask'));
         drawBuds();
-        if (m.t === 'media') { m.got = Date.now(); document.documentElement.classList.toggle('playing', !!m.playing); drawPill(); }
-        if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'sys', ics: 'cal', claude: 'ai', agy: 'ai', wifiList: 'ctrl', btList: 'ctrl' }[m.t] || m.t === 'batt' && sec === 'ctrl')) renderMod();
+        if (m.t === 'media') { m.got = Date.now(); document.documentElement.classList.toggle('playing', !!m.playing); syncAccent(); drawPill(); }
+        if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'ctrl', ics: 'cal', claude: 'ai', agy: 'ai', wifiList: 'ctrl', btList: 'ctrl' }[m.t])) renderMod();
         return;
       }
       if (m.t !== 'state') return;

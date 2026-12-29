@@ -141,5 +141,24 @@
     "en": [
       "Fixed a CSS issue where Settings cards remained visible on other tabs"
     ]
+  },
+  "1.7.0": {
+    "major": true,
+    "tr": [
+      "Ayarlar yarı yarıya kısaltıldı: 2 sütunlu kompakt kartlar ve hover'da parlayan kompakt Güncelleme çubuğu",
+      "Simetrik yan adalar: durum göstergeleri hapın solunda, bildirim ve eylemler sağında; en sağdaki adanın kesilme sorunu giderildi",
+      "Kontrol yenilendi: ikinci ekran parlaklık satırı, tüm bağlı cihazların pilleri, toplantı öncesi hızlı kamera aynası ve kişisel kısayollar eklendi",
+      "Pano yenilendi: panodan kopyalanan öğe tekrar panoya düşmez, resimler Pinterest/taş duvar düzeninde doğal oranıyla yerleşir ve mini hesap makinesi eklendi",
+      "Kapalı hapta fare tekerleğiyle ses ayarı, müzik üzerine gelince mini oynatma tuşları ve sağ tık hızlı menüsü eklendi",
+      "Albüm kapağından otomatik vurgu rengi, belirli uygulamalarda akıllı gizlenme ve üst simge çubuğunda ince grup ayırıcısı eklendi"
+    ],
+    "en": [
+      "Settings cut in half: compact 2-column cards and a sleek glowing Update bar at the bottom",
+      "Symmetric side islands: status buds on the left, notifications & actions on the right, fixing rightmost bud clipping",
+      "Control upgraded: second monitor brightness slider, all connected device batteries, quick pre-meeting camera mirror, and personal shortcuts",
+      "Clipboard upgraded: self-copying no longer duplicates items, images flow in a natural Pinterest/masonry layout, and a mini calculator was added",
+      "Closed pill micro-interactions: scroll wheel volume control, hover mini music controls, and right-click quick context menu",
+      "Added dynamic accent color from album art, smart app exclusion list, and a subtle nav bar group divider"
+    ]
   }
 }
