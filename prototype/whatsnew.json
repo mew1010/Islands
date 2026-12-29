@@ -190,5 +190,21 @@
       "Added class-level .calc-res[hidden] guard for the calculator result pill",
       "Added Alive/Aura JS translation-key checks and a repeatable cloud-script test (tests/bulut-test.mjs) to CI checks"
     ]
+  },
+  "1.7.3": {
+    "tr": [
+      "Tepsi Ayarlar penceresindeki Islands sekmesinin boş görünmesine yol açan tanımsız çağrı hatası giderildi",
+      "Ada ekranı değiştirildiğinde adanın 30 sn kaybolması, DPI ölçeği değişiminde tıklama alanı kayması ve uyku sonrası ekran-kapalı takılması düzeltildi",
+      "Kapalı hapta fare tekerleği artık gerçek sistem sesi üzerinden ±5 oynar; panoda metin+resim birlikteyken görseller yakalanır ve açılışta yetim temp PNG'ler temizlenir",
+      "Saydamlık düşükken sırıtan sayaç halkası, sağ tık menüsü, cins penceresi ve müzik mini kontrolleri cam zeminle uyumlu hâle getirildi; butonlara basılma tepkisi eklendi",
+      "Kontrol, Takvim, Sayaç, Hava Durumu, Çoklu Ada ve Alive ayarlarında 20'den fazla kenar durum düzeltildi (ekran numaralandırma, protokolsüz kısayollar, iCal HTTPS yönlendirme koruması, canlı yayın süre NaN koruması, GPU sayaç temizliği)"
+    ],
+    "en": [
+      "Fixed an undefined call in tray Settings that left the Islands tab blank",
+      "Fixed 30s island disappearance when switching displays, DPI scale Region drift, and DisplayOff sticking after sleep/wake",
+      "Closed-pill scroll wheel now steps the actual system volume by ±5; clipboard captures images even alongside text and cleans orphaned temp PNGs on startup",
+      "Made timer ring, context menu, coat popover, and mini music controls respect island transparency; added tactile active press feedback on buttons",
+      "Fixed 20+ edge cases across Control, Calendar, Timer, Weather, multi-monitor islands, and Alive settings (display numbering, protocol-less shortcuts, iCal HTTPS redirect guard, live-stream NaN guard, GPU counter cleanup)"
+    ]
   }
 }

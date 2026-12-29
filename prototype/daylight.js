@@ -26,7 +26,7 @@
     const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g)
       - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
     const hour = ((date.getUTCHours() * 60 + date.getUTCMinutes() + eqTime) / 4 + lon - 180) * rad;   // saat açısı
-    return Math.asin(Math.min(1, Math.sin(lat * rad) * Math.sin(decl) + Math.cos(lat * rad) * Math.cos(decl) * Math.cos(hour))) / rad;   // min: yuvarlama 1'i aşmasın
+    return Math.asin(Math.max(-1, Math.min(1, Math.sin(lat * rad) * Math.sin(decl) + Math.cos(lat * rad) * Math.cos(decl) * Math.cos(hour)))) / rad;   // [-1,1]: yuvarlama sınırı aşmasın
   }
   const phaseOfSun = e => e > 6 ? 1 : e > -6 ? 2 : 3;        // 6° üstü gündüz; ufkun çevresi (gün doğumu da) akşam ışığı
   const noonish = (m, h, lat, lon) => phaseOfSun(elevation(new Date(Date.UTC(2026, m, 21, h)), lat, lon));

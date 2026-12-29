@@ -118,7 +118,7 @@ class Reminders
             if (kind == "water" || kind == "stand")
             {
                 if (r == null || r.Kind != kind || every == 0) continue;
-                if (r.Every != every) { r.Every = every; r.Elapsed = 0; }
+                if (r.Every != every) { r.Every = every; r.Elapsed = 0; r.Snooze = DateTime.MinValue; }
             }
             else
             {

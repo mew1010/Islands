@@ -78,6 +78,15 @@ sealed class IslandFeeds : IDisposable
     public IslandFeeds(Action<string> post)
     {
         this.post = post;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try
+            {
+                if (Directory.Exists(ClipDir))
+                    foreach (string f in Directory.GetFiles(ClipDir, "ss_*.png")) TryDeleteFile(f);
+            }
+            catch (Exception) { }
+        });
         var t = new Thread(Loop) { IsBackground = true, Name = "Ada verileri" };
         t.Start();
     }
@@ -117,6 +126,20 @@ sealed class IslandFeeds : IDisposable
             case "mediaFocus": try { FocusMedia(); } catch (Exception ex) { Log.Write("Müzik penceresi öne alınamadı: " + ex.Message); } return true;
             case "seek": if (n >= 0) Command("seek", "media", delegate { Seek(n); }); return true;
             case "master": if (n >= 0 && n <= 100) Command("master", "", delegate { audio.SetMaster(n / 100f); }); return true;
+            case "masterStep":
+            {
+                int step = v is int ? (int)v : 0;
+                if (step != 0 && step >= -20 && step <= 20)
+                    Command("master", "", delegate
+                    {
+                        int cur = audio.Master();
+                        if (cur < 0) return;
+                        int next = Math.Max(0, Math.Min(100, cur + step));
+                        audio.SetMaster(next / 100f);
+                        post(Json.Stringify(Json.Obj("t", "hud", "k", "vol", "v", next)));
+                    });
+                return true;
+            }
             case "appVol": if (key != null && n >= 0 && n <= 100) Command("app " + key, "", delegate { audio.SetApp(key, n / 100f); }); return true;
             case "bright": if (n >= 0 && n <= 100) Command("bright " + (key ?? ""), "", delegate { SetBrightness(n, key); }); return true;
             case "radio": if (key == "wifi" || key == "bt") Command("radio " + key, "", delegate { SetRadio(key, n == 1); }); return true;
@@ -557,9 +580,9 @@ sealed class IslandFeeds : IDisposable
     {
         var list = new List<object>();
         if (hasWmi && wmiVal >= 0)
-            list.Add(Json.Obj("id", "wmi", "idx", 1, "val", wmiVal));
+            list.Add(Json.Obj("id", "wmi", "idx", list.Count + 1, "val", wmiVal));
         for (int i = 0; i < ddcEntries.Count; i++)
-            list.Add(Json.Obj("id", ddcEntries[i].Id, "idx", ddcEntries[i].Idx, "val", ddcEntries[i].Val));
+            list.Add(Json.Obj("id", ddcEntries[i].Id, "idx", list.Count + 1, "val", ddcEntries[i].Val));
         control["brights"] = list;
         control["bright"] = list.Count > 0 ? ((Dictionary<string, object>)list[0])["val"] : null;
     }
@@ -976,26 +999,33 @@ sealed class IslandFeeds : IDisposable
                 p = h == IntPtr.Zero ? h : GlobalLock(h);
                 if (p != IntPtr.Zero) { text = Marshal.PtrToStringUni(p); GlobalUnlock(h); }
             }
-            else if (IsClipboardFormatAvailable(2 /* CF_BITMAP */) || IsClipboardFormatAvailable(8 /* CF_DIB */))
+            if (IsClipboardFormatAvailable(2 /* CF_BITMAP */) || IsClipboardFormatAvailable(8 /* CF_DIB */))
             {
                 hasImg = true;
             }
         }
         finally { CloseClipboard(); }
 
-        if (text != null)
+        if (text != null && text.Trim() != "" && (!hasImg || text.Length <= 20000))
         {
-            if (text.Trim() == "" || text.Length > 20000) return;
-            string evicted = null;
-            lock (clips)
+            if (hasImg)
             {
-                clips.RemoveAll(delegate(ClipItem x) { return x.Kind == "text" && x.Text == text; });
-                string id = "c" + Interlocked.Increment(ref nextClipId);
-                clips.Insert(0, new ClipItem { Id = id, Kind = "text", Text = text, Thumb = "", Path = "", Hash = "" });
-                if (clips.Count > 12) { evicted = clips[12].Path; clips.RemoveAt(12); }
+                // Tarayıcı "Resmi kopyala" vb. hem URL/metin hem bitmap koyabilir; görsel önceliklidir
             }
-            TryDeleteFile(evicted);
-            return;
+            else
+            {
+                if (text.Length > 20000) return;
+                string evicted = null;
+                lock (clips)
+                {
+                    clips.RemoveAll(delegate(ClipItem x) { return x.Kind == "text" && x.Text == text; });
+                    string id = "c" + Interlocked.Increment(ref nextClipId);
+                    clips.Insert(0, new ClipItem { Id = id, Kind = "text", Text = text, Thumb = "", Path = "", Hash = "" });
+                    if (clips.Count > 12) { evicted = clips[12].Path; clips.RemoveAt(12); }
+                }
+                TryDeleteFile(evicted);
+                return;
+            }
         }
 
         if (!hasImg) return;
@@ -1041,16 +1071,25 @@ sealed class IslandFeeds : IDisposable
     }
 
     // Uygulamanın simgesi (karıştırıcı); bulunamazsa boş
-    readonly static Dictionary<string, string> icons = new Dictionary<string, string>();
+    readonly static Dictionary<string, string> icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     internal static string IconOf(string path)
     {
+        if (string.IsNullOrEmpty(path)) return "";
+        string ext = "";
+        try { ext = Path.GetExtension(path) ?? ""; } catch { }
+        bool perFile = string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ext, ".lnk", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ext, ".ico", StringComparison.OrdinalIgnoreCase)
+            || ext == "";
+        string key = perFile ? path : "ext:" + ext;
         string uri;
         lock (icons)
         {
-            if (icons.TryGetValue(path, out uri)) return uri;
+            if (icons.TryGetValue(key, out uri)) return uri;
             try { using (Icon i = Icon.ExtractAssociatedIcon(path)) using (Bitmap b = i.ToBitmap()) uri = DataUri(b, 96, ImageFormat.Png); }
             catch { uri = ""; }
-            return icons[path] = uri;
+            if (icons.Count >= 256) icons.Clear();
+            return icons[key] = uri;
         }
     }
 }

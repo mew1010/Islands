@@ -140,11 +140,20 @@ class HotkeyWindow : NativeWindow, IDisposable
             long what = m.WParam.ToInt64();
             if (what == 7 /* kilitlendi */ || what == 8 /* açıldı */) Locked = what == 7;
         }
-        if (m.Msg == 0x0218 /* WM_POWERBROADCAST */ && m.WParam.ToInt64() == 0x8013 /* PBT_POWERSETTINGCHANGE */)
+        if (m.Msg == 0x0218 /* WM_POWERBROADCAST */)
         {
-            int state = Marshal.ReadInt32(m.LParam, 20);            // GUID (16) + uzunluk (4) + değer: 0 kapalı, 1 açık, 2 kısık
-            DisplayOff = state == 0;
-            Log.Write("Ekran: " + (state == 0 ? "kapalı" : state == 1 ? "açık" : "kısık"));
+            long wp = m.WParam.ToInt64();
+            if (wp == 0x8013 /* PBT_POWERSETTINGCHANGE */)
+            {
+                int state = Marshal.ReadInt32(m.LParam, 20);        // GUID (16) + uzunluk (4) + değer: 0 kapalı, 1 açık, 2 kısık
+                DisplayOff = state == 0;
+                Log.Write("Ekran: " + (state == 0 ? "kapalı" : state == 1 ? "açık" : "kısık"));
+            }
+            else if (wp == 0x0007 /* PBT_APMRESUMESUSPEND */ && DisplayOff)
+            {
+                DisplayOff = false;
+                Log.Write("Ekran: uyanma sonrası açık");
+            }
         }
         base.WndProc(ref m);
     }
@@ -431,7 +440,7 @@ class HostContext : ApplicationContext
         if (settingsWin == null || settingsWin.IsDisposed)
         {
             settingsWin = new SettingsForm(pageDir, this);
-            settingsWin.FormClosed += delegate { settingsWin = null; };
+            settingsWin.FormClosed += delegate { settingsWin = null; monitor.Reset(); petMonitor.Reset(); };
             Log.Write("Ayar penceresi açıldı");
         }
         if (settingsWin.WindowState == FormWindowState.Minimized) settingsWin.WindowState = FormWindowState.Normal;
@@ -563,6 +572,7 @@ class HostContext : ApplicationContext
                 if (!Settings.KnownMonitor(mid) || mid == Settings.IslandMonitor) return;
                 Settings.IslandMonitor = mid;
                 SaveSoon();
+                nextIsland = DateTime.MinValue;
                 TickIsland();
                 Log.Write("Ada ekranı: " + (mid == "" ? "birincil" : mid == "*" ? "tümü" : mid));
                 return;
@@ -1327,6 +1337,7 @@ class HostContext : ApplicationContext
         long dt = Interlocked.Read(ref displayDueTicks);
         if (dt > 0 && DateTime.UtcNow.Ticks >= dt && Interlocked.CompareExchange(ref displayDueTicks, 0, dt) == dt)
         {
+            nextIsland = DateTime.MinValue;
             Rectangle scr = Settings.Pick().Bounds;
             if (settingsWin != null)
                 settingsWin.Post(Json.Stringify(Json.Obj("t", "screen", "w", scr.Width, "h", scr.Height, "monitors", Settings.MonitorList(), "monitor", Settings.Monitor)));
@@ -1371,7 +1382,10 @@ class HostContext : ApplicationContext
         hotkey.Dispose();
         if (pet != null) pet.Dispose();
         if (aura != null) aura.Dispose();
+        monitor.Reset();
+        petMonitor.Reset();
         tray.Visible = false;
+        tray.Dispose();
         foreach (WallpaperForm f in forms.ToArray()) f.Shutdown();
         Log.Write("Çıkış");
         ExitThread();

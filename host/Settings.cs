@@ -167,7 +167,7 @@ static class Place
         double decl = 0.006918 - 0.399912 * Math.Cos(g) + 0.070257 * Math.Sin(g) - 0.006758 * Math.Cos(2 * g) + 0.000907 * Math.Sin(2 * g)
             - 0.002697 * Math.Cos(3 * g) + 0.00148 * Math.Sin(3 * g);
         double h = ((utc.Hour * 60 + utc.Minute + eq) / 4 + lon - 180) * rad;
-        return Math.Asin(Math.Min(1, Math.Sin(lat * rad) * Math.Sin(decl) + Math.Cos(lat * rad) * Math.Cos(decl) * Math.Cos(h))) / rad;
+        return Math.Asin(Math.Max(-1, Math.Min(1, Math.Sin(lat * rad) * Math.Sin(decl) + Math.Cos(lat * rad) * Math.Cos(decl) * Math.Cos(h)))) / rad;
     }
 
     // Duvar kâğıdı gece ışığında mı: tema "Gece"ye ayarlı ya da "Otomatik"te güneş 6° altında (konum yoksa saat 19-6). Sayfadaki kuralın aynısı

@@ -991,7 +991,6 @@ addEventListener('message', e => {
 });
 function renderHead() {
   const th = themeById(state.theme);
-  paintLoad();
   $('previewCard').setAttribute('aria-label', th.name);
   const accent = th.accent || '#2ad4c4';
   document.documentElement.style.setProperty('--accent', accent);
@@ -1005,7 +1004,6 @@ const shownTheme = () => state.peek || state.theme;   // önizlemede oynayan tem
 function loadPreview() {
   const th = themeById(shownTheme());
   $('previewTag').textContent = state.peek ? t('peekLabel', { name: th.name }) : t('previewLabel');
-  paintLoad();
   if (frame.dataset.id === th.id) return;                     // gezilen tema seçildiyse yeniden yüklenmez
   frame.dataset.id = th.id;
   frame.src = th.page + '?preview=1&ps=' + ((state.previewScale || 0.45) * 0.4).toFixed(2);   // önizleme çok düşük ayrıntıda: görünen boyutun %40'ı (pencere hafif kalır)

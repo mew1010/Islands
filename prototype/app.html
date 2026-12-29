@@ -322,7 +322,7 @@ function showSync() {
     $('syncInit').hidden = hasPhoto;
     $('syncInit').textContent = (label[0] || 'G').toUpperCase();
     $('syncStateRow').className = 'sync-state' + (busy ? ' busy' : err ? ' err' : '');
-    $('syncStateText').textContent = busy ? t('syncWorking') : err ? t('syncError') : sync.lastSync ? t('syncSyncedAt', { time: sync.lastSync }) : t('syncSynced');
+    $('syncStateText').textContent = busy ? t('syncWorking') : err ? (sync.error === 'limit' ? t('syncLimit') : t('syncError')) : sync.lastSync ? t('syncSyncedAt', { time: sync.lastSync }) : t('syncSynced');
     $('syncNowBtn').disabled = busy;
   }
 }

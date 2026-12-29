@@ -252,6 +252,7 @@
     "syncSyncedAt": "Eşitlendi · {time}",
     "syncWorking": "Eşitleniyor…",
     "syncError": "Eşitleme hatası",
+    "syncLimit": "Ayar boyutu bulut sınırını aştı",
     "clipImgTip": "Kopyalamak için tıkla, başka yere sürükle",
     "clipDel": "Sil",
     "aiOpenTip": "Uygulamaya geç ve listeden kaldır",

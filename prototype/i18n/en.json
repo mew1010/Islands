@@ -252,6 +252,7 @@
     "syncSyncedAt": "Synced · {time}",
     "syncWorking": "Syncing…",
     "syncError": "Sync failed",
+    "syncLimit": "Settings size exceeds cloud limit",
     "clipImgTip": "Click to copy, or drag out",
     "clipDel": "Delete",
     "aiOpenTip": "Jump to app and dismiss",

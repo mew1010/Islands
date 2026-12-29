@@ -182,6 +182,7 @@ sealed class IslandLive : IDisposable
                 foreach (string key in all.GetSubKeyNames())
                     using (RegistryKey app = all.OpenSubKey(key))
                     {
+                        if (app == null) continue;
                         object start = app.GetValue("LastUsedTimeStart"), end = app.GetValue("LastUsedTimeStop");
                         if (!(start is long) || (long)start == 0 || !(end is long) || (long)end != 0) continue;
                         string name = sub == "" ? IslandFeeds.AppName(key + "!App") : Path.GetFileNameWithoutExtension(key.Replace('#', '\\'));
@@ -264,7 +265,7 @@ sealed class IslandLive : IDisposable
                     if (on != null && on.Length > 0 && on[0] != 0) d.On = true;
                     if (kind != null && kind.Length == 4) d.Kind = KindOf(BitConverter.ToInt32(kind, 0));
                     string name = Text(Prop(set, ref info, devName));
-                    if (d.Name == "" || Text(Prop(set, ref info, instance)).IndexOf("\\DEV_", StringComparison.OrdinalIgnoreCase) > 0) d.Name = name;
+                    if (name != "" && (d.Name == "" || Text(Prop(set, ref info, instance)).IndexOf("\\DEV_", StringComparison.OrdinalIgnoreCase) > 0)) d.Name = name;
                 }
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
@@ -458,25 +459,43 @@ sealed class IslandLive : IDisposable
         });
     }
 
-    // Takvim metni; ağ hatasında ya da takvim değilse null
+    // Takvim metni; ağ hatasında ya da takvim değilse null. Yönlendirmelerde yalnız https:// ve yerel olmayan hedefler izlenir
     string Fetch(string url)
     {
         try
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2
-            var req = (HttpWebRequest)WebRequest.Create(url);
-            req.Timeout = req.ReadWriteTimeout = 20000;
-            req.UserAgent = "Islands";
-            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-            using (WebResponse r = req.GetResponse())
-            using (Stream input = r.GetResponseStream())
-            using (var copy = new MemoryStream())
+            Uri cur;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out cur) || cur.Scheme != "https" || cur.IsLoopback) return null;
+            for (int hops = 0; hops < 5; hops++)
             {
-                var part = new byte[65536];
-                for (int n; (n = input.Read(part, 0, part.Length)) > 0; ) { copy.Write(part, 0, n); if (copy.Length > 20 << 20) return null; }
-                string text = Encoding.UTF8.GetString(copy.ToArray());
-                return text.IndexOf("BEGIN:VCALENDAR", StringComparison.Ordinal) < 0 ? null : text;
+                var req = (HttpWebRequest)WebRequest.Create(cur);
+                req.Timeout = req.ReadWriteTimeout = 20000;
+                req.UserAgent = "Islands";
+                req.AllowAutoRedirect = false;
+                req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+                using (var r = (HttpWebResponse)req.GetResponse())
+                {
+                    int code = (int)r.StatusCode;
+                    if (code >= 300 && code < 400)
+                    {
+                        string loc = r.Headers["Location"];
+                        Uri next;
+                        if (string.IsNullOrEmpty(loc) || !Uri.TryCreate(cur, loc, out next) || next.Scheme != "https" || next.IsLoopback) return null;
+                        cur = next;
+                        continue;
+                    }
+                    using (Stream input = r.GetResponseStream())
+                    using (var copy = new MemoryStream())
+                    {
+                        var part = new byte[65536];
+                        for (int n; (n = input.Read(part, 0, part.Length)) > 0; ) { copy.Write(part, 0, n); if (copy.Length > 20 << 20) return null; }
+                        string text = Encoding.UTF8.GetString(copy.ToArray());
+                        return text.IndexOf("BEGIN:VCALENDAR", StringComparison.Ordinal) < 0 ? null : text;
+                    }
+                }
             }
+            return null;
         }
         catch (Exception ex)                               // adres gizlidir, iletide geçebilir: yalnız türü yazılır
         {

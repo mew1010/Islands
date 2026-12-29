@@ -99,29 +99,32 @@ class ResourceMonitor
             string[] names = new PerformanceCounterCategory("GPU Engine").GetInstanceNames();
             var live = new Dictionary<string, bool>();
             var byType = new Dictionary<string, double>();
-            foreach (string n in names)
+            lock (gpuCounters)
             {
-                if (!n.StartsWith("pid_")) continue;           // pid_1234_luid_0x..._phys_0_eng_0_engtype_3D
-                int us = n.IndexOf('_', 4), pid;
-                if (us < 0 || !int.TryParse(n.Substring(4, us - 4), out pid) || !pids.Contains(pid)) continue;
-                live[n] = true;
-                PerformanceCounter c;
-                if (!gpuCounters.TryGetValue(n, out c))
+                foreach (string n in names)
                 {
-                    c = new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true);
-                    gpuCounters[n] = c;
-                    c.NextValue();                              // ilk okuma anlamsızdır
-                    continue;
+                    if (!n.StartsWith("pid_")) continue;           // pid_1234_luid_0x..._phys_0_eng_0_engtype_3D
+                    int us = n.IndexOf('_', 4), pid;
+                    if (us < 0 || !int.TryParse(n.Substring(4, us - 4), out pid) || !pids.Contains(pid)) continue;
+                    live[n] = true;
+                    PerformanceCounter c;
+                    if (!gpuCounters.TryGetValue(n, out c))
+                    {
+                        c = new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true);
+                        gpuCounters[n] = c;
+                        c.NextValue();                              // ilk okuma anlamsızdır
+                        continue;
+                    }
+                    int et = n.LastIndexOf("engtype_");
+                    string type = et >= 0 ? n.Substring(et) : "";
+                    double sum;
+                    byType.TryGetValue(type, out sum);
+                    byType[type] = sum + c.NextValue();
                 }
-                int et = n.LastIndexOf("engtype_");
-                string type = et >= 0 ? n.Substring(et) : "";
-                double sum;
-                byType.TryGetValue(type, out sum);
-                byType[type] = sum + c.NextValue();
+                var stale = new List<string>();
+                foreach (string k in gpuCounters.Keys) if (!live.ContainsKey(k)) stale.Add(k);
+                foreach (string k in stale) { try { gpuCounters[k].Dispose(); } catch { } gpuCounters.Remove(k); }
             }
-            var stale = new List<string>();
-            foreach (string k in gpuCounters.Keys) if (!live.ContainsKey(k)) stale.Add(k);
-            foreach (string k in stale) { try { gpuCounters[k].Dispose(); } catch { } gpuCounters.Remove(k); }
             double max = 0;
             foreach (double v in byType.Values) if (v > max) max = v;
             gpuFails = 0;
@@ -131,6 +134,15 @@ class ResourceMonitor
         {
             if (++gpuFails >= 3) { gpuOff = true; Log.Write("GPU kullanımı alınamıyor: " + ex.Message); }
             return -1;
+        }
+    }
+
+    public void Reset()
+    {
+        lock (gpuCounters)
+        {
+            foreach (PerformanceCounter c in gpuCounters.Values) try { c.Dispose(); } catch { }
+            gpuCounters.Clear();
         }
     }
 }

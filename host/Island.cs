@@ -90,6 +90,7 @@ sealed class IslandWindow : Form
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == 0x031D /* WM_CLIPBOARDUPDATE */ && ClipChanged != null) ClipChanged();
+        if (m.Msg == 0x02E0 /* WM_DPICHANGED */) BeginInvoke((Action)Place);
         base.WndProc(ref m);
     }
 
