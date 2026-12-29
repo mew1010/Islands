@@ -133,5 +133,13 @@
       "Hidden sections now stay hidden in the idle pill too; custom minute input added to Focus timer",
       "Fixed YouTube browser next/previous track, upgraded icons/thumbnails for 4K clarity, and made the tucked top bar sleek black and slightly taller"
     ]
+  },
+  "1.6.1": {
+    "tr": [
+      "Ayarlar kartlarının diğer sekmelerde görünmesine yol açan CSS hatası düzeltildi"
+    ],
+    "en": [
+      "Fixed a CSS issue where Settings cards remained visible on other tabs"
+    ]
   }
 }
