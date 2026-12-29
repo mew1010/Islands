@@ -55,7 +55,7 @@ try {
     if ($Uninstall) {
         Say 'Islands kaldırılıyor...' 'Uninstalling Islands...'
         Stop-Islands
-        if (Test-Path -LiteralPath $exe) { Start-Process $exe '--claude-off' -Wait }   # Claude Code ayarına eklenen kancalar geri alınır
+        if (Test-Path -LiteralPath $exe) { Start-Process $exe '--claude-off' -Wait; Start-Process $exe '--agy-off' -Wait }   # Claude Code ve Antigravity kancaları geri alınır
         Remove-Item -LiteralPath $startMenu, $startup -Force -ErrorAction SilentlyContinue
         Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Islands -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue

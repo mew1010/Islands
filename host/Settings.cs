@@ -210,6 +210,7 @@ static class Settings
     public static bool Duck = true;                    // genel tercih: başka ses çalarken tema sesi sussun
     public static bool Interact = true;                // genel tercih: masaüstü fare etkileşimi
     public static string Monitor = "";                 // genel tercih: duvar kâğıdının ekranı (Screen.DeviceName); boş = birincil ekran, "*" = tüm ekranlar
+    public static string IslandMonitor = "";           // bu bilgisayara özel: adanın ekranı (Screen.DeviceName); boş = birincil ekran, "*" = tüm ekranlar
 
     // Ayar önizlemesinin ölçüsü / seçili tek ekran; "*" iken birincil ekran döner
     public static Screen Pick() { return Find(Monitor); }
@@ -351,6 +352,7 @@ static class Settings
             if (root.TryGetValue("wall", out v) && v is int) Wall = (int)v != 0;
             if (root.TryGetValue("tuck", out v) && v is int) Tuck = (int)v != 0;
             if (root.TryGetValue("monitor", out v) && v is string) Monitor = (string)v;
+            if (root.TryGetValue("islandMonitor", out v) && v is string) IslandMonitor = (string)v;
             if (root.TryGetValue("favs", out v) && !(v is string) && v is System.Collections.IEnumerable)
                 SetFavs((System.Collections.IEnumerable)v);
             if (root.TryGetValue("params", out v) && v is Dictionary<string, object>)
@@ -375,7 +377,7 @@ static class Settings
             Directory.CreateDirectory(Log.DataDir);
             Json.WriteAtomic(FilePath, Json.Obj("version", 1, "theme", Theme, "themeOf", ThemeOf, "lang", Lang, "seen", SeenVersion,
                 "fps", Fps, "res", Res, "vol", Vol, "mute", Mute ? 1 : 0, "shade", Shade ? 1 : 0, "duck", Duck ? 1 : 0,
-                "interact", Interact ? 1 : 0, "monitor", Monitor, "wall", Wall ? 1 : 0, "tuck", Tuck ? 1 : 0, "favs", Favs, "params", Params));
+                "interact", Interact ? 1 : 0, "monitor", Monitor, "islandMonitor", IslandMonitor, "wall", Wall ? 1 : 0, "tuck", Tuck ? 1 : 0, "favs", Favs, "params", Params));
             CloudSync.MarkDirty();
         }
         catch (Exception ex) { Log.Write("Ayarlar kaydedilemedi: " + ex.Message); }

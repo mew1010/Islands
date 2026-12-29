@@ -12,7 +12,7 @@ using System.Threading;
 sealed class ClaudeCloud : IDisposable
 {
     public delegate void Status(string id, string state, string name, string note, DateTime at);
-    static readonly string FilePath = Path.Combine(Log.DataDir, "claude-cloud.dat");
+    readonly string filePath, scriptUrl, localScript;
     readonly Status status;
     readonly Action changed;
     Dictionary<string, object> saved;                      // {topic, key: XML, ok: ileti geldi}; null: kapalı
@@ -23,12 +23,18 @@ sealed class ClaudeCloud : IDisposable
     int run;                                               // her aç/kapa artırır, eski dinleyici durur
 
     public ClaudeCloud(Status status, Action changed)
+        : this(status, changed, "claude-cloud.dat", "tools/claude-bulut.mjs", ".claude/islands-bulut.mjs") { }
+
+    public ClaudeCloud(Status status, Action changed, string fileName, string repoScript, string localScript)
     {
         this.status = status; this.changed = changed;
+        filePath = Path.Combine(Log.DataDir, fileName);
+        scriptUrl = "https://raw.githubusercontent.com/mew1010/Islands/main/" + repoScript;
+        this.localScript = localScript;
         try
         {
-            if (!File.Exists(FilePath)) return;
-            byte[] plain = Native.Unprotect(File.ReadAllBytes(FilePath));
+            if (!File.Exists(filePath)) return;
+            byte[] plain = Native.Unprotect(File.ReadAllBytes(filePath));
             if (plain != null) Start(Json.Parse(Encoding.UTF8.GetString(plain)) as Dictionary<string, object>);
         }
         catch (Exception ex) { Log.Write("Bulut bağlantısı okunamadı: " + ex.GetType().Name); }
@@ -47,7 +53,7 @@ sealed class ClaudeCloud : IDisposable
         {
             Dispose();
             saved = null;
-            File.Delete(FilePath);
+            File.Delete(filePath);
             changed();
             if (old != null) CloudSync.ClaudeDoc("DELETE", (string)old["topic"], out code);
             return;
@@ -73,12 +79,12 @@ sealed class ClaudeCloud : IDisposable
         changed();
     }
 
-    static void Save(Dictionary<string, object> s)
+    void Save(Dictionary<string, object> s)
     {
         byte[] secret = Native.Protect(Encoding.UTF8.GetBytes(Json.Stringify(s)));
         if (secret == null) throw new CryptographicException();
         Directory.CreateDirectory(Log.DataDir);
-        File.WriteAllBytes(FilePath, secret);
+        File.WriteAllBytes(filePath, secret);
     }
 
     static string Url(byte[] b) { return Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_'); }
@@ -89,7 +95,7 @@ sealed class ClaudeCloud : IDisposable
         get
         {
             var s = saved;
-            return s == null ? "" : "F=\"${HOME:-/root}/.claude/islands-bulut.mjs\"; curl -fsSL --create-dirs https://raw.githubusercontent.com/mew1010/Islands/main/tools/claude-bulut.mjs -o \"$F\" && node \"$F\" kur " + s["topic"] + " " + PublicKey(rsa) + " || echo \"islands kurulamadi\"";
+            return s == null ? "" : "F=\"${HOME:-/root}/" + localScript + "\"; curl -fsSL --create-dirs " + scriptUrl + " -o \"$F\" && node \"$F\" kur " + s["topic"] + " " + PublicKey(rsa) + " || echo \"islands kurulamadi\"";
         }
     }
     internal static string PublicKey(RSA key) { return Url(key.ExportParameters(false).Modulus); }

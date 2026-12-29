@@ -89,5 +89,28 @@
     "en": [
       "Cloud Claude sessions show up too: the island tells you when sessions started from claude.ai or your phone are working, need you or are done (Claude section, Connect cloud)"
     ]
+  },
+  "1.5.0": {
+    "major": true,
+    "tr": [
+      "Yeni Yapay Zeka bölümü: Claude ve Antigravity oturumları tek çatı altında, yerel ve bulut bağlantısıyla adada",
+      "Çoklu ekran desteği: adayı ve duvar kâğıdını istediğin ekranda ya da tüm ekranlarda aynı anda kullan",
+      "Birden çok aktif ada: odak sayacı, çalan müzik ve yapay zeka oturumları yan adalarla aynı anda görünür",
+      "Takvim yenilendi: sağdaki takvim daralmıyor, yaklaşan görevler başlığı, renkli gün-görev noktaları ve güne tıklayıp o günün görevlerini görme eklendi",
+      "Pano ve Dosyalar'a sabitleme (pin) düğmesi eklendi; sabitlenince dışarı tıklayınca ada kapanmaz",
+      "Müzik çalar: YouTube ileri/geri tuşu düzeltildi, şarkı adına tıklayınca çalan uygulama veya tarayıcı sekmesi öne gelir, albüm kapağındaki sol kesilme giderildi",
+      "Ayarlar tüm uzunlukta açılır; simgelerin altında adlarını gösterme ve saklanınca üst şeritte çalan müziği gösterme seçenekleri eklendi",
+      "Pil bilgisi Kontrol bölümünün altına taşındı; pilde çalışırken kalıcı adada da görünür"
+    ],
+    "en": [
+      "New AI section: Claude and Antigravity sessions together under one roof, with local and cloud connections",
+      "Multi-monitor support: choose which screen (or all screens) shows the island and wallpapers",
+      "Multiple active islands: focus timer, playing music, and AI sessions now appear side-by-side",
+      "Calendar refreshed: fixed right-hand calendar width, added Upcoming events header, color-matched event dots on tasks and days, and click-a-day filtering",
+      "Added a Pin button to Clipboard and Files so the island stays open when clicking outside",
+      "Music player: fixed YouTube next/previous track, click the song title to focus the player or browser tab, and fixed left-edge album art clipping",
+      "Settings opens at full height without scrolling; added toggles for nav icon labels and a mini music bar when tucked",
+      "Moved PC battery to the bottom of Control and added it to the idle island while running on battery"
+    ]
   }
 }

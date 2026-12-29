@@ -95,6 +95,7 @@ sealed class IslandFeeds : IDisposable
             case "hello": view = ""; Do("hello", delegate { sent.Clear(); }); return true;
             case "view": view = s ?? ""; Do("view", delegate { sent.Remove(view); }); return true;
             case "media": Command("media", "media", delegate { MediaCommand(s); }); return true;
+            case "mediaFocus": try { FocusMedia(); } catch (Exception ex) { Log.Write("Müzik penceresi öne alınamadı: " + ex.Message); } return true;
             case "seek": if (n >= 0) Command("seek", "media", delegate { Seek(n); }); return true;
             case "master": if (n >= 0 && n <= 100) Command("master", "", delegate { audio.SetMaster(n / 100f); }); return true;
             case "appVol": if (key != null && n >= 0 && n <= 100) Command("app " + key, "", delegate { audio.SetApp(key, n / 100f); }); return true;
@@ -162,6 +163,7 @@ sealed class IslandFeeds : IDisposable
     int coverTries;
     string volFor;                              // vol ve volId'nin okunduğu uygulama
     object vol, volId;
+    volatile string lastMediaApp = "", lastMediaTitle = "";
 
     object Session(out Type t)
     {
@@ -171,16 +173,36 @@ sealed class IslandFeeds : IDisposable
             manager = Rt.Wait(ref mt, null, "RequestAsync");
             managerType = mt;
         }
-        MethodInfo m = managerType.GetMethod("GetCurrentSession");
-        t = m.ReturnType;
-        return m.Invoke(manager, null);
+        MethodInfo cur = managerType.GetMethod("GetCurrentSession");
+        t = cur.ReturnType;
+        try
+        {
+            MethodInfo all = managerType.GetMethod("GetSessions");
+            if (all != null)
+            {
+                var list = all.Invoke(manager, null) as IEnumerable;
+                if (list != null)
+                {
+                    MethodInfo getInfo = t.GetMethod("GetPlaybackInfo");
+                    PropertyInfo statusProp = getInfo.ReturnType.GetProperty("PlaybackStatus");
+                    foreach (object s in list)
+                    {
+                        if (s == null) continue;
+                        object info = getInfo.Invoke(s, null);
+                        if (info != null && Convert.ToInt32(statusProp.GetValue(info, null)) == 4) return s;
+                    }
+                }
+            }
+        }
+        catch (Exception) { }
+        return cur.Invoke(manager, null);
     }
 
     Dictionary<string, object> Media()
     {
         Type t;
         object s = Session(out t);
-        if (s == null) return Json.Obj("title", "");
+        if (s == null) { lastMediaApp = ""; lastMediaTitle = ""; return Json.Obj("title", ""); }
         PropertyInfo status = t.GetMethod("GetPlaybackInfo").ReturnType.GetProperty("PlaybackStatus");
         bool playing = Convert.ToInt32(status.GetValue(t.GetMethod("GetPlaybackInfo").Invoke(s, null), null)) == 4;
         MethodInfo tl = t.GetMethod("GetTimelineProperties");
@@ -191,6 +213,8 @@ sealed class IslandFeeds : IDisposable
         Type pt = t;
         object p = Rt.Wait(ref pt, s, "TryGetMediaPropertiesAsync");
         string title = (string)Rt.Get(pt, p, "Title"), artist = (string)Rt.Get(pt, p, "Artist"), app = (string)Rt.Get(t, s, "SourceAppUserModelId");
+        lastMediaApp = app ?? "";
+        lastMediaTitle = title ?? "";
         string song = app + "\n" + title + "\n" + artist;
         if (song != coverFor) { coverFor = song; cover = null; coverTries = 0; }
         if (cover == null && coverTries++ < 5) Try("kapak", delegate { cover = Cover(pt.GetProperty("Thumbnail"), p); });   // kapak şarkıdan birkaç saniye geç gelebilir
@@ -253,11 +277,78 @@ sealed class IslandFeeds : IDisposable
     {
         string method = v == "play" ? "TryTogglePlayPauseAsync" : v == "next" ? "TrySkipNextAsync" : v == "prev" ? "TrySkipPreviousAsync" : null;
         if (method == null) return;
-        Type t;
-        object s = Session(out t);
-        if (s == null) return;
-        Rt.Wait(ref t, s, method);
+        bool ok = false;
+        try
+        {
+            Type t;
+            object s = Session(out t);
+            if (s != null)
+            {
+                object res = Rt.Wait(ref t, s, method);
+                ok = res is bool && (bool)res;
+            }
+        }
+        catch (Exception) { ok = false; }
+        if (!ok && (v == "next" || v == "prev"))
+        {
+            byte vk = v == "next" ? (byte)0xB0 : (byte)0xB1;
+            Native.keybd_event(vk, 0, 0, UIntPtr.Zero);
+            Native.keybd_event(vk, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+        }
         Thread.Sleep(150);                              // yeni durum hemen okunursa eskisi gelir
+    }
+
+    static string[] TargetProcs(string app)
+    {
+        string a = AppName(app).ToLowerInvariant(), raw = (app ?? "").ToLowerInvariant();
+        if (a.Contains("spotify") || raw.Contains("spotify")) return new[] { "spotify" };
+        if (a.Contains("chrome") || raw.Contains("chrome")) return new[] { "chrome" };
+        if (a.Contains("msedge") || a.Contains("edge") || raw.Contains("msedge")) return new[] { "msedge" };
+        if (a.Contains("brave") || raw.Contains("brave")) return new[] { "brave" };
+        if (a.Contains("firefox") || raw.Contains("firefox")) return new[] { "firefox" };
+        if (a.Contains("opera") || raw.Contains("opera")) return new[] { "opera" };
+        if (a.Contains("vivaldi") || raw.Contains("vivaldi")) return new[] { "vivaldi" };
+        if (a.Contains("youtube") || raw.Contains("youtube")) return new[] { "chrome", "msedge", "brave", "firefox", "opera", "vivaldi" };
+        return a == "" ? new string[0] : new[] { a };
+    }
+
+    void FocusMedia()
+    {
+        string app = lastMediaApp, title = lastMediaTitle;
+        if (string.IsNullOrEmpty(app) && string.IsNullOrEmpty(title)) return;
+        string[] procs = TargetProcs(app);
+        var pidNames = new Dictionary<uint, string>();
+        IntPtr bestTitle = IntPtr.Zero, bestProc = IntPtr.Zero;
+        bool bestTitleProc = false;
+        Native.EnumWindows(delegate(IntPtr h, IntPtr lParam)
+        {
+            if (!Native.IsWindowVisible(h) || Native.IsCloaked(h)) return true;
+            string wt = Native.TitleOf(h);
+            if (wt == "") return true;
+            uint pid;
+            Native.GetWindowThreadProcessId(h, out pid);
+            string pname;
+            if (!pidNames.TryGetValue(pid, out pname))
+            {
+                pname = "";
+                try { using (Process pr = Process.GetProcessById((int)pid)) pname = pr.ProcessName.ToLowerInvariant(); }
+                catch (Exception) { }
+                pidNames[pid] = pname;
+            }
+            bool procMatch = pname != "" && Array.IndexOf(procs, pname) >= 0;
+            if (!string.IsNullOrEmpty(title) && wt.IndexOf(title, StringComparison.OrdinalIgnoreCase) >= 0 && (procMatch || title.Length >= 5))
+            {
+                if (bestTitle == IntPtr.Zero || (procMatch && !bestTitleProc)) { bestTitle = h; bestTitleProc = procMatch; }
+            }
+            else if (bestProc == IntPtr.Zero && procMatch) bestProc = h;
+            return true;
+        }, IntPtr.Zero);
+        IntPtr target = bestTitle != IntPtr.Zero ? bestTitle : bestProc;
+        if (target != IntPtr.Zero)
+        {
+            if (Native.IsIconic(target)) Native.ShowWindow(target, Native.SW_RESTORE);
+            Native.SetForegroundWindow(target);
+        }
     }
 
     void Seek(int seconds)
@@ -280,11 +371,15 @@ sealed class IslandFeeds : IDisposable
         return kind == 1 ? "wifi" : kind == 3 ? "bt" : "";
     }
 
-    readonly Dictionary<string, object> control = Json.Obj("vol", null, "wifi", null, "bt", null, "bright", null);   // null: bu bilgisayarda yok ya da henüz okunmadı
+    readonly Dictionary<string, object> control = Json.Obj("vol", null, "wifi", null, "bt", null, "bright", null, "battery", null, "charging", false);   // null: bu bilgisayarda yok ya da henüz okunmadı
 
     // Hazır olan hemen gönderilir: radyo ve parlaklığın ilk okunuşu birkaç saniye sürebilir
     void Control()
     {
+        PowerStatus power = SystemInformation.PowerStatus;
+        bool hasBatt = (power.BatteryChargeStatus & BatteryChargeStatus.NoSystemBattery) == 0 && power.BatteryLifePercent <= 1;
+        control["battery"] = hasBatt ? (object)(int)Math.Round(power.BatteryLifePercent * 100) : null;
+        control["charging"] = power.PowerLineStatus == PowerLineStatus.Online;
         Try("ses", delegate { control["vol"] = audio.Master(); });
         Send("ctrl", control);
         Try("radyo", delegate

@@ -13,22 +13,22 @@
   - Takvim, sayaç ve hava yalnız sayfadadır; hava Open-Meteo'dan gelir. Şehir seçilmemişken Hava açılınca Windows'tan konum istenir (bir kez; olmazsa şehir sorulur),
     adı BigDataCloud'dan alınır; şehir ya da konum belli olana dek hiçbir yere bağlanılmaz. Şehir, sayaç, gizli bölümler ve sıraları localStorage'dadır
   - Hap: biten ya da çalışan sayaç, yoksa çalan müzik, yoksa hava, saat ve tarih
-  - Yan adalar: hapın sağında en çok iki yuvarlak (Claude, yaklaşan etkinlik, indirme, dosya, zayıf pil); haber verirken yazıyla genişler. Bölümü gizlenen çıkmaz.
+  - Yan adalar: hapın sağında en çok dört yuvarlak (Claude, Antigravity, müzik, yaklaşan etkinlik, indirme, dosya, zayıf pil); haber verirken yazıyla genişler. Bölümü gizlenen çıkmaz.
     Ses ve parlaklık değişince hap 2 sn göstergeye döner; kullanılan mikrofon turuncu, kamera yeşil noktadır. Dosyalar adaya bırakılır, raftan dışarı sürüklenir
   - Ada bir pencerenin başlık çubuğunu örtüyorsa yukarı çekilir, üst kenarda ince bir çizgi kalır; fare çizgide durunca iner, uzaklaşınca yine çekilir
   - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
       gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız çizgi görünüyor, pill: kapalı adanın, side: yan adaların genişliği), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, tuck {v} (saklanma ayarı), vol {v:0-100},
-                  lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
-                  Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
+                  monitor {v}, islandMonitor {v}, pin {v: 0|1}, lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
+                  Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, mediaFocus, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
                   radio {id: wifi|bt, v}, winSettings {v: focus|night}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
-                  Live.cs'e: drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
-      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,tuck,autostart,isolated,version,update {version,status,error,percent},sync},
+                  Live.cs'e: drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, agyLink {v}, agyCloud {v}, agyCloudCopy, agySeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
+      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,tuck,autostart,isolated,version,update {version,status,error,percent},sync,monitors [{id,w,h,primary}],monitor,islandMonitor},
               open {v}, area (boyu yeniden bildir), tuck {v: ada bir başlık çubuğunu örtüyor};
-              Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {wifi,bt,vol,bright} (null: yok), vol {master,apps [{id,name,vol,icon}]},
+              Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {wifi,bt,vol,bright,battery,charging} (null: yok), vol {master,apps [{id,name,vol,icon}]},
               sys {cpu,cores,ram,ramUsed,ramTotal,disks [{name,used: %,free,total: GB}],battery,charging,upMin}, clip {items},
               location {lat,lon} ya da {fail:true}
               Live.cs'ten: hud {k: vol|bright, v}, inUse {mic,cam: [uygulama]}, batt {items [{id,name,kind,pct,charging}]}, dl {items [{name,mb}]}, shelf {items [{id,name,kind: drop|dl|shot,thumb,dir}]},
-              fresh {id: az önce rafa eklenen}, dragEnd, claude {on,cloud: ''|wait|ok ya da kurulamadıysa signin|rules|net, error,items [{id,name,note,state: run|ask|done,seen,cloud,at}]}, ics {state: none|ok|bad, text}
+              fresh {id: az önce rafa eklenen}, dragEnd, claude / agy {on,cloud: ''|wait|ok ya da kurulamadıysa signin|rules|net, error,items [{id,name,note,state: run|ask|done,seen,cloud,at}]}, ics {state: none|ok|bad, text}
   - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive, Aura, çarktaki düğmeler ve Windows'tan gelen bölümler yalnız görünür
   - ?lang=tr|en dili, ?theme=<id> önizlemenin açılış temasını seçer
 -->
@@ -54,6 +54,11 @@
   #edge::before { content: ""; position: absolute; inset: 0 1px 2px; border-radius: 0 0 4px 4px; background: rgba(128, 135, 132, .85); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .35); opacity: 0; transition: opacity .2s; }
   #edge.on::before { opacity: 1; transition-delay: .15s; }
   #edge.hot::before { background: var(--accent); }
+  #edge.on.mini { width: auto; max-width: 220px; height: 20px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 0 0 10px 10px; background: rgba(38, 42, 41, .92); box-shadow: 0 0 0 .5px rgba(255, 255, 255, .14), 0 2px 8px rgba(0, 0, 0, .35); font-size: 10.5px; font-weight: 600; color: #d8dedc; }
+  #edge.mini::before { display: none; }
+  #edge.mini .mt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #edge.mini .eq { height: 9px; gap: 1.5px; flex: none; }
+  #edge.mini .eq i { width: 2px; }
   #isle:not(.open):hover { scale: 1.05; }
   #isle:not(.open):active { scale: .98; }
   #isle.open {
@@ -63,15 +68,20 @@
 
   /* Şekil önce değişir, içerik ardından belirir; kapanırken içerik önce söner */
   #pill { position: absolute; inset: 0 auto auto 50%; translate: -50% 0; height: 34px; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap; border-radius: 17px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; transition: opacity .16s .16s; }
+  #pill:has(.art) { padding-left: 5px; }
   #pill:focus-visible { outline-offset: -2px; }
   #pill svg { width: 16px; height: 16px; flex: none; }
-  #pill .art { width: 24px; height: 24px; margin-left: -9px; border-radius: 50%; background: #26302d center / cover; }
+  #pill .art { width: 24px; height: 24px; flex: none; border-radius: 50%; background: #26302d center / cover; }
+  #pill .eq { flex: none; }
   #pill .ttl { display: flex; gap: 8px; max-width: 280px; }   /* kapak ve çubuklarla birlikte hap 380 px'i aşmaz */
   #pill .ttl span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #pill .ttl .dim { flex: none; max-width: 125px; }
   #pill .dim { color: #a3aba8; font-weight: 500; }
   #pill .hot { color: var(--accent); }
   #pill .sep { width: 1px; height: 14px; background: rgba(255, 255, 255, .2); }
+  #pill .bpill { display: inline-flex; align-items: center; gap: 4px; color: #a3aba8; font-weight: 500; }
+  #pill .bpill svg { width: 15px; height: 15px; }
+  #pill .bpill.low { color: #ff9b5e; }
   .open #pill { opacity: 0; transition: opacity .08s; }
   #panel { position: absolute; top: 0; left: 50%; width: 640px; translate: -50% 0; opacity: 0; transition: opacity .12s; }
   .open #panel { opacity: 1; transition: opacity .22s .1s; }
@@ -118,9 +128,17 @@
   .tag { flex: none; padding: 4px 10px; border-radius: 9px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); }
 
   #head { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px 0 22px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
+  #head.labels { height: 66px; gap: 0; padding: 0 12px; }
   #ttl { width: 84px; flex: none; margin: 0; font-size: 15.5px; font-weight: 600; }
+  #head.labels #ttl { display: none; }
   #nav { flex: 1; display: flex; justify-content: flex-end; gap: 5px; }
   #nav button { width: 35px; height: 35px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #a9b1ae; transition: color .15s, background-color .2s, translate .22s, scale .2s; }
+  #nav .lbl { display: none; }
+  #nav.labels { justify-content: center; gap: 2px; }
+  #nav.labels button { flex: 1 1 0; width: 0; min-width: 0; height: 48px; padding: 4px 2px 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  #nav.labels button svg { width: 17px; height: 17px; }
+  #nav.labels .lbl { display: block; font-size: 8.5px; line-height: 1.05; color: #8d9693; text-align: center; white-space: normal; word-break: keep-all; }
+  #nav.labels button[aria-current="true"] .lbl { color: #06110e; font-weight: 600; }
   #nav button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
   #nav button[aria-current="true"], #nav button[aria-current="true"]:hover { background: var(--accent); color: #06110e; }
   #nav button[hidden] { display: none; }
@@ -132,6 +150,11 @@
   @keyframes wobble { from { rotate: -2.6deg; } to { rotate: 2.6deg; } }
   .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .line.i { width: 20px; height: 20px; flex: none; display: block; }
+
+  #monBar { display: flex; align-items: center; gap: 8px; padding: 12px 20px 0; }
+  #monBar[hidden] { display: none; }
+  #monBar .mlbl { font-size: 12px; font-weight: 600; color: #9aa3a0; flex: none; }
+  #monBar .chips { padding: 0; }
 
   /* Temalar bölümünün sekmeleri: ad ve yanında açma düğmesi */
   #tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px 20px 0; }
@@ -182,6 +205,9 @@
   .cov svg { width: 54px !important; height: 54px !important; }
   .src { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
   .mus h2 { font-size: 24px; line-height: 1.2; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mtitle { display: block; max-width: 100%; text-align: left; transition: color .15s; }
+  .mtitle:hover { color: var(--accent); }
+  .mtitle:hover h2 { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
   .mus p { margin: 2px 0 10px; font-size: 14.5px; color: #a3aba8; }
   .time { display: flex; justify-content: space-between; font-size: 12px; color: #a3aba8; }
   .ctl { display: flex; align-items: center; gap: 11px; margin-top: 8px; }
@@ -205,14 +231,36 @@
   .sl img { display: block; width: 24px; height: 24px; }
 
   .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
-  .cal span { padding: 6px 0; border-radius: 9px; }
-  .cal .h { font-size: 12px; color: #a3aba8; }
-  .cal .o { opacity: .3; }
-  .cal .t { background: var(--accent); color: #06110e; font-weight: 700; }
+  .cal .h { padding: 6px 0; font-size: 12px; color: #a3aba8; }
+  .cal .day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 32px; padding: 3px 0; border-radius: 9px; font-size: 13px; transition: background-color .15s; }
+  .cal .day:hover { background: rgba(255, 255, 255, .1); }
+  .cal .day.o { opacity: .3; }
+  .cal .day.t { background: var(--accent); color: #06110e; font-weight: 700; }
+  .cal .day.sel:not(.t) { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1.5px var(--accent); color: #fff; font-weight: 600; }
+  .cal .day.t.sel { box-shadow: 0 0 0 2px #080b0a, 0 0 0 3.5px #fff; }
+  .cdots { display: flex; gap: 2px; height: 4px; align-items: center; justify-content: center; }
+  .cdots i { width: 4px; height: 4px; border-radius: 50%; }
+  .cal .day.t .cdots i { box-shadow: 0 0 0 .5px rgba(6, 17, 14, .5); }
+  .cdot { display: inline-block; width: 7px; height: 7px; flex: none; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .cal-rows > div { border-top: 1px solid rgba(255, 255, 255, .12); }
+  .cal-rows > div:first-child { border-top: 0; }
   .round { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: rgba(255, 255, 255, .1); }
   .round:hover { background: rgba(255, 255, 255, .2); }
   .round svg { width: 15px !important; height: 15px !important; }
   .big1 { font-size: 54px; line-height: 1; font-weight: 600; letter-spacing: -.03em; }
+  .pinbtn { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 9px; background: rgba(255, 255, 255, .1); color: #a9b1ae; transition: background-color .2s, color .2s; }
+  .pinbtn:hover { background: rgba(255, 255, 255, .18); color: #fff; }
+  .pinbtn.on { background: var(--accent); color: #06110e; }
+  .pinbtn svg { width: 15px !important; height: 15px !important; }
+  .aigrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .aicard { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .aicard .aihd { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .aicard .aihd svg { width: 18px !important; height: 18px !important; }
+  .aicard .adot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; margin-left: auto; }
+  .aicard .none { padding: 14px 4px; }
+  .aicard .none small { margin: 6px auto 12px; }
+  .aicard .aiact { display: flex; flex-wrap: wrap; gap: 8px; }
+  .aicard .aiact.mid { justify-content: center; }
 
   .ring { width: 172px; height: 172px; margin: auto; display: grid; place-items: center; border-radius: 50%; font-size: 36px; font-weight: 700; background: radial-gradient(closest-side, #0b0f0e 88%, transparent 89%), conic-gradient(var(--accent) var(--v), rgba(255, 255, 255, .13) 0); }
   .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -253,6 +301,7 @@
   .dim #grid { opacity: .35; transition: opacity .15s; }
 
   #scroll { max-height: 348px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }   /* alttan yarım görünen sıra kaydırılabildiğini gösterir */
+  #panel.full #scroll { max-height: calc(100vh - 74px); }
   #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 10px; padding: 14px 20px 18px; }
   .card { text-align: left; border-radius: 10px; min-width: 0; animation: pop .28s both cubic-bezier(.3, .9, .35, 1); }
   @keyframes pop { from { opacity: 0; scale: .94; } }
@@ -319,6 +368,7 @@
   <section id="panel" role="dialog" aria-label="Islands" inert>
     <header id="head"><h1 id="ttl"></h1><nav id="nav"></nav></header>
     <div id="scroll">
+      <div id="monBar" hidden></div>
       <nav id="tabs" hidden>
         <div><button type="button" data-tab="interactive"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gHa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cfe4ff"/></linearGradient></defs><g fill="none" stroke="#4fb8ff" stroke-width="1.7" stroke-linecap="round"><path d="M5.6 11.6a5.2 5.2 0 1 1 8.800-3.200"/><path d="M3 13.800A8.700 8.700 0 1 1 17.900 8" opacity=".45"/></g><path d="M8.700 7.900 20.300 13l-5 1.700-2.200 4.900z" fill="url(#gHa)" stroke="#2f6fb5" stroke-width=".9" stroke-linejoin="round"/></svg><span></span></button><button type="button" class="pw" role="switch" data-pw="interactive"><i></i></button></div>
         <div><button type="button" data-tab="pixel"><svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path fill="#33447f" d="M3 3h18v18H3z"/><path fill="#ffd34d" d="M14 5h4v1h1v4h-1v1h-4v-1h-1V6h1z"/><path fill="#8fa6e8" d="M8 9h2v2h2v2h2v2h2v3H3v-5h1v-2h2z"/><path fill="#fff" d="M8 9h2v2h1v1H7v-1h1z"/><path fill="#46c46b" d="M3 16h4v-1h5v1h5v-1h4v6H3z"/><path fill="#2b8f4a" d="M3 19h6v-1h5v1h7v2H3z"/></svg><span></span></button><button type="button" class="pw" role="switch" data-pw="pixel"><i></i></button></div>
@@ -362,7 +412,7 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
 const host = window.chrome?.webview, send = (t, o) => host?.postMessage(JSON.stringify({ t, ...o }));
 // Durum: programda ana programdan gelir, tarayıcıda yalnız burada yaşar
-const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {} };
+const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {}, monitors: [], monitor: '', islandMonitor: '' };
 let themes, ui, al, names, pets, effects, theme, areaTimer, sent = 0, sentW = 0, tab, sec, cfg = false, notes = '';
 
 const nameOf = t => names[t.id]?.name || t.name;
@@ -370,6 +420,15 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt() +
 const t = (k, o = {}) => ui[k].replace(/\{(\w+)\}/g, (_, x) => o[x]);
 const json = f => fetch(f).then(r => r.json());
 const isPixel = th => th.cat === 'cozy';
+const monName = (m, i) => t('monNum', { n: i + 1 });
+const monActive = (val, id, primary) => val === '*' ? id === '*' : val ? val === id : !!primary;
+const monChips = (val, attr) => S.monitors.map((m, i) => `<button type="button" class="chip" data-${attr}="${esc(m.id)}" aria-pressed="${monActive(val, m.id, m.primary)}" title="${esc(`${m.w}×${m.h}` + (m.primary ? ' · ' + t('monitorPrimary') : ''))}">${esc(monName(m, i))}</button>`).join('')
+  + `<button type="button" class="chip" data-${attr}="*" aria-pressed="${monActive(val, '*', false)}">${esc(t('catAll'))}</button>`;
+function renderMonBar() {
+  const show = sec === 'theme' && S.monitors.length > 1;
+  $('monBar').hidden = !show;
+  if (show) $('monBar').innerHTML = `<span class="mlbl">${esc(t('themeMonitor'))}</span><div class="chips">${monChips(S.monitor, 'mon')}</div>`;
+}
 
 // Hap tema adına, menü içeriğine göre boyutlanır
 function size() {
@@ -387,11 +446,20 @@ function size() {
 
 /* ---------- Saklanma: covered ana programdan gelir, peek (indi) fareden, biten sayaçtan ya da kapanan menüden ---------- */
 let covered = false, peek = false, over = false, peekTimer;
+function drawEdge() {
+  const up = $('isle').classList.contains('up'), mini = up && tuckMini && !!D.media.title && !!D.media.playing;
+  const edge = $('edge'), was = edge.classList.contains('mini');
+  edge.classList.toggle('mini', mini);
+  const html = mini ? `<span class="mt">${esc(D.media.title)}</span>${bars(4)}` : '';
+  if (edge.innerHTML !== html) edge.innerHTML = html;
+  return was !== mini || mini;
+}
 function settle() {
   const open = $('isle').classList.contains('open'), up = covered && !peek && !open;
   $('isle').classList.toggle('up', up);
   $('edge').classList.toggle('on', up);
-  $('edge').classList.toggle('hot', TM.done || claudeIs('ask'));
+  $('edge').classList.toggle('hot', TM.done || claudeIs('ask') || agyIs('ask'));
+  drawEdge();
   $('pill').inert = $('buds').inert = up || open;
   size();
 }
@@ -412,7 +480,9 @@ $('edge').addEventListener('click', () => { if (covered) setPeek(true, 0); });
 const card = (id, name, thumb, pet) => `<button type="button" class="card${pet ? ' pet' : ''}" data-id="${id}" title="${esc(name)}"><span class="thumb"${thumb ? ` style="background:${esc(thumb)}"` : ''}></span><span class="name">${esc(name)}</span></button>`;
 const sw = (id, on, off) => `<button type="button" class="sw" role="switch" id="${id}" aria-checked="${!!on}" aria-labelledby="${id}L"${off ? ' disabled' : ''}></button>`;
 function render() {
+  $('panel').classList.toggle('full', cfg);
   $('tabs').hidden = $('grid').hidden = sec !== 'theme'; $('cfg').hidden = !cfg; $('mod').hidden = cfg || sec === 'theme';
+  renderMonBar();
   if (cfg) renderCfg();
   else if (sec !== 'theme') return renderMod(true);
   else if (tab === 'alive') {
@@ -432,9 +502,10 @@ function mark() {
   document.querySelectorAll('[data-pw]').forEach(b => b.setAttribute('aria-checked', isOn(b.dataset.pw)));
 }
 function go(next) {                                   // bölüm: M'deki bir anahtar
+  if (next !== 'clip' && next !== 'files') setPin(false);
   sec = next; cfg = sec === 'gear'; closePops();
   wxEdit = calEdit = false;
-  if (sec === 'claude' && host) send('claudeSeen');
+  if (sec === 'ai' && host) { send('claudeSeen'); send('agySeen'); }
   if (sec === 'weather' && !wx && host && !localStorage.getItem('noLocate')) act.locate();
   if (!cfg) notes = '';
   localStorage.setItem('sec', sec);
@@ -550,7 +621,11 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   snow:'M7 14.5a4.3 4.3 0 0 1-.3-8.5A6 6 0 0 1 18 7.6a3.5 3.5 0 0 1-.5 6.9M8.5 18.5v.1M12 17.5v.1M15.5 18.5v.1M10.2 21v.1M13.8 21v.1',
   storm:'M7 14.5a4.3 4.3 0 0 1-.3-8.5A6 6 0 0 1 18 7.6a3.5 3.5 0 0 1-.5 6.9M13 12l-3 4.5h4L11 21',
   fog:'M7 12.5a4 4 0 0 1-.2-7.9A5.5 5.5 0 0 1 17 6.5a3 3 0 0 1 .5 6M4 16h16M6.5 19.5h11',
+  ai:'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2zM18.5 3.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
   claude:'M12 12L13.4 4.1M12 12L18.2 5.2M12 12L19.7 10.0M12 12L20.8 14.8M12 12L17.1 18.2M12 12L13.1 21.1M12 12L8.5 19.2M12 12L4.1 16.8M12 12L4.0 11.8M12 12L4.4 6.8M12 12L8.9 4.6',
+  agy:'M5 19.5L12 4.5l7 15M8 14h8',
+  pin:'M12 17v5M9 10.8V6a1 1 0 0 0-1-1H7.5V3.5h9V5H16a1 1 0 0 0-1 1v4.8l2 2.2v1.5H7V13z',
+  batt:'M3 8.5A1.5 1.5 0 0 1 4.5 7h12A1.5 1.5 0 0 1 18 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 3 15.5zM20.5 10.5v3',
   files:'M4 13.5l2.300-7.200A1.800 1.800 0 0 1 8 5h8a1.800 1.800 0 0 1 1.700 1.300L20 13.500V18a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18zM4 13.500h4.500l1.200 2.500h4.600l1.200-2.500H20',
   file:'M6.500 3H14l4 4v14H6.500zM13.500 3v4.500H18',
   folder:'M3.500 18V6.500A1.500 1.500 0 0 1 5 5h4.500l2 2.500H19A1.500 1.500 0 0 1 20.500 9v9a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 18z',
@@ -569,9 +644,11 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   right:'M9 5l7 7-7 7'};
 const wi = k => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><use href="#w-${k}"/></svg>`;   // renkli hava simgesi
 const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, ics: { state: 'none' } };   // ana programdan gelen son iletiler
+const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, agy: { items: [] }, ics: { state: 'none' } };   // ana programdan gelen son iletiler
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-let hide = stored('hide', []), calOff = 0, wx = stored('wx', null), wxEdit = false, wxNote = '', locating = false, copied = -1, cloudCopied = false, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
+const migrate = list => [...new Set(list.map(k => k === 'claude' ? 'ai' : k))];
+let hide = migrate(stored('hide', [])), navLabels = stored('navLabels', false), tuckMini = stored('tuckMini', false), pinned = false;
+let calOff = 0, calDay = '', calEvents = [], wx = stored('wx', null), wxEdit = false, wxNote = '', locating = false, copied = -1, cloudCopied = false, agyCloudCopied = false, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
 const TM = Object.assign({ total: 1500, left: 1500, end: 0, run: false, done: false }, stored('timer', {}));   // end: bitiş anı (ms); program kapanıp açılsa da sürer
 const open_ = () => $('isle').classList.contains('open');
 const date = (o, d = new Date()) => d.toLocaleDateString(lang, o), clock = () => new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
@@ -582,6 +659,8 @@ const bars = n => `<span class="eq" aria-hidden="true">${'<i></i>'.repeat(n)}</s
 const bgOf = uri => uri ? ` style="background-image:url(${uri})"` : '';
 const none = (title, note = '') => `<div class="none"><b>${esc(title)}</b><small>${esc(note)}</small></div>`;
 const btnA = (a, label, hot = '') => `<button type="button" class="btn ${hot}" data-a="${a}">${esc(label)}</button>`;
+const pinBtn = () => `<button type="button" class="pinbtn${pinned ? ' on' : ''}" data-a="pin" aria-pressed="${pinned}" title="${esc(t(pinned ? 'unpin' : 'pin'))}" aria-label="${esc(t(pinned ? 'unpin' : 'pin'))}">${ic('pin')}</button>`;
+function setPin(on) { if (pinned === on) return; pinned = on; send('pin', { v: +pinned }); }
 
 // Windows konumu arada bir bildirir; araları burada saatle doldurulur
 function songPos() {
@@ -596,7 +675,7 @@ const M = {
     if (!m.title) return none(t('musicNone'), t('musicNoneNote'));
     const whose = t('ctrlVolume') + ': ' + (m.volId ? m.app : t('volMaster'));
     const volume = m.vol == null ? '' : `<div class="v" title="${esc(whose)}">${ic('vol')}${slider(m.volId ? 'app:' + m.volId : 'master', m.vol, whose)}<span class="num">${t('pct', { n: m.vol })}</span></div>`;
-    return `<div class="mus"><div class="cov"${bgOf(m.cover)}>${m.cover ? '' : ic('music')}</div><div><div class="src"><span class="ell">${esc(m.app)}</span>${bars(5)}</div><h2>${esc(m.title)}</h2><p class="ell">${esc(m.artist)}</p>`
+    return `<div class="mus"><div class="cov"${bgOf(m.cover)}>${m.cover ? '' : ic('music')}</div><div><div class="src"><span class="ell">${esc(m.app)}</span>${bars(5)}</div><button type="button" class="mtitle" data-a="mediaFocus" title="${esc(t('musicOpen'))}"><h2>${esc(m.title)}</h2></button><p class="ell">${esc(m.artist)}</p>`
       + (m.dur > 0 ? slider('seek', songPos() / m.dur * 100, t('musicSeek')) + `<div class="time num" id="songTime">${songTime()}</div>` : '')
       + `<div class="ctl">${b('prev', t('musicPrev'), solid('M6 5h2.2v14H6zM19 5v14L9 12z'))}${b('play', m.playing ? t('musicPause') : t('musicPlay'), solid(m.playing ? 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z' : 'M7 4.5v15l13-7.5z'), 'big')}${b('next', t('musicNext'), solid('M15.8 5H18v14h-2.2zM5 5v14l10-7z'))}${volume}</div></div></div>`;
   }],
@@ -605,7 +684,9 @@ const M = {
     const tile = (a, icon, name, note, on) => `<button type="button" class="c tile" data-a="${a}"${on == null ? '' : ` aria-pressed="${on}"`}><span class="ic">${ic(icon)}</span><span class="sp"><b>${esc(name)}</b><small>${esc(note)}</small></span></button>`;
     const radio = (k, name) => c[k] == null ? '' : tile('radio:' + k, k, name, c[k] ? t('appOn') : t('appOff'), c[k]);
     const sl = (c.vol == null ? '' : line(ic('vol'), t('ctrlVolume'), 'master', c.vol)) + (c.bright == null ? '' : line(ic('sun'), t('ctrlBright'), 'bright', c.bright));
-    return `<div class="g two">${radio('wifi', 'Wi-Fi')}${radio('bt', 'Bluetooth')}${tile('win:focus', 'bell', t('ctrlFocus'), t('ctrlOpen'))}${tile('win:night', 'moon', t('ctrlNight'), t('ctrlOpen'))}</div>` + (sl && `<div class="c g" style="margin-top:10px">${sl}</div>`);
+    const pcBatt = D.batt.items.find(d => d.kind === 'pc'), bPct = pcBatt ? pcBatt.pct : c.battery, bChg = pcBatt ? pcBatt.charging : c.charging;
+    const battCard = bPct == null ? '' : `<div class="c" style="margin-top:10px"><div class="r"><span class="ic">${ic(bChg ? 'bolt' : 'batt')}</span><span class="sp"><b>${esc(t('sysBattery'))}</b><small>${esc(bChg ? t('sysCharging') : t('sysOnBattery'))}</small></span><b class="num" style="font-size:19px">${t('pct', { n: bPct })}</b></div><div class="meter" style="--v:${Math.max(0, bPct)}%${bPct <= 20 && !bChg ? ';--accent:#ff9b5e' : ''}"></div></div>`;
+    return `<div class="g two">${radio('wifi', 'Wi-Fi')}${radio('bt', 'Bluetooth')}${tile('win:focus', 'bell', t('ctrlFocus'), t('ctrlOpen'))}${tile('win:night', 'moon', t('ctrlNight'), t('ctrlOpen'))}</div>` + (sl && `<div class="c g" style="margin-top:10px">${sl}</div>`) + battCard;
   }],
   vol: [() => t('sideSound'), () => `<div class="c g">${D.vol ? line(ic('vol'), t('volMaster'), 'master', D.vol.master) : ''}${line(ic('theme'), t('volTheme'), 'vol', S.vol)}</div>`
     + (D.vol ? `<h3 style="margin-top:16px">${esc(t('volApps'))}</h3>` + (D.vol.apps.length ? `<div class="c g">${D.vol.apps.map(a => line(a.icon ? `<img src="${a.icon}" alt="">` : ic('vol'), a.name, 'app:' + a.id, a.vol)).join('')}</div>` : `<small style="margin:0 2px">${esc(t('volNone'))}</small>`) : '')],
@@ -613,10 +694,15 @@ const M = {
     const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + calOff, 1), start = lang === 'tr' ? 1 : 0, lead = (first.getDay() - start + 7) % 7;
     const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), cell = i => new Date(first.getFullYear(), first.getMonth(), i - lead + 1);
     const nav = (a, k, icon) => `<button type="button" class="round" data-a="${a}" title="${esc(k)}" aria-label="${esc(k)}">${ic(icon)}</button>`;
-    return `<div class="g two" style="grid-template-columns:1fr 1.7fr;gap:26px"><div style="align-self:center"><small style="font-size:15px">${esc(date({ weekday: 'long' }))}</small><div class="big1 num">${now.getDate()}</div><b style="font-size:16px;margin-top:6px">${esc(date({ month: 'long', year: 'numeric' }))}</b>${calOff ? `<div style="margin-top:14px">${btnA('cal:0', t('calToday'))}</div>` : ''}${agenda()}</div>`
+    return `<div class="g two" style="grid-template-columns:minmax(0,1.15fr) 252px;gap:20px"><div style="min-width:0;align-self:start"><small style="font-size:15px">${esc(date({ weekday: 'long' }))}</small><div class="big1 num">${now.getDate()}</div><b style="font-size:16px;margin-top:6px">${esc(date({ month: 'long', year: 'numeric' }))}</b>${calOff ? `<div style="margin-top:12px">${btnA('cal:0', t('calToday'))}</div>` : ''}${agenda()}</div>`
       + `<div><div class="r" style="margin-bottom:8px"><b class="sp">${esc(date({ month: 'long', year: 'numeric' }, first))}</b>${nav('cal:-1', t('calPrev'), 'left')}${nav('cal:1', t('calNext'), 'right')}</div><div class="cal num">`
       + Array.from({ length: 7 }, (_, i) => `<span class="h">${esc(date({ weekday: 'short' }, new Date(2024, 0, 7 + start + i)))}</span>`).join('')
-      + Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => { const d = cell(i); return `<span class="${d.getMonth() !== first.getMonth() ? 'o' : d.toDateString() === now.toDateString() ? 't' : ''}">${d.getDate()}</span>`; }).join('') + '</div></div></div>' + calForm();
+      + Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => {
+        const d = cell(i), k = dayKey(d), evs = eventsOn(k);
+        const cls = [d.getMonth() !== first.getMonth() && 'o', d.toDateString() === now.toDateString() && 't', k === calDay && 'sel'].filter(Boolean).join(' ');
+        const dots = evs.length ? `<span class="cdots">${evs.slice(0, 3).map(ev => `<i style="background:${evColor(ev)}"></i>`).join('')}</span>` : '';
+        return `<button type="button" class="day${cls ? ' ' + cls : ''}" data-a="calDay:${k}"><span>${d.getDate()}</span>${dots}</button>`;
+      }).join('') + '</div></div></div>' + calForm();
   }],
   time: [() => t('secTime'), () => `<div class="g two" style="align-items:center"><div class="ring num" id="ring" style="--v:${TM.left / TM.total * 100}%">${mmss(TM.left)}</div><div><b style="font-size:20px">${esc(t('timeFocus'))}</b><small>${esc(t('timeNote'))}</small>`
     + `<div class="r" style="margin:16px 0 14px">${btnA('run', TM.run ? t('musicPause') : t('timeStart'), 'hot')}${btnA('reset', t('timeReset'))}</div><div class="seg">${[5, 10, 25, 50].map(n => btnA('min:' + n, t('timeMin', { n }), TM.total === n * 60 ? 'on' : '')).join('')}</div></div></div>`],
@@ -627,29 +713,40 @@ const M = {
     return head + `<div class="r">${wi(w.icon).replace('class', 'style="width:62px;height:62px" class')}<div class="big1 num">${w.temp}°</div><div><b>${esc(wxText(w.icon))}</b><small>${esc(t('wxRange', w))}</small></div></div>`
       + `<div class="c hr num" style="margin-top:18px">${wx.hours.map((h, i) => `<div><small>${i ? h.at : esc(t('wxNow'))}</small>${wi(h.icon)}<b>${h.temp}°</b></div>`).join('')}</div><small style="margin:9px 2px 0">Open-Meteo</small>`;
   }],
-  clip: [() => t('secClip'), () => !D.clip?.items.length ? none(t('clipNone')) : `<div class="r" style="margin-bottom:10px"><small class="sp" role="status">${esc(copied >= 0 ? t('clipDone') : t('clipNote'))}</small>${btnA('clipClear', t('clipClear'))}</div><div class="pin">${D.clip.items.map((x, i) => `<button type="button" class="c" data-a="clip:${i}"><span>${esc(x.trim().slice(0, 300))}</span></button>`).join('')}</div>`],
+  clip: [() => t('secClip'), () => !D.clip?.items.length
+    ? `<div class="r" style="margin-bottom:10px"><span class="sp"></span>${pinBtn()}</div>${none(t('clipNone'))}`
+    : `<div class="r" style="margin-bottom:10px"><small class="sp" role="status">${esc(copied >= 0 ? t('clipDone') : t('clipNote'))}</small>${btnA('clipClear', t('clipClear'))}${pinBtn()}</div><div class="pin">${D.clip.items.map((x, i) => `<button type="button" class="c" data-a="clip:${i}"><span>${esc(x.trim().slice(0, 300))}</span></button>`).join('')}</div>`],
   files: [() => t('secFiles'), () => {
     const list = D.shelf.items, go = D.dl.items.map(d => `<div><span style="color:var(--accent)">${ic('down')}</span><span class="sp"><b class="ell">${esc(d.name || t('dlNow'))}</b></span><small class="num">${esc(t('dlSize', { n: d.mb.toLocaleString(lang) }))}</small></div>`).join('');
-    if (!list.length && !go) return none(t('filesNone'), t('filesNote'));
+    if (!list.length && !go) return `<div class="r" style="margin-bottom:10px"><span class="sp"></span>${pinBtn()}</div>${none(t('filesNone'), t('filesNote'))}`;
     const tool = (a, k, icon) => `<button type="button" data-a="${a}" title="${esc(k)}" aria-label="${esc(k)}">${ic(icon)}</button>`;
-    return (go && `<div class="c rows" style="margin-bottom:12px">${go}</div>`) + (list.length ? `<div class="r" style="margin-bottom:10px"><small class="sp">${esc(t('filesNote'))}</small>${btnA('shelfClear', t('clipClear'))}</div><div class="files">` + list.map(f =>
+    return `<div class="r" style="margin-bottom:10px"><small class="sp">${esc(list.length ? t('filesNote') : '')}</small>${list.length ? btnA('shelfClear', t('clipClear')) : ''}${pinBtn()}</div>`
+      + (go && `<div class="c rows" style="margin-bottom:12px">${go}</div>`) + (list.length ? `<div class="files">` + list.map(f =>
       `<div class="file"><button type="button" data-a="shelfOpen:${f.id}" data-file="${f.id}" title="${esc(f.name)}"><span class="pic">${f.thumb ? `<img src="${f.thumb}" alt=""${f.thumb.startsWith('data:image/png') ? ' class="small"' : ''}>` : ic(f.dir ? 'folder' : 'file')}</span><b class="ell">${esc(f.name)}</b></button><span class="do">${tool('shelfShow:' + f.id, t('filesShow'), 'folder')}${tool('shelfDel:' + f.id, t('filesDel'), 'x')}</span></div>`).join('') + '</div>' : '');
   }],
-  claude: [() => 'Claude', () => {
-    const c = { ...D.claude }, why = { signin: t('clCloudSignin'), rules: t('clCloudRules'), net: t('clCloudNet') }[c.cloud];
-    if (why) c.cloud = '';
-    const err = (why ? `<small role="status" style="margin:0 2px 10px;color:#ffb27a">${esc(why)}</small>` : '') + (c.error ? `<small role="status" style="margin:0 2px 10px;color:#ffb27a">${esc(t(c.error === 'port' ? 'clPort' : 'clSettings'))}</small>` : '');
-    const wait = c.cloud === 'wait' ? `<div class="c" style="margin-top:12px"><b>${esc(t('clCloudWait'))}</b><small style="margin:5px 0 12px">${esc(t('clCloudHow'))}</small><div class="r">${btnA('cloudCopy', t(cloudCopied ? 'clipDone' : 'clCloudCopy'), 'hot')}${btnA('claudeCloud:0', t('clCloudOff'))}</div></div>` : '';
-    if (!c.on && !c.cloud) return err + `<div class="none"><b>${esc(t('clOff'))}</b><small style="margin:6px auto 14px;max-width:430px">${esc(t('clOffNote'))}</small><div class="r" style="justify-content:center">${btnA('claudeLink:1', t('clLink'), 'hot')}${btnA('claudeCloud:1', t('clCloud'))}</div></div>`;
-    const row = s => { const [k, color] = { run: ['clRun', '#f0a183'], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state]; return `<div><span class="sp"><b class="ell">${esc(s.name || 'Claude')}</b><small class="ell">${esc([s.cloud && t('clCloudTag'), s.state === 'done' && ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(k))}</span></div>`; };
-    return err + (c.items.length ? `<div class="c rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t('clNoneNote'))) + wait + `<div class="r" style="margin-top:12px"><span class="sp"></span>${c.on ? btnA('claudeLink:0', t('clLocalOff')) : btnA('claudeLink:1', t('clLocalOn'))}${c.cloud === '' ? btnA('claudeCloud:1', t('clCloud')) : c.cloud === 'ok' ? btnA('cloudCopy', t(cloudCopied ? 'clipDone' : 'clCloudCopy')) + btnA('claudeCloud:0', t('clCloudOff')) : ''}</div>`;
+  ai: [() => t('secAi'), () => {
+    const panel = agy => {
+      const k = agy ? 'agy' : 'claude', c = { ...D[k] }, why = { signin: t('clCloudSignin'), rules: t('clCloudRules'), net: t('clCloudNet') }[c.cloud];
+      if (why) c.cloud = '';
+      const brand = agy ? '#4fb8ff' : '#e58a64', name = agy ? 'Antigravity' : 'Claude';
+      const dot = c.items.some(x => x.state === 'ask') ? '<i class="adot" style="--c:#ffc94d"></i>' : c.items.some(x => x.state === 'run') ? `<i class="adot" style="--c:${brand}"></i>` : '';
+      const head = `<div class="aihd"><span style="color:${brand}">${ic(k)}</span><span>${name}</span>${dot}</div>`;
+      const linkAct = agy ? 'agyLink' : 'claudeLink', cloudAct = agy ? 'agyCloud' : 'claudeCloud', copyAct = agy ? 'agyCloudCopy' : 'cloudCopy', isCopied = agy ? agyCloudCopied : cloudCopied;
+      const err = (why ? `<small role="status" style="color:#ffb27a">${esc(why)}</small>` : '') + (c.error ? `<small role="status" style="color:#ffb27a">${esc(t(c.error === 'port' ? (agy ? 'agyPort' : 'clPort') : (agy ? 'agySettings' : 'clSettings')))}</small>` : '');
+      const wait = c.cloud === 'wait' ? `<div><b>${esc(t('clCloudWait'))}</b><small style="margin:4px 0 10px">${esc(t(agy ? 'agyCloudHow' : 'clCloudHow'))}</small><div class="aiact">${btnA(copyAct, t(isCopied ? 'clipDone' : 'clCloudCopy'), 'hot')}${btnA(cloudAct + ':0', t('clCloudOff'))}</div></div>` : '';
+      if (!c.on && !c.cloud) return `<div class="c aicard">${head}${err}<div class="none"><b>${esc(t(agy ? 'agyOff' : 'clOff'))}</b><small>${esc(t(agy ? 'agyOffNote' : 'clOffNote'))}</small><div class="aiact mid">${btnA(linkAct + ':1', t('clLink'), 'hot')}${btnA(cloudAct + ':1', t('clCloud'))}</div></div></div>`;
+      const runCol = agy ? '#4fb8ff' : '#f0a183';
+      const row = s => { const [rk, color] = { run: ['clRun', runCol], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state]; return `<div><span class="sp"><b class="ell">${esc(s.name || name)}</b><small class="ell">${esc([s.cloud && t('clCloudTag'), s.state === 'done' && ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(rk))}</span></div>`; };
+      return `<div class="c aicard">${head}${err}${c.items.length ? `<div class="rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t(agy ? 'agyNoneNote' : 'clNoneNote'))}${wait}<div class="aiact">${c.on ? btnA(linkAct + ':0', t('clLocalOff')) : btnA(linkAct + ':1', t('clLocalOn'))}${c.cloud === '' ? btnA(cloudAct + ':1', t('clCloud')) : c.cloud === 'ok' ? btnA(copyAct, t(isCopied ? 'clipDone' : 'clCloudCopy')) + btnA(cloudAct + ':0', t('clCloudOff')) : ''}</div></div>`;
+    };
+    return `<div class="aigrid">${panel(false)}${panel(true)}</div>`;
   }],
   sys: [() => t('secSys'), () => {
     const s = D.sys, box = (name, v, note) => `<div class="c"><div class="r"><b class="sp">${esc(name)}</b><b class="num" style="font-size:21px">${v < 0 ? '…' : t('pct', { n: v })}</b></div><small>${esc(note)}</small><div class="meter" style="--v:${Math.max(0, v)}%"></div></div>`;
     if (!s) return none('');
     const gear = D.batt.items.filter(d => d.kind !== 'pc');
     return `<div class="g three">${box(t('sysCpu'), s.cpu, t('sysCores', { n: s.cores }))}${box(t('sysRam'), s.ram, t('sysOf', { a: s.ramUsed.toLocaleString(lang), b: s.ramTotal }))}`
-      + (s.battery == null ? `<div class="c"><b>${esc(t('sysUp'))}</b><b class="num" style="font-size:21px;margin-top:8px">${esc(t('sysUpTime', { h: s.upMin / 60 | 0, m: s.upMin % 60 }))}</b></div>` : box(t('sysBattery'), s.battery, s.charging ? t('sysCharging') : t('sysOnBattery'))) + '</div>'
+      + `<div class="c"><b>${esc(t('sysUp'))}</b><b class="num" style="font-size:21px;margin-top:8px">${esc(t('sysUpTime', { h: s.upMin / 60 | 0, m: s.upMin % 60 }))}</b></div></div>`
       + (s.disks.length ? `<div class="c g disks">${s.disks.map(d => `<b>${esc(t('sysDisk') + ' ' + d.name)}</b><div class="meter" style="--v:${d.used}%${d.used > 90 ? ';--accent:#ff9b5e' : ''}"></div><small class="num" title="${esc(t('sysOf', { a: (d.total - d.free).toLocaleString(lang), b: d.total.toLocaleString(lang) }))}">${esc(t('sysFree', { n: d.free.toLocaleString(lang) }))}</small><b class="num">${t('pct', { n: d.used })}</b>`).join('')}</div>` : '')
       + (gear.length ? `<div class="c g disks batt">${gear.map(d => `<span class="r" title="${esc(d.name)}">${ic(d.kind)}<b class="ell">${esc(d.name || kindName(d.kind))}</b></span><div class="meter" style="--v:${d.pct}%${low(d) ? ';--accent:#ff9b5e' : ''}"></div><b class="num">${t('pct', { n: d.pct })}</b>`).join('')}</div>` : '');
   }],
@@ -657,7 +754,7 @@ const M = {
   gear: [() => t('settings')],
 };
 // Bölümlerin sırası (gizliler de içinde): bilinmeyen anahtar atılır, sonradan eklenen bölüm varsayılan sıradaki komşusunun yanına girer
-let order = stored('order', []).filter(k => Object.hasOwn(M, k));
+let order = migrate(stored('order', [])).filter(k => Object.hasOwn(M, k));
 Object.keys(M).forEach((k, i, all) => order.includes(k) || order.splice(i && order.indexOf(all[i - 1]) + 1, 0, k));
 
 // Yeni veri gelince: değişmediyse ya da bir kaydırıcı tutuluyorsa dokunulmaz, odak korunur
@@ -676,12 +773,15 @@ function renderMod(force) {
 function drawPill() {
   const m = D.media, sep = '<i class="sep"></i>';
   const now = Date.now(), dot = (list, c, k) => list?.length ? `<i class="dot ${c}" title="${esc(t(k, { app: list.join(', ') }))}"></i>` : '';
+  const pcBatt = D.batt.items.find(d => d.kind === 'pc') || (D.ctrl.battery != null ? { pct: D.ctrl.battery, charging: D.ctrl.charging } : null);
+  const battPill = pcBatt && !pcBatt.charging ? `${sep}<span class="bpill${pcBatt.pct <= 20 ? ' low' : ''}">${ic('batt')}<span>${t('pct', { n: pcBatt.pct })}</span></span>` : '';
   const html = (dropping ? `<span class="hot">${ic('files')}</span><span>${esc(t('filesDrop'))}</span>`
     : hud.until > now ? `${ic(hud.k === 'vol' ? 'vol' : 'sun')}<span class="hud" style="--v:${hud.v}%${hud.k === 'vol' ? '' : ';--accent:#ffc94d'}"></span><span style="min-width:34px;text-align:right">${t('pct', { n: hud.v })}</span>`
     : TM.done ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
     : TM.run ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeFocus'))}</span><span class="hot">${mmss(TM.left)}</span>`
     : m.title && m.playing ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl"><span>${esc(m.title)}</span>${m.artist ? ` <span class="dim">${esc(m.artist)}</span>` : ''}</span>${bars(5)}`
-    : (wx?.now ? `${wi(wx.now.icon)}<span>${wx.now.temp}°</span>${sep}` : '') + `<span>${clock()}</span>${sep}<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>`) + dot(D.inUse.mic, 'mic', 'micOn') + dot(D.inUse.cam, 'cam', 'camOn');
+    : (wx?.now ? `${wi(wx.now.icon)}<span>${wx.now.temp}°</span>${sep}` : '') + `<span>${clock()}</span>${sep}<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>` + battPill) + dot(D.inUse.mic, 'mic', 'micOn') + dot(D.inUse.cam, 'cam', 'camOn');
+  if ($('isle').classList.contains('up') && drawEdge()) size();
   if (drawPill.last === html) return;
   drawPill.last = html;
   $('pill').innerHTML = html;
@@ -693,23 +793,33 @@ function drawPill() {
 let hud = { until: 0 }, dropping = false, dragging = false, fresh = null;
 const flash = {};                                      // yan ada → yazıyla geniş duracağı son an
 const kindName = k => ({ head: t('kind_head'), mouse: t('kind_mouse'), keyboard: t('kind_keyboard'), phone: t('kind_phone'), pad: t('kind_pad') })[k] || t('kind_other');
-const low = d => d.pct <= 15 && !d.charging, claudeIs = s => D.claude.items.some(x => x.state === s);
+const low = d => d.pct <= 15 && !d.charging, claudeIs = s => D.claude.items.some(x => x.state === s), agyIs = s => D.agy.items.some(x => x.state === s);
 const minutes = e => Math.ceil((e.start - Date.now()) / 6e4), nextUp = () => soon.find(e => !e.allDay && minutes(e) <= 10 && Date.now() < Math.min(e.end, e.start + 3e5));
 const announce = (k, ms) => { flash[k] = Date.now() + ms; if (covered && !open_()) setPeek(true, 0, ms); drawBuds(); setTimeout(drawBuds, ms + 50); };
 
 // Öncelik sırasıyla görünmesi gerekenler: {k, o: yuvarlağın içi, c: renk, p: halka %, spin, text, wide: hep geniş, n: sayı, sec, run: tıklayınca}
 function budList() {
-  const list = [], c = D.claude.items, ask = c.filter(x => x.state === 'ask'), run = c.filter(x => x.state === 'run'), done = c.filter(x => x.state === 'done' && !x.seen);
-  const mark = `<span style="color:#e58a64">${ic('claude')}</span>`, e = nextUp(), files = D.shelf.items.filter(f => f.kind === 'drop'), f = fresh?.until > Date.now() && D.shelf.items.find(f => f.id === fresh.id);
-  if (ask.length) list.push({ k: 'claude', o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'claude', cls: 'ask', title: ask.map(x => x.name).join(', ') });
+  const list = [], e = nextUp(), files = D.shelf.items.filter(f => f.kind === 'drop'), f = fresh?.until > Date.now() && D.shelf.items.find(f => f.id === fresh.id);
+  const addAi = (k, color, state) => {
+    const items = D[k].items, ask = items.filter(x => x.state === 'ask'), run = items.filter(x => x.state === 'run'), done = items.filter(x => x.state === 'done' && !x.seen);
+    const mark = `<span style="color:${color}">${ic(k)}</span>`;
+    if (state === 'ask' && ask.length) list.push({ k, o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'ai', cls: 'ask', title: ask.map(x => x.name).join(', ') });
+    if (state === 'run' && !ask.length && run.length) list.push({ k, o: mark, c: color, p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'ai', title: run.map(x => x.name).join(', ') });
+    if (state === 'done' && !ask.length && !run.length && done.length) list.push({ k, o: `<span style="color:#5fd38a">${ic('ok')}</span>`, c: '#5fd38a', p: 100, text: t('clDone') + (done[0].name ? ' · ' + done[0].name : ''), sec: 'ai', title: done.map(x => x.name).join(', ') });
+  };
+  addAi('claude', '#e58a64', 'ask');
+  addAi('agy', '#4fb8ff', 'ask');
+  if ((TM.run || TM.done) && D.media.title && D.media.playing) list.push({ k: 'music', o: D.media.cover ? `<img src="${D.media.cover}" alt="">` : ic('music'), c: 'var(--accent)', p: 100, spin: false, text: D.media.title, sec: 'music', title: [D.media.title, D.media.artist].filter(Boolean).join(' · ') });
   if (e) list.push({ k: 'cal', o: esc(minutes(e) > 0 ? minutes(e) : '•'), c: 'var(--accent)', p: Math.max(0, Math.min(100, minutes(e) * 10)), text: [e.title, minutes(e) > 0 ? t('timeMin', { n: minutes(e) }) : t('wxNow')].filter(Boolean).join(' · '), sec: 'cal', wide: minutes(e) <= 1, run: e.link && (() => send('join', { v: e.link })) });
   if (f) list.push({ k: 'fresh', o: f.thumb ? `<img src="${f.thumb}" alt="">` : ic('file'), c: '#5fd38a', p: 100, text: f.kind === 'shot' ? t('shotNew') : f.name, wide: true, sec: 'files' });
-  for (const d of [...D.batt.items].sort((a, b) => low(b) - low(a))) if (flash['b' + d.id] > Date.now() || low(d)) list.push({ k: 'b' + d.id, o: ic(d.charging ? 'bolt' : d.kind), c: low(d) ? '#ff9b5e' : '#5fd38a', p: d.pct, text: (d.kind === 'pc' ? '' : (d.name || kindName(d.kind)) + ' ') + t('pct', { n: d.pct }), sec: 'sys' });
-  if (!ask.length && run.length) list.push({ k: 'claude', o: mark, c: '#e58a64', p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'claude', title: run.map(x => x.name).join(', ') });
+  for (const d of [...D.batt.items].sort((a, b) => low(b) - low(a))) if (flash['b' + d.id] > Date.now() || low(d)) list.push({ k: 'b' + d.id, o: ic(d.charging ? 'bolt' : d.kind), c: low(d) ? '#ff9b5e' : '#5fd38a', p: d.pct, text: (d.kind === 'pc' ? '' : (d.name || kindName(d.kind)) + ' ') + t('pct', { n: d.pct }), sec: d.kind === 'pc' ? 'ctrl' : 'sys' });
+  addAi('claude', '#e58a64', 'run');
+  addAi('agy', '#4fb8ff', 'run');
   if (D.dl.items.length) list.push({ k: 'dl', o: ic('down'), c: '#6fb5ff', p: 28, spin: true, text: D.dl.items[0].name || t('dlNow'), n: D.dl.items.length > 1 ? D.dl.items.length : 0, sec: 'files', title: D.dl.items.map(d => t('dlSize', { n: d.mb.toLocaleString(lang) })).join(', ') });
-  if (!ask.length && !run.length && done.length) list.push({ k: 'claude', o: `<span style="color:#5fd38a">${ic('ok')}</span>`, c: '#5fd38a', p: 100, text: t('clDone') + (done[0].name ? ' · ' + done[0].name : ''), sec: 'claude', title: done.map(x => x.name).join(', ') });
+  addAi('claude', '#e58a64', 'done');
+  addAi('agy', '#4fb8ff', 'done');
   if (files.length && !f) list.push({ k: 'files', o: ic('files'), c: '#6fb5ff', p: 100, text: '', n: files.length, sec: 'files' });
-  return list.filter(b => !hide.includes(b.sec)).slice(0, 2);
+  return list.filter(b => !hide.includes(b.sec)).slice(0, 4);
 }
 const live = () => [...$('buds').children].filter(b => !b.classList.contains('off'));
 const budsWidth = () => live().reduce((w, b) => w + 6 + parseFloat(b.style.width || 34), 0);
@@ -738,11 +848,13 @@ function drawBuds() {
 
 // Yeni gelen ileti neyi haber veriyor? Sayfa yeni açılmışken (old boş) eskiler haber sayılmaz
 function news(k, old) {
-  if (k === 'claude') for (const x of D.claude.items) {
-    const o = old.items.find(y => y.id === x.id);
-    if ((old.on || ['wait', 'ok'].includes(old.cloud)) && x.state !== 'run' && x.state !== o?.state && !x.seen) announce('claude', x.state === 'ask' ? 8000 : 5000);
+  if (k === 'claude' || k === 'agy') {
+    for (const x of D[k].items) {
+      const o = old.items.find(y => y.id === x.id);
+      if ((old.on || ['wait', 'ok'].includes(old.cloud)) && x.state !== 'run' && x.state !== o?.state && !x.seen) announce(k, x.state === 'ask' ? 8000 : 5000);
+    }
+    if (open_() && sec === 'ai' && D[k].items.some(x => x.state === 'done' && !x.seen)) send(k === 'agy' ? 'agySeen' : 'claudeSeen');
   }
-  if (k === 'claude' && open_() && sec === 'claude' && D.claude.items.some(x => x.state === 'done' && !x.seen)) send('claudeSeen');
   if (k === 'batt' && old.t) for (const d of D.batt.items) {
     const o = old.items.find(y => y.id === d.id);
     if (!o || d.charging && !o.charging || low(d) && !low(o)) announce('b' + d.id, 5000);
@@ -753,9 +865,21 @@ function news(k, old) {
 const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' }).format(m < 60 ? -m : -Math.round(m / 60), m < 60 ? 'minute' : 'hour'); };
 
 /* ---------- Takvim adresi ve yaklaşan etkinlikler ---------- */
+const CAL_COLORS = ['#2ad4c4', '#ff9b5e', '#a78bfa', '#6fb5ff', '#ffc94d', '#f472b6'];
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const evColor = e => { let h = 0, s = e.title || ''; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return CAL_COLORS[Math.abs(h) % CAL_COLORS.length]; };
+function eventsOn(key) {
+  const [y, m, d] = key.split('-').map(Number), s = new Date(y, m - 1, d).getTime(), e = new Date(y, m - 1, d + 1).getTime();
+  return calEvents.filter(ev => ev.start < e && Math.max(ev.end, ev.start + 1) > s);
+}
 function readCal() {
   agenda.at = Date.now();
-  try { soon = D.ics.text ? icsEvents(D.ics.text, Date.now() - 36e5, Date.now() + 7 * 864e5) : []; } catch { soon = []; }
+  const now = new Date(), view = new Date(now.getFullYear(), now.getMonth() + calOff, 1);
+  const from = Math.min(Date.now() - 36e5, view.getTime() - 45 * 864e5), to = Math.max(Date.now() + 14 * 864e5, view.getTime() + 90 * 864e5);
+  try {
+    calEvents = D.ics.text ? icsEvents(D.ics.text, from, to) : [];
+    soon = calEvents.filter(e => e.end >= Date.now() - 36e5 && e.start <= Date.now() + 14 * 864e5);
+  } catch { calEvents = soon = []; }
 }
 function agenda() {
   if (!host || calEdit) return '';
@@ -765,8 +889,15 @@ function agenda() {
     const day = n < 2 ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(n, 'day') : date({ weekday: 'long' }, d);
     return day[0].toLocaleUpperCase(lang) + day.slice(1) + (e.allDay ? '' : ' ' + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
   };
-  const rows = soon.filter(e => e.end > Date.now()).slice(0, 3).map(e => `<div><span class="sp"><b class="ell" title="${esc(e.title)}">${esc(e.title)}</b><small class="num">${esc(when(e))}</small></span>${e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : ''}</div>`).join('');
-  return `<div class="rows" style="margin:8px 0 6px">${rows || `<div><small>${esc(t('calNone'))}</small></div>`}</div>${btnA('calDrop', t('calUnlink'))}`;
+  const timeOf = e => e.allDay ? t('calAllDay') : new Date(e.start).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  const itemRow = (e, sub) => `<div><span class="sp"><b class="ell" title="${esc(e.title)}"><i class="cdot" style="background:${evColor(e)}"></i>${esc(e.title)}</b><small class="num">${esc(sub)}</small></span>${e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : ''}</div>`;
+  if (calDay) {
+    const [y, m, d] = calDay.split('-').map(Number), label = date({ day: 'numeric', month: 'long', weekday: 'short' }, new Date(y, m - 1, d));
+    const evs = eventsOn(calDay), rows = evs.map(e => itemRow(e, timeOf(e))).join('');
+    return `<div class="r" style="margin:12px 0 4px"><h3 class="sp ell" style="margin:0">${esc(label)}</h3>${btnA('calDay:', t('calUpcoming'))}</div><div class="rows cal-rows" style="margin:4px 0 8px">${rows || `<div><small>${esc(t('calDayNone'))}</small></div>`}</div>${btnA('calDrop', t('calUnlink'))}`;
+  }
+  const rows = soon.filter(e => e.end > Date.now()).slice(0, 4).map(e => itemRow(e, when(e))).join('');
+  return `<h3 style="margin:12px 0 4px">${esc(t('calUpcoming'))}</h3><div class="rows cal-rows" style="margin:4px 0 8px">${rows || `<div><small>${esc(t('calNone'))}</small></div>`}</div>${btnA('calDrop', t('calUnlink'))}`;
 }
 const calForm = () => !calEdit ? '' : `<form id="calForm" style="margin-top:14px"><div class="r"><input class="field" id="calUrl" type="password" maxlength="2000" autocomplete="off" placeholder="${esc(t('calUrl'))}" aria-label="${esc(t('calUrl'))}"><button class="btn hot" style="height:36px"${calBusy ? ' disabled' : ''}>${esc(t(calBusy ? 'updateChecking' : 'calLink'))}</button></div><small role="status" style="margin:10px 2px 0;color:#fff">${esc(D.ics.state === 'bad' && !calBusy ? t('calBad') : '')}</small><small style="margin:4px 2px 0">${esc(t('calHelp'))}</small></form>`;
 agenda.at = 0;
@@ -885,12 +1016,14 @@ $('mod').addEventListener('submit', async e => {
 });
 
 const act = {
-  media: v => { if (v === 'play') { D.media.pos = songPos(); D.media.at = 0; D.media.got = Date.now(); D.media.playing = !D.media.playing; document.documentElement.classList.toggle('playing', D.media.playing); drawPill(); } send('media', { v }); },
+  media: v => { if (v === 'play') { D.media.pos = songPos(); D.media.at = 0; D.media.got = Date.now(); D.media.playing = !D.media.playing; document.documentElement.classList.toggle('playing', D.media.playing); drawPill(); drawBuds(); } send('media', { v }); },
+  mediaFocus: () => { send('mediaFocus'); setOpen(false); },
   radio: k => { D.ctrl[k] = !D.ctrl[k]; send('radio', { id: k, v: +D.ctrl[k] }); },
   win: v => { send('winSettings', { v }); setOpen(false); },
-  cal: n => { calOff = +n ? calOff + +n : 0; },
-  run: () => { TM.run = !TM.run; TM.done = false; if (TM.run) TM.end = Date.now() + TM.left * 1000; keepTimer(); },
-  reset: () => { TM.run = TM.done = false; TM.left = TM.total; keepTimer(); },
+  cal: n => { calOff = +n ? calOff + +n : 0; if (!+n) calDay = ''; readCal(); },
+  calDay: v => { calDay = !v || calDay === v ? '' : v; },
+  run: () => { TM.run = !TM.run; TM.done = false; if (TM.run) TM.end = Date.now() + TM.left * 1000; keepTimer(); drawBuds(); },
+  reset: () => { TM.run = TM.done = false; TM.left = TM.total; keepTimer(); drawBuds(); },
   min: n => { TM.total = n * 60; act.reset(); act.run(); },
   wxEdit: () => { wxEdit = true; wxNote = ''; },
   locate: () => { wxEdit = true; if (!locating) { locating = true; send('locate'); } },
@@ -899,11 +1032,15 @@ const act = {
   shelfShow: id => send('shelfShow', { id }),
   shelfDel: id => { D.shelf.items = D.shelf.items.filter(f => f.id !== id); send('shelfDel', { id }); drawBuds(); },
   shelfClear: () => { D.shelf.items = []; send('shelfClear'); drawBuds(); },
+  pin: () => setPin(!pinned),
   claudeLink: v => send('claudeLink', { v: +v }),
   claudeCloud: v => { cloudCopied = false; send('claudeCloud', { v: +v }); },
   cloudCopy: () => { cloudCopied = true; send('cloudCopy'); },
+  agyLink: v => send('agyLink', { v: +v }),
+  agyCloud: v => { agyCloudCopied = false; send('agyCloud', { v: +v }); },
+  agyCloudCopy: () => { agyCloudCopied = true; send('agyCloudCopy'); },
   calEdit: () => { calEdit = true; },
-  calDrop: () => { soon = []; send('calUrl', { v: '' }); drawBuds(); },
+  calDrop: () => { soon = []; calEvents = []; calDay = ''; send('calUrl', { v: '' }); drawBuds(); },
   join: v => send('join', { v }),
   clipClear: () => { D.clip.items = []; send('clipClear'); },
 };
@@ -942,6 +1079,10 @@ const FLAGS = {
   tr: ['Türkçe', '<svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#e30a17" d="M0 0h30v20H0z"/><circle cx="10" cy="10" r="5" fill="#fff"/><circle cx="11.25" cy="10" r="4" fill="#e30a17"/><path fill="#fff" d="M13.9 10l4.52-1.47-2.79 3.85V7.62l2.79 3.85z"/></svg>'],
   en: ['English', '<svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="m0 0 60 30m0-30L0 30"/><path stroke="#c8102e" stroke-width="2.4" d="m0 0 60 30m0-30L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg>'],
 };
+function applyNavLabels() {
+  $('nav').classList.toggle('labels', navLabels);
+  $('head').classList.toggle('labels', navLabels);
+}
 function renderCfg() {
   const u = S.update, y = S.sync, busy = u.status === 'installing', checking = u.status === 'checking', failed = u.status === 'error' && !!u.version, offer = u.status === 'available';
   const row = (title, note, rest) => `<div class="row"><span class="txt"${rest.includes('labelledby') ? ` id="${/labelledby="(\w+)"/.exec(rest)[1]}"` : ''}>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}</span>${rest}</div>`;
@@ -956,6 +1097,9 @@ function renderCfg() {
     + row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
     + row(t('autostart'), '', sw('auto', S.autostart, S.isolated))
     + row(t('tuck'), t('tuckNote'), sw('tuck', S.tuck))
+    + row(t('tuckMini'), t('tuckMiniNote'), sw('tuckMini', tuckMini))
+    + row(t('navLabels'), t('navLabelsNote'), sw('navLabels', navLabels))
+    + (S.monitors.length > 1 ? row(t('islandMonitor'), t('islandMonitorNote'), '') + `<div class="chips">${monChips(S.islandMonitor, 'imon')}</div>` : '')
     + row(t('islandSections'), t('islandSectionsNote'), '') + `<div class="chips">${order.filter(k => k !== 'gear').map(k => `<button type="button" class="chip" id="sec-${k}" data-hide="${k}" aria-pressed="${!hide.includes(k)}">${esc(M[k][0]())}</button>`).join('')}</div>`
     + `<div id="up" class="${offer || busy ? 'new' : u.status === 'error' ? 'bad' : ''}"><div class="main"><span class="orb${checking ? ' spin' : ''}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span class="txt" role="status">${esc(t(offer ? 'updateAvailable' : 'update'))}<small>${esc(upNote)}</small></span>${btn('upd', upText, 'hot', busy || checking)}</div>`
     + (busy ? '<div class="bar"></div>' : '')
@@ -976,6 +1120,7 @@ $('cfg').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.lang) { if (b.dataset.lang !== lang) host ? send('lang', { v: b.dataset.lang }) : location.replace('?lang=' + b.dataset.lang); }
+  else if (b.dataset.imon != null) { S.islandMonitor = b.dataset.imon; renderCfg(); send('islandMonitor', { v: S.islandMonitor }); }
   else if (b.dataset.hide) {
     const k = b.dataset.hide;
     hide = hide.includes(k) ? hide.filter(x => x !== k) : [...hide, k];
@@ -988,8 +1133,17 @@ $('cfg').addEventListener('click', e => {
   else if (b.id === 'hist') toggleNotes();
   else if (b.id === 'auto') { S.autostart = !S.autostart; renderCfg(); send('pref', { key: 'autostart', v: +S.autostart }); }
   else if (b.id === 'tuck') { S.tuck = !S.tuck; renderCfg(); send('tuck', { v: +S.tuck }); }
+  else if (b.id === 'tuckMini') { tuckMini = !tuckMini; localStorage.setItem('tuckMini', JSON.stringify(tuckMini)); renderCfg(); drawEdge(); size(); }
+  else if (b.id === 'navLabels') { navLabels = !navLabels; localStorage.setItem('navLabels', JSON.stringify(navLabels)); applyNavLabels(); renderCfg(); size(); }
   else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
   else send(b.id);
+});
+$('monBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-mon]');
+  if (!b) return;
+  S.monitor = b.dataset.mon;
+  renderMonBar();
+  send('monitor', { v: S.monitor });
 });
 
 function setOpen(on) {
@@ -997,10 +1151,11 @@ function setOpen(on) {
   closePops(); endEdit();
   if (on) {
     tab ??= isPixel(theme) ? 'pixel' : 'interactive';
-    const last = localStorage.getItem('sec'), first = TM.run || TM.done ? 'time' : D.media.title && D.media.playing && !hide.includes('music') ? 'music' : M[last] && !hide.includes(last) ? last : ['theme', ...Object.keys(M)].find(k => !hide.includes(k));
+    const rawLast = localStorage.getItem('sec'), last = rawLast === 'claude' ? 'ai' : rawLast;
+    const first = TM.run || TM.done ? 'time' : D.media.title && D.media.playing && !hide.includes('music') ? 'music' : M[last] && !hide.includes(last) ? last : ['theme', ...Object.keys(M)].find(k => !hide.includes(k));
     if (TM.done) act.reset();
     go(first);
-  } else { cfg = false; send('view', { v: '' }); }
+  } else { cfg = false; setPin(false); $('panel').classList.remove('full'); send('view', { v: '' }); }
   $('isle').classList.toggle('open', on);
   $('pill').setAttribute('aria-expanded', on);
   $('panel').inert = !on;
@@ -1137,7 +1292,7 @@ $('grid').addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => {
   document.documentElement.classList.remove('kbd');
-  if (!$('isle').contains(e.target)) return setOpen(false);
+  if (!$('isle').contains(e.target)) { if (!pinned) setOpen(false); return; }
   if (!e.target.closest('#nav button')) endEdit();
   if (!e.target.closest('.pop')) closePops();
 });
@@ -1152,7 +1307,8 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
   pets = listOf(pet, /^pet_[a-z]+$/); effects = listOf(au, /^effect_[a-z]+$/);
   document.querySelector('[data-tab="interactive"] span').textContent = t('tabInteractive');
   document.querySelector('[data-tab="pixel"] span').textContent = t('tabPixel');
-  $('nav').innerHTML = order.map(k => `<button type="button" data-sec="${k}" title="${esc(M[k][0]())}" aria-label="${esc(M[k][0]())}">${ic(k === 'weather' ? 'sun' : k)}</button>`).join('');
+  $('nav').innerHTML = order.map(k => `<button type="button" data-sec="${k}" title="${esc(M[k][0]())}" aria-label="${esc(M[k][0]())}">${ic(k === 'weather' ? 'sun' : k)}<span class="lbl">${esc(M[k][0]())}</span></button>`).join('');
+  applyNavLabels();
   drawPill();
   setInterval(tick, 1000); loadWeather();
   document.querySelectorAll('[data-pw]').forEach(b => {
@@ -1180,20 +1336,21 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         const old = D[m.t];
         D[m.t] = m;
         news(m.t, old);
-        if (m.t === 'inUse') drawPill();
+        if (m.t === 'inUse' || m.t === 'batt' || m.t === 'ctrl') drawPill();
+        if (m.t === 'claude' || m.t === 'agy') $('edge').classList.toggle('hot', TM.done || claudeIs('ask') || agyIs('ask'));
         drawBuds();
         if (m.t === 'media') { m.got = Date.now(); document.documentElement.classList.toggle('playing', !!m.playing); drawPill(); }
-        if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'sys', ics: 'cal' }[m.t])) renderMod();
+        if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'sys', ics: 'cal', claude: 'ai', agy: 'ai' }[m.t] || m.t === 'batt' && sec === 'ctrl')) renderMod();
         return;
       }
       if (m.t !== 'state') return;
       if (m.lang !== lang) return location.replace('?lang=' + m.lang);
       const coat = S.pet + S.coat + S.kitten, open = $('isle').classList.contains('open');
-      for (const k in S) S[k] = m[k];
+      for (const k in S) if (m[k] !== undefined) S[k] = m[k];
       const now = themes.find(th => th.id === m.theme);
       if (now && now !== theme) show(now); else mark();
       if (open && cfg) { renderCfg(); size(); } else if (open && sec === 'vol') renderMod();
-      if (open && !cfg && sec === 'theme' && tab === 'alive' && coat !== S.pet + S.coat + S.kitten) coatChanged();
+      if (open && !cfg && sec === 'theme') { renderMonBar(); size(); if (tab === 'alive' && coat !== S.pet + S.coat + S.kitten) coatChanged(); }
     });
     keepClips();
     return send('hello');

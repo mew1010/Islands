@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 sealed class IslandWindow : Form
 {
-    const int W = 900, H = 500;                         // sayfanın boyu (mantıksal px): 640 px menü, gölge payı ve yan adalar
+    const int W = 1040, H = 760;                        // sayfanın boyu (mantıksal px): menü, gölge payı ve yan adalar
     readonly WebView2 web;
     readonly string pageDir;
     readonly Action<Dictionary<string, object>> onMessage;
@@ -19,7 +19,7 @@ sealed class IslandWindow : Form
     float scale = 1;
     IntPtr before;                                      // menü açılmadan önce çalışılan pencere: menü kapanınca ona dönülür
     double pill = 180, side;                            // kapalı adanın ve sağındaki yan adaların genişliği (mantıksal px)
-    bool open, closing, tucked, covering;               // tucked: üst kenarda yalnız çizgi görünüyor; covering: ada bir pencerenin başlık çubuğunu örtüyor
+    bool open, closing, tucked, covering, pinned;       // tucked: üst kenarda yalnız çizgi görünüyor; covering: ada bir pencerenin başlık çubuğunu örtüyor; pinned: menü dışarı tıklamayla kapanmaz
 
     public Screen Area;
     public Action ClipChanged;                          // panoya yeni bir şey kopyalandı
@@ -117,7 +117,7 @@ sealed class IslandWindow : Form
                 Log.Write("Ada sayfası süreci: " + a.ProcessFailedKind);
                 if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke((Action)Shutdown);   // HostContext yeniden açar
                 else if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited
-                    || a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) { open = tucked = false; SetShape(180, 34); core.Reload(); }
+                    || a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) { open = tucked = pinned = false; SetShape(180, 34); core.Reload(); }
             };
             core.Navigate("https://app.local/island.html?lang=" + I18n.Code + "&v=" + Uri.EscapeDataString(Application.ProductVersion));
         }
@@ -129,6 +129,8 @@ sealed class IslandWindow : Form
         object t;
         if (m == null || !m.TryGetValue("t", out t)) return;
         if ("hello".Equals(t)) { lastState = null; Refresh(false); SendTuck(); onMessage(m); return; }
+        if ("pin".Equals(t)) { object pv; pinned = m.TryGetValue("v", out pv) && pv is int && (int)pv == 1; return; }
+        if ("mediaFocus".Equals(t)) before = IntPtr.Zero;
         if (!"area".Equals(t)) { onMessage(m); Refresh(false); return; }
         bool was = open;
         open = Convert.ToInt32(m["open"]) == 1;
@@ -145,6 +147,7 @@ sealed class IslandWindow : Form
         }
         else if (was && !open)
         {
+            pinned = false;
             if (Native.GetForegroundWindow() == Handle && Native.IsWindow(before)) Native.SetForegroundWindow(before);
             before = IntPtr.Zero;
         }
@@ -174,17 +177,18 @@ sealed class IslandWindow : Form
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
-        CloseMenu();
+        if (!pinned) CloseMenu();
     }
     void CloseMenu()
     {
         if (!open) return;
+        pinned = false;
         SetOpen(false);
         open = false;
     }
 
     // Tam ekran uygulama yüzünden gizliyken açılmaz
-    public void SetOpen(bool on) { if (!on || Visible) Send(on ? "{\"t\":\"open\",\"v\":1}" : "{\"t\":\"open\",\"v\":0}"); }
+    public void SetOpen(bool on) { if (!on) pinned = false; if (!on || Visible) Send(on ? "{\"t\":\"open\",\"v\":1}" : "{\"t\":\"open\",\"v\":0}"); }
 
     // Yarım saniyede bir (HostContext.Watch): görünürlük, z sırası ve düğmelerin durumu
     public void Tick(bool hidden)
@@ -192,7 +196,7 @@ sealed class IslandWindow : Form
         if (closing) return;
         if (Visible == hidden) { if (hidden && open) SetOpen(false); Visible = !hidden; }
         if (hidden) return;
-        if (Native.GetForegroundWindow() != Handle) CloseMenu();   // Windows odağı vermediyse Esc ve dışarı tıklama kapatamaz
+        if (!pinned && Native.GetForegroundWindow() != Handle) CloseMenu();   // Windows odağı vermediyse Esc ve dışarı tıklama kapatamaz
         Native.RaiseTopmost(Handle);
         Refresh(true);
         Rectangle b = Area.Bounds;                      // adanın çekilmemiş, kapalı hâlinin yeri

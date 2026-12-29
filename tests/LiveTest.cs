@@ -82,7 +82,46 @@ static class LiveTest
             p.StandardInput.Write("{\"i\":\"a\",\"s\":\"run\",\"t\":1,\"n\":\"proje\",\"p\":\"" + string.Concat(System.Linq.Enumerable.Repeat("\\u015f", 90)) + "\"}"); p.StandardInput.Close();
             Dictionary<string, object> o = ClaudeCloud.Open(key, p.StandardOutput.ReadToEnd().Trim());
             Is("şifreli ileti", o["n"] + " " + ((string)o["p"]).StartsWith("\u015f\u015f"), "proje True");
+
+            var p2 = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("node", "tools/agy-bulut.mjs dene kanal " + ClaudeCloud.PublicKey(key)) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true });
+            p2.StandardInput.Write("{\"i\":\"b\",\"s\":\"ask\",\"t\":2,\"n\":\"agy\",\"p\":\"soru\"}"); p2.StandardInput.Close();
+            Dictionary<string, object> o2 = ClaudeCloud.Open(key, p2.StandardOutput.ReadToEnd().Trim());
+            Is("agy şifreli ileti", o2["n"] + " " + o2["s"] + " " + o2["p"], "agy ask soru");
         }
+
+        // Antigravity kanca ekleme/silme ve olay işleme
+        string agyDir = Path.Combine(Path.GetTempPath(), "islands-agy-" + Guid.NewGuid().ToString("N")), agyFile = Path.Combine(agyDir, "hooks.json");
+        Directory.CreateDirectory(agyDir);
+        try
+        {
+            string existing = "{\n  \"user-hook\": {\n    \"Stop\": [\n      {\n        \"type\": \"command\",\n        \"command\": \"echo hi\"\n      }\n    ]\n  }\n}\n";
+            File.WriteAllText(agyFile, existing);
+            AgyLink.Install(agyFile, true);
+            string installed = File.ReadAllText(agyFile);
+            AgyLink.Install(agyFile, true);
+            Is("agy iki kez ekleme", File.ReadAllText(agyFile), installed);
+            var agyRoot = Json.Read(agyFile);
+            Is("agy mevcut kanca korunur", agyRoot.ContainsKey("user-hook") && agyRoot.ContainsKey("islands-agy"), true);
+            var agyHook = (Dictionary<string, object>)agyRoot["islands-agy"];
+            Is("agy olay sayısı", agyHook.Count, 6);
+            var preTool = (Dictionary<string, object>)((object[])agyHook["PreToolUse"])[0];
+            Is("agy PreToolUse matcher", preTool["matcher"], "ask_question");
+            AgyLink.Install(agyFile, false);
+            Is("agy silince eski hâli", File.ReadAllText(agyFile), existing);
+            Is("agy yedek", File.ReadAllText(agyFile + ".islands-yedek"), existing);
+
+            Dictionary<string, object> agyLast = null;
+            using (var agy = new AgyLink(delegate(Dictionary<string, object> o) { agyLast = o; }))
+            {
+                agy.On(Json.Obj("conversationId", "c1", "hookEventName", "SessionStart", "cwd", "C:\\kod\\deneme", "lastUserInput", "merhaba\nikinci satır"));
+                Is("agy SessionStart", State(agyLast), "run deneme merhaba");
+                agy.On(Json.Obj("conversationId", "c1", "hookEventName", "PreToolUse", "toolName", "ask_question", "cwd", "C:\\kod\\deneme"));
+                Is("agy PreToolUse ask_question", State(agyLast), "ask deneme merhaba");
+                agy.On(Json.Obj("conversationId", "c1", "hookEventName", "Stop", "cwd", "C:\\kod\\deneme"));
+                Is("agy Stop", State(agyLast), "done deneme merhaba");
+            }
+        }
+        finally { Directory.Delete(agyDir, true); }
 
         Is("kulaklık", IslandLive.KindOf(0x240404), "head"); Is("fare", IslandLive.KindOf(0x002580), "mouse"); Is("klavye", IslandLive.KindOf(0x002540), "keyboard"); Is("kol", IslandLive.KindOf(0x002508), "pad");
         Is("zoom", IslandLive.MeetingLink("https://uni.zoom.us/j/1"), true);

@@ -179,7 +179,7 @@ sealed class ClaudeLink : IDisposable
     }
 
     // Okunaklı, iki boşluk girintili JSON (Json.Stringify tek satır yazar ve & < > ' harflerini kaçırır; bu dosyayı kullanıcı elle de düzenler)
-    static void Write(StringBuilder b, object o, string pad)
+    internal static void Write(StringBuilder b, object o, string pad)
     {
         var d = o as Dictionary<string, object>;
         var a = o as IList;

@@ -46,6 +46,7 @@ static class Program
     {
         if (args.Length > 0 && args[0] == "--exit") { Signal(ExitEventName); return; }
         if (args.Length > 0 && args[0] == "--claude-off") { try { ClaudeLink.Install(ClaudeLink.SettingsPath, false); } catch (Exception) { } return; }   // kaldırıcı çağırır
+        if (args.Length > 0 && args[0] == "--agy-off") { try { AgyLink.Install(AgyLink.SettingsPath, false); } catch (Exception) { } return; }            // kaldırıcı çağırır
         if (args.Length > 0 && args[0] == "--menu") { Signal(MenuEventName); return; }
         if (args.Length > 0 && args[0] == "--settings") { Signal(SettingsEventName); return; }
         bool fromAutostart = Array.IndexOf(args, "--autostart") >= 0;
@@ -182,7 +183,7 @@ class HostContext : ApplicationContext
     readonly List<WallpaperForm> forms = new List<WallpaperForm>();
     readonly List<WallpaperForm> deadForms = new List<WallpaperForm>();
     SettingsForm settingsWin;
-    IslandWindow island;                                    // ada; WebView2 kapanırsa null, Watch yeniden açar
+    readonly List<IslandWindow> islands = new List<IslandWindow>();   // adalar; WebView2 kapanırsa Watch yeniden açar
     readonly IslandLive live;                               // yan adalar (piller, indirmeler, raf, Claude)
     readonly IslandFeeds feeds;                             // adanın canlı verileri (müzik, sesler, sistem, pano)
     DateTime nextIsland = DateTime.MinValue;
@@ -303,9 +304,8 @@ class HostContext : ApplicationContext
         updateTimer.Start();
         StartForms();
         CloudSync.Load();
-        Action<string> post = delegate(string json) { IslandWindow w = island; if (w != null) w.Post(json); };
-        feeds = new IslandFeeds(post);
-        live = new IslandLive(post);
+        feeds = new IslandFeeds(PostIsland);
+        live = new IslandLive(PostIsland);
         TickIsland();
     }
 
@@ -440,31 +440,74 @@ class HostContext : ApplicationContext
         settingsWin.Activate();
     }
 
+    void PostIsland(string json)
+    {
+        IslandWindow[] snap;
+        lock (islands) snap = islands.ToArray();
+        foreach (IslandWindow w in snap) w.Post(json);
+    }
+
     // Ada açılamadıysa (WebView2 sorunu) ayar penceresi gösterilir
     void OpenIsland()
     {
-        if (island != null) island.SetOpen(true); else OpenSettings();
+        IslandWindow target = null;
+        if (islands.Count > 0)
+        {
+            Screen cur = Screen.FromPoint(Cursor.Position);
+            target = islands.Find(delegate(IslandWindow w) { return w.Area.DeviceName == cur.DeviceName; }) ?? islands[0];
+        }
+        if (target != null) target.SetOpen(true); else OpenSettings();
     }
 
     void TickIsland()
     {
         if (exiting) return;
-        Screen screen = Settings.Pick();
-        if (island == null)
+        List<Screen> targets = Settings.PickAll(Settings.IslandMonitor);
+        var gone = new List<IslandWindow>();
+        lock (islands)
         {
-            if (DateTime.UtcNow < nextIsland) return;
-            nextIsland = DateTime.UtcNow.AddSeconds(30);
-            var w = new IslandWindow(pageDir, screen, IslandState, OnIslandMessage);
-            w.FormClosed += delegate { if (island == w) island = null; };
-            w.ClipChanged = feeds.ClipChanged;
-            island = w;
-            w.Show();
+            for (int i = islands.Count - 1; i >= 0; i--)
+            {
+                string dev = islands[i].Area.DeviceName;
+                if (!targets.Exists(delegate(Screen s) { return s.DeviceName == dev; }))
+                {
+                    gone.Add(islands[i]);
+                    islands.RemoveAt(i);
+                }
+            }
         }
-        if (island.Area.DeviceName != screen.DeviceName) { island.Area = screen; island.Place(); }
-        bool hide = hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(screen);
-        island.Tick(hide);
-        feeds.SetHidden(hide);
-        live.SetHidden(hide);
+        foreach (IslandWindow w in gone) try { w.Shutdown(); } catch { }
+
+        var missing = new List<Screen>();
+        foreach (Screen s in targets)
+        {
+            Screen scr = s;
+            if (!islands.Exists(delegate(IslandWindow w) { return w.Area.DeviceName == scr.DeviceName; })) missing.Add(scr);
+        }
+        if (missing.Count > 0 && (islands.Count > 0 || DateTime.UtcNow >= nextIsland))
+        {
+            if (islands.Count == 0) nextIsland = DateTime.UtcNow.AddSeconds(30);
+            foreach (Screen s in missing)
+            {
+                IslandWindow w = null;
+                w = new IslandWindow(pageDir, s, IslandState, delegate(Dictionary<string, object> m) { OnIslandMessage(m, w); });
+                w.FormClosed += delegate { lock (islands) islands.Remove(w); };
+                lock (islands) islands.Add(w);
+                w.Show();
+            }
+        }
+        for (int i = 0; i < islands.Count; i++)
+            islands[i].ClipChanged = i == 0 ? (Action)feeds.ClipChanged : null;
+
+        bool allHidden = true;
+        foreach (IslandWindow w in islands.ToArray())
+        {
+            bool hide = hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(w.Area);
+            w.Tick(hide);
+            if (!hide) allHidden = false;
+        }
+        feeds.SetHidden(allHidden);
+        live.SetHidden(allHidden);
     }
 
     string IslandState()
@@ -474,18 +517,19 @@ class HostContext : ApplicationContext
             "alive", pet != null && !PetSettings.Hidden && !panic, "aura", aura != null && AuraSettings.On && !panic,
             "pet", PetSettings.Pet, "coat", PetSettings.Coat, "kitten", PetSettings.Kitten, "effect", AuraSettings.Effect,
             "tuck", Settings.Tuck, "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
+            "monitors", Settings.MonitorList(), "monitor", Settings.Monitor, "islandMonitor", Settings.IslandMonitor,
             "update", Json.Obj("version", updateVersion, "status", updateStatus, "error", updateError,
                 "percent", updateStatus == "installing" && updatePercent >= 0 ? (object)updatePercent : null),
             "sync", CloudSync.StateObj()));
     }
 
     // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura / tuck {v: 0 | 1}, vol {v: 0..100}; canlı bölümlerinkiler Feeds.cs'te
-    void OnIslandMessage(Dictionary<string, object> m)
+    void OnIslandMessage(Dictionary<string, object> m, IslandWindow sender)
     {
         object v;
         string t = m["t"] as string;
         if (live.OnPage(t, m) || feeds.OnPage(t, m)) return;
-        if (t == "dragOut") { string path = live.PathOf(m["id"] as string); if (island != null) island.DragOut(path); return; }
+        if (t == "dragOut") { string path = live.PathOf(m["id"] as string); if (sender != null) sender.DragOut(path); return; }
         bool on = m.TryGetValue("v", out v) && v is int && (int)v == 1;
         var pref = Json.Obj("t", "pref", "key", t == "aura" ? "on" : "show", "v", on ? 1 : 0);
         if (on && (t == "wall" || t == "alive" || t == "aura") || t == "theme" || t == "pet" || t == "effect") SetPanic(false);
@@ -494,6 +538,17 @@ class HostContext : ApplicationContext
             case "lang": case "pref": case "updateCheck": case "updateProgram": case "syncSignIn": case "syncNow": case "syncSignOut":
                 OnSettingsMessage(Json.Stringify(m));      // çark menüsü: ayar penceresinin iletileriyle aynı
                 return;
+            case "monitor": SetMonitor(v as string); return;
+            case "islandMonitor":
+            {
+                string mid = v as string;
+                if (!Settings.KnownMonitor(mid) || mid == Settings.IslandMonitor) return;
+                Settings.IslandMonitor = mid;
+                SaveSoon();
+                TickIsland();
+                Log.Write("Ada ekranı: " + (mid == "" ? "birincil" : mid == "*" ? "tümü" : mid));
+                return;
+            }
             case "wall": SetWall(on); return;
             case "tuck": Settings.Tuck = on; SaveSoon(); return;
             case "pet":
@@ -1260,7 +1315,12 @@ class HostContext : ApplicationContext
             RebuildForms();
             if (pet != null) pet.ScreensChanged();
             if (aura != null) aura.ScreensChanged();
-            if (island != null) { island.Area = Settings.Pick(); island.Place(); }
+            List<Screen> islandTargets = Settings.PickAll(Settings.IslandMonitor);
+            foreach (IslandWindow w in islands.ToArray())
+            {
+                Screen match = islandTargets.Find(delegate(Screen s) { return s.DeviceName == w.Area.DeviceName; });
+                if (match != null) { w.Area = match; w.Place(); }
+            }
             Log.Write("Ekran düzeni değişti; duvar kâğıdı yeniden kuruluyor");
         }
         PumpStats();
@@ -1284,7 +1344,9 @@ class HostContext : ApplicationContext
         if (saveDue != DateTime.MaxValue) Settings.Save();
         CloudSync.Dispose();
         if (settingsWin != null) { try { settingsWin.Close(); } catch { } }
-        if (island != null) { try { island.Shutdown(); } catch { } }
+        IslandWindow[] snap;
+        lock (islands) { snap = islands.ToArray(); islands.Clear(); }
+        foreach (IslandWindow w in snap) { try { w.Shutdown(); } catch { } }
         feeds.Dispose();
         live.Dispose();
         hotkey.Dispose();

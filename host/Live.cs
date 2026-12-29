@@ -21,6 +21,7 @@ sealed class IslandLive : IDisposable
     readonly HashSet<string> failed = new HashSet<string>();
     readonly AudioWatch audio = new AudioWatch();
     readonly ClaudeLink claude;
+    readonly AgyLink agy;
     readonly List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
     volatile bool hidden, stop;
 
@@ -28,6 +29,7 @@ sealed class IslandLive : IDisposable
     {
         this.post = post;
         claude = new ClaudeLink(delegate(Dictionary<string, object> o) { Send("claude", o); });
+        agy = new AgyLink(delegate(Dictionary<string, object> o) { Send("agy", o); });
         Run("Yan adalar", Loop);
         Run("Parlaklık", WatchBrightness);
     }
@@ -38,6 +40,7 @@ sealed class IslandLive : IDisposable
     {
         stop = true;
         claude.Dispose();
+        agy.Dispose();
         lock (watchers) { foreach (FileSystemWatcher w in watchers) w.Dispose(); watchers.Clear(); }
     }
 
@@ -57,6 +60,10 @@ sealed class IslandLive : IDisposable
             case "claudeCloud": bool cloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { claude.SetCloud(cloudOn); }); return true;
             case "cloudCopy": if (claude.CloudLine != "") try { Clipboard.SetText(claude.CloudLine); } catch (ExternalException) { } return true;
             case "claudeSeen": claude.Seen(); return true;
+            case "agyLink": agy.Set(v is int && (int)v == 1); return true;
+            case "agyCloud": bool agyCloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { agy.SetCloud(agyCloudOn); }); return true;
+            case "agyCloudCopy": if (agy.CloudLine != "") try { Clipboard.SetText(agy.CloudLine); } catch (ExternalException) { } return true;
+            case "agySeen": agy.Seen(); return true;
             case "drop":
                 object paths;
                 if (m.TryGetValue("paths", out paths)) foreach (string p in (string[])paths) AddLater(p, "drop");
@@ -88,7 +95,7 @@ sealed class IslandLive : IDisposable
                 Try("piller", Batteries);
                 Try("raf", Prune);
             }
-            if (tick % 17 == 0) Try("Claude", claude.Tick);
+            if (tick % 17 == 0) { Try("Claude", claude.Tick); Try("Antigravity", agy.Tick); }
             if (tick % 200 == 0) Try("klasörler", WatchFolders);
             if (tick % 2000 == 1999) ThreadPool.QueueUserWorkItem(delegate { LoadCalendar(); });   // 10 dakikada bir
             tick = (tick + 1) % 2000000;
