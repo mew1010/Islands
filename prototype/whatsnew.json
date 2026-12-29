@@ -178,5 +178,17 @@
       "Fixed iCal DST, RDATE, BYMONTHDAY/BYSETPOS, unescape, and prototype-key edge cases; guarded ambient audio transitions when suspended",
       "Fixed timer preset highlight, calculator unary/power precedence (-2^2 = -4), per-monitor brightness hold, and camera mirror stream cleanup"
     ]
+  },
+  "1.7.2": {
+    "tr": [
+      "Kalan localStorage yazımlarının tamamı güvenli save() yardımcısına taşındı",
+      "Hesap makinesi sonuç düğmesi için sınıf düzeyinde .calc-res[hidden] koruması eklendi",
+      "Otomatik denetimlere Alive/Aura dil anahtarı taraması ve tekrarlanabilir bulut betik testi (tests/bulut-test.mjs) eklendi"
+    ],
+    "en": [
+      "Moved all remaining localStorage writes to the safe try/catch save() helper",
+      "Added class-level .calc-res[hidden] guard for the calculator result pill",
+      "Added Alive/Aura JS translation-key checks and a repeatable cloud-script test (tests/bulut-test.mjs) to CI checks"
+    ]
   }
 }

@@ -333,6 +333,7 @@
   .calc-bar { display: flex; align-items: center; gap: 6px; flex: 0 1 230px; min-width: 140px; }
   .calc-bar .field { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 9px; }
   .calc-res { flex: none; display: inline-flex; align-items: center; height: 28px; max-width: 120px; padding: 0 10px; border-radius: 9px; background: var(--accent); color: #06110e; font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: filter .15s; }
+  .calc-res[hidden] { display: none; }
   .calc-res:hover { filter: brightness(1.1); }
   #calcOut[hidden] { display: none; }
   .mirror-box { margin-top: 10px; }
@@ -615,7 +616,7 @@ function go(next) {                                   // bölüm: M'deki bir ana
   if (sec === 'ai' && host) { send('claudeSeen'); send('agySeen'); }
   if (sec === 'weather' && !wx && host && !localStorage.getItem('noLocate')) act.locate();
   if (!cfg) notes = '';
-  localStorage.setItem('sec', sec);
+  try { localStorage.setItem('sec', sec); } catch {}
   $('ttl').textContent = M[sec][0]();
   $('nav').querySelectorAll('button').forEach(b => { b.setAttribute('aria-current', b.dataset.sec === sec); b.hidden = hide.includes(b.dataset.sec); });
   syncNavSep();
@@ -1381,7 +1382,7 @@ const wxSay = s => { wxNote = s; if ($('wxForm')) { $('wxForm').querySelector('s
 // Ana program konumu yolladı ya da alamadı. Bu arada seçilen şehir kazanır; yazılmakta olan formun yerine geçilmez
 async function located(m) {
   if (!locating) return;
-  if (m.fail) { locating = false; localStorage.setItem('noLocate', 1); return wxSay(t('wxNoPlace')); }
+  if (m.fail) { locating = false; save('noLocate', 1); return wxSay(t('wxNoPlace')); }
   const p = await getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${m.lat}&longitude=${m.lon}&localityLanguage=${lang}`).catch(() => ({}));
   if (!locating) return;
   locating = wxEdit = false;
@@ -1403,7 +1404,7 @@ $('mod').addEventListener('submit', async e => {
     if (!name || !url) return;
     if (shortcuts.length < 6) {
       shortcuts.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, url });
-      localStorage.setItem('shortcuts', JSON.stringify(shortcuts));
+      save('shortcuts', shortcuts);
     }
     scAdd = false;
     renderMod(true);
@@ -1413,7 +1414,7 @@ $('mod').addEventListener('submit', async e => {
     const title = $('calTitle').value.trim(), time = $('calTime').value.trim();
     if (!title || !calDay) return;
     localCal.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, date: calDay, time });
-    localStorage.setItem('localCal', JSON.stringify(localCal));
+    save('localCal', localCal);
     readCal(); drawBuds(); renderMod(true);
     return;
   }
@@ -1453,7 +1454,7 @@ const act = {
     if (host) { send('openShortcut', { v: x.url }); setOpen(false); }
     else if (/^https?:\/\//i.test(x.url)) window.open(x.url, '_blank', 'noopener');
   },
-  scDel: id => { shortcuts = shortcuts.filter(s => s.id !== id); localStorage.setItem('shortcuts', JSON.stringify(shortcuts)); },
+  scDel: id => { shortcuts = shortcuts.filter(s => s.id !== id); save('shortcuts', shortcuts); },
   calcCopy: () => {
     if (!calcResult) return;
     copied = 999;
@@ -1465,7 +1466,7 @@ const act = {
   win: v => { send('winSettings', { v }); setOpen(false); },
   cal: n => { calOff = +n ? calOff + +n : 0; if (!+n) calDay = ''; readCal(); },
   calDay: v => { calDay = !v || calDay === v ? '' : v; },
-  calDelLocal: id => { localCal = localCal.filter(x => x.id !== id); localStorage.setItem('localCal', JSON.stringify(localCal)); readCal(); drawBuds(); },
+  calDelLocal: id => { localCal = localCal.filter(x => x.id !== id); save('localCal', localCal); readCal(); drawBuds(); },
   calGoogle: () => {
     const title = $('calTitle')?.value.trim() || '', time = $('calTime')?.value.trim() || '';
     const base = calDay || dayKey(new Date()), [y, m, d] = base.split('-').map(Number);
@@ -1655,7 +1656,7 @@ $('cfg').addEventListener('input', e => {
   e.target.style.setProperty('--v', ((islandAlpha - 45) / 55 * 100).toFixed(1) + '%');
   if ($('alphaVal')) $('alphaVal').textContent = t('pct', { n: islandAlpha });
   applyAlpha();
-  localStorage.setItem('islandAlpha', JSON.stringify(islandAlpha));
+  save('islandAlpha', islandAlpha);
 });
 $('cfg').addEventListener('change', e => { if (e.target.id === 'hideAppsIn') saveHideApps(e.target); });
 $('cfg').addEventListener('keydown', e => { if (e.target.id === 'hideAppsIn' && e.key === 'Enter') { e.preventDefault(); saveHideApps(e.target); e.target.blur(); } });
@@ -1667,7 +1668,7 @@ $('cfg').addEventListener('click', e => {
   else if (b.dataset.hide) {
     const k = b.dataset.hide;
     hide = hide.includes(k) ? hide.filter(x => x !== k) : [...hide, k];
-    localStorage.setItem('hide', JSON.stringify(hide));
+    save('hide', hide);
     $('nav').querySelector(`[data-sec="${k}"]`).hidden = hide.includes(k);
     syncNavSep();
     drawBuds(); drawPill();
@@ -1677,9 +1678,9 @@ $('cfg').addEventListener('click', e => {
   else if (b.id === 'hist') toggleNotes();
   else if (b.id === 'auto') { S.autostart = !S.autostart; renderCfg(); send('pref', { key: 'autostart', v: +S.autostart }); }
   else if (b.id === 'tuck') { S.tuck = !S.tuck; renderCfg(); send('tuck', { v: +S.tuck }); }
-  else if (b.id === 'tuckMini') { tuckMini = !tuckMini; localStorage.setItem('tuckMini', JSON.stringify(tuckMini)); renderCfg(); drawEdge(); size(); }
-  else if (b.id === 'navLabels') { navLabels = !navLabels; localStorage.setItem('navLabels', JSON.stringify(navLabels)); applyNavLabels(); renderCfg(); size(); }
-  else if (b.id === 'autoAccent') { autoAccent = !autoAccent; localStorage.setItem('autoAccent', JSON.stringify(autoAccent)); syncAccent(); renderCfg(); }
+  else if (b.id === 'tuckMini') { tuckMini = !tuckMini; save('tuckMini', tuckMini); renderCfg(); drawEdge(); size(); }
+  else if (b.id === 'navLabels') { navLabels = !navLabels; save('navLabels', navLabels); applyNavLabels(); renderCfg(); size(); }
+  else if (b.id === 'autoAccent') { autoAccent = !autoAccent; save('autoAccent', autoAccent); syncAccent(); renderCfg(); }
   else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
   else send(b.id);
 });
@@ -1830,7 +1831,7 @@ function reorder(all) {                                // all: görünen düğme
   const mid = b => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };   // sallanırken orta nokta oynamaz
   const was = all.map(mid), focus = document.activeElement, next = [...all];
   order = order.map(k => hide.includes(k) ? k : next.shift().dataset.sec);
-  localStorage.setItem('order', JSON.stringify(order));
+  save('order', order);
   $('nav').append(...order.map(k => $('nav').querySelector(`[data-sec="${k}"]`)));
   syncNavSep();
   if ($('nav').contains(focus)) focus.focus({ preventScroll: true });

@@ -62,6 +62,8 @@ if (aliveEn && aliveTr) {
   for (const k of Object.keys(aliveTr.ui || {})) if (!(k in (aliveEn.ui || {}))) fail(`alive/i18n/tr.json: ui.${k} fazlalık`);
   for (const m of aliveHtml.matchAll(/data-t="([^"]+)"/g))
     if (!(m[1] in (aliveEn.ui || {}))) fail(`alive/settings.html: bilinmeyen UI anahtarı ${m[1]}`);
+  for (const m of aliveHtml.matchAll(/\bt\(\s*['"]([^'"]+)['"]\s*[,)]/g))
+    if (!(m[1] in (aliveEn.ui || {}))) fail(`alive/settings.html: t('${m[1]}') alive/i18n/en.json'da yok`);
 }
 
 // 2c. Aura ayar sayfası (prototype/aura): dil dosyaları aynı anahtarları taşır, data-t anahtarları tanımlı, her efektin adı, açıklaması ve küçük resmi var
@@ -73,6 +75,8 @@ if (auraEn && auraTr) {
   for (const k of Object.keys(auraTr.ui || {})) if (!(k in (auraEn.ui || {}))) fail(`aura/i18n/tr.json: ui.${k} fazlalık`);
   for (const m of auraHtml.matchAll(/data-t="([^"]+)"/g))
     if (!(m[1] in (auraEn.ui || {}))) fail(`aura/settings.html: bilinmeyen UI anahtarı ${m[1]}`);
+  for (const m of auraHtml.matchAll(/\bt\(\s*['"]([^'"]+)['"]\s*[,)]/g))
+    if (!(m[1] in (auraEn.ui || {}))) fail(`aura/settings.html: t('${m[1]}') aura/i18n/en.json'da yok`);
   const ids = (/Ids = \{([^}]*)\}/.exec(read('host/AuraFx.cs')) || [, ''])[1].match(/"([a-z]+)"/g) || [];
   if (!ids.length) fail('host/AuraFx.cs: AuraEffect.Ids okunamadı');
   for (const q of ids) {
