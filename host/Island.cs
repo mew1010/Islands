@@ -19,7 +19,7 @@ sealed class IslandWindow : Form
     float scale = 1;
     IntPtr before;                                      // menü açılmadan önce çalışılan pencere: menü kapanınca ona dönülür
     double pill = 180, sideL, sideR;                    // kapalı adanın ve sol/sağındaki yan adaların genişliği (mantıksal px)
-    bool open, closing, tucked, covering, pinned;       // tucked: üst kenarda yalnız çizgi görünüyor; covering: ada bir pencerenin başlık çubuğunu örtüyor; pinned: menü dışarı tıklamayla kapanmaz
+    bool open, closing, tucked, covering, pinned;       // tucked: üst kenarda yalnız şerit görünüyor; covering: ada bir pencerenin başlık çubuğunu örtüyor; pinned: menü dışarı tıklamayla kapanmaz
 
     public Screen Area;
     public Action ClipChanged;                          // panoya yeni bir şey kopyalandı
@@ -66,10 +66,10 @@ sealed class IslandWindow : Form
         Send("{\"t\":\"area\"}");                       // sayfa şeklin boyunu yeniden bildirir
     }
 
-    // Tıklanabilen alan: şekil ve gölgesi (mantıksal px, üst ortadan); saklanmışken yalnız çizginin kendisi
+    // Tıklanabilen alan: şekil ve gölgesi (mantıksal px, üst ortadan); saklanmışken yalnız şeridin kendisi
     void SetShape(double w, double h)
     {
-        double m = tucked ? 0 : open ? 56 : 15, top = tucked ? 0 : 6;
+        double m = tucked ? 0 : open ? 56 : 15, top = tucked ? 0 : 4;
         int pw = Math.Min(Width, (int)Math.Ceiling((w + 2 * m) * scale)), ph = Math.Min(Height, (int)Math.Ceiling((top + h + m) * scale));
         int l = !tucked && !open && sideL > 0 ? (int)Math.Ceiling((sideL + 16) * scale) : 0;
         int r = !tucked && !open && sideR > 0 ? (int)Math.Ceiling((sideR + 16) * scale) : 0;
@@ -208,7 +208,7 @@ sealed class IslandWindow : Form
         Refresh(true);
         Rectangle b = Area.Bounds;                      // adanın çekilmemiş, kapalı hâlinin yeri
         int w = (int)(pill * scale), sl = (int)(sideL * scale), sr = (int)(sideR * scale);
-        bool cover = Settings.Tuck && Occlusion.OverTitle(new Rectangle(b.Left + (b.Width - w) / 2 - sl, b.Top + (int)(6 * scale), w + sl + sr, (int)(34 * scale)), (int)(48 * scale));
+        bool cover = Occlusion.OverTitle(new Rectangle(b.Left + (b.Width - w) / 2 - sl, b.Top + (int)(4 * scale), w + sl + sr, (int)(34 * scale)), (int)(48 * scale));
         if (cover != covering) { covering = cover; SendTuck(); }
     }
 

@@ -64,10 +64,6 @@
     "secSys": "Sistem",
     "islandSections": "Adadaki bölümler",
     "islandSectionsNote": "Kullanmadığına bas, üst sıradan gizlensin. Üstteki simgelere uzun basınca sıraları değişir",
-    "tuck": "Pencerelerin üstünde saklan",
-    "tuckNote": "Fareyi ekranın üst kenarına götürünce iner",
-    "tuckMini": "Saklanınca küçük şerit",
-    "tuckMiniNote": "Çalan şarkı; müzik yokken saat ve hava",
     "navLabels": "Simge adları",
     "navLabelsNote": "Bölüm simgelerinin altında adlarını göster",
     "monNum": "Ekran {n}",
@@ -333,9 +329,7 @@
     "hideApps": "Gizlenecek uygulamalar",
     "hideAppsNote": "Virgülle ayrılmış işlem adları (ör. obs64, valorant)",
     "hideAppsPh": "obs64, valorant",
-    "ctxOpen": "Adayı aç",
-    "ctxTuckOn": "Pencerelerde saklanmayı aç",
-    "ctxTuckOff": "Pencerelerde saklanmayı kapat"
+    "ctxOpen": "Adayı aç"
   },
   "host": {
     "greetMorning": "Günaydın!",

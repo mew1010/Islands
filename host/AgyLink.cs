@@ -89,7 +89,7 @@ sealed class AgyLink : IDisposable
         {
             Session s;
             found = sessions.TryGetValue(id, out s);
-            if (found) { name = s.Name ?? ""; isCloud = s.Cloud; sessions.Remove(id); }
+            if (found) { name = s.Name ?? ""; isCloud = s.Cloud; if (s.State == "done") sessions.Remove(id); }   // süren iş listede kalır
         }
         if (!found) return;
         Send();

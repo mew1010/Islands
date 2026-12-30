@@ -256,5 +256,19 @@
       "The island hidden over a window now stays as a small strip without music too: time and weather",
       "The hidden strip gets a coloured edge while an approval or reminder is waiting"
     ]
+  },
+  "1.9.2": {
+    "tr": [
+      "Saklanan şerit büyüdü: sayaç ile çalışan Claude ve Antigravity logoları da görünür; ada pencerelerin üstünde artık hep saklanır",
+      "Claude logosuna basınca o sohbet açılır, ipucunda sohbetin adı yazar",
+      "Parlaklık ayarında ekranların adı ve çözünürlüğü yazar",
+      "Uzun istemler Yapay Zeka kartından taşmaz; adanın üst boşluğu ve hizaları düzeldi"
+    ],
+    "en": [
+      "The hidden strip is larger and also shows the timer and the logos of a running Claude or Antigravity; the island now always hides over windows",
+      "Clicking the Claude logo opens that chat, and its tooltip shows the chat's name",
+      "Brightness shows each monitor's name and resolution",
+      "Long prompts no longer spill out of the AI card; the gap above the island and its alignment are fixed"
+    ]
   }
 }

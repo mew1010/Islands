@@ -554,7 +554,7 @@ class HostContext : ApplicationContext
             "vol", Settings.Mute ? 0 : Settings.Vol, "wall", Settings.Wall && !manualPause && !panic,
             "alive", pet != null && !PetSettings.Hidden && !panic, "aura", aura != null && AuraSettings.On && !panic,
             "pet", PetSettings.Pet, "coat", PetSettings.Coat, "kitten", PetSettings.Kitten, "effect", AuraSettings.Effect,
-            "tuck", Settings.Tuck, "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
+            "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
             "monitors", Settings.MonitorList(), "monitor", Settings.Monitor, "islandMonitor", Settings.IslandMonitor, "hideApps", Settings.HideApps,
             "favs", Settings.Favs, "params", Settings.Params,
             "update", Json.Obj("version", updateVersion, "status", updateStatus, "error", updateError,
@@ -562,7 +562,7 @@ class HostContext : ApplicationContext
             "sync", CloudSync.StateObj()));
     }
 
-    // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura / tuck {v: 0 | 1}, vol {v: 0..100}; canlı bölümlerinkiler Feeds.cs'te
+    // Adadan gelen iletiler (island.html): theme / pet / coat / effect {id} (kapalıysa açar), wall / alive / aura {v: 0 | 1}, vol {v: 0..100}; canlı bölümlerinkiler Feeds.cs'te
     void OnIslandMessage(Dictionary<string, object> m, IslandWindow sender)
     {
         object v;
@@ -604,7 +604,6 @@ class HostContext : ApplicationContext
             }
             case "hideApps": Settings.HideApps = (v as string ?? "").Trim(); SaveSoon(); return;
             case "wall": SetWall(on); return;
-            case "tuck": Settings.Tuck = on; SaveSoon(); return;
             case "pet":
                 OnPetMessage(Json.Obj("t", "pref", "key", "pet", "v", m["id"]));
                 OnPetMessage(Json.Obj("t", "pref", "key", "show", "v", 1));

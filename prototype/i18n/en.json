@@ -64,10 +64,6 @@
     "secSys": "System",
     "islandSections": "Island sections",
     "islandSectionsNote": "Click the ones you don't use to hide them. Press and hold the icons above to reorder them",
-    "tuck": "Hide over windows",
-    "tuckNote": "Move the mouse to the top edge to bring it down",
-    "tuckMini": "Small strip while hidden",
-    "tuckMiniNote": "The song that is playing, or the time and weather",
     "navLabels": "Icon labels",
     "navLabelsNote": "Show names below section icons",
     "monNum": "Display {n}",
@@ -333,9 +329,7 @@
     "hideApps": "Hide over apps",
     "hideAppsNote": "Comma-separated process names (e.g. obs64, valorant)",
     "hideAppsPh": "obs64, valorant",
-    "ctxOpen": "Open island",
-    "ctxTuckOn": "Enable hide over windows",
-    "ctxTuckOff": "Disable hide over windows"
+    "ctxOpen": "Open island"
   },
   "host": {
     "greetMorning": "Good morning!",

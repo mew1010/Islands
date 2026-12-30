@@ -205,7 +205,6 @@ static class Settings
     public static int Vol = 20;                        // genel tercih: ortam sesi düzeyi (0-100)
     public static bool Mute;
     public static bool Wall = true;                    // duvar kâğıdı açık mı (adadaki düğme); bu bilgisayara özeldir (eşitlenmez)
-    public static bool Tuck = true;                    // ada, altındaki pencerenin başlık çubuğunu örtünce saklansın mı; bu bilgisayara özeldir (eşitlenmez)
     public static bool Shade;                          // genel tercih: simge ve etiketlerin arkasına yumuşak gölge
     public static bool Duck = true;                    // genel tercih: başka ses çalarken tema sesi sussun
     public static bool Interact = true;                // genel tercih: masaüstü fare etkileşimi
@@ -366,7 +365,6 @@ static class Settings
             if (root.TryGetValue("duck", out v)) SetPref("duck", v);
             if (root.TryGetValue("interact", out v)) SetPref("interact", v);
             if (root.TryGetValue("wall", out v) && v is int) Wall = (int)v != 0;
-            if (root.TryGetValue("tuck", out v) && v is int) Tuck = (int)v != 0;
             if (root.TryGetValue("monitor", out v) && v is string) Monitor = (string)v;
             if (root.TryGetValue("islandMonitor", out v) && v is string) IslandMonitor = (string)v;
             if (root.TryGetValue("hideApps", out v) && v is string) HideApps = ((string)v).Trim();
@@ -394,7 +392,7 @@ static class Settings
             Directory.CreateDirectory(Log.DataDir);
             Json.WriteAtomic(FilePath, Json.Obj("version", 1, "theme", Theme, "themeOf", ThemeOf, "lang", Lang, "seen", SeenVersion,
                 "fps", Fps, "res", Res, "vol", Vol, "mute", Mute ? 1 : 0, "shade", Shade ? 1 : 0, "duck", Duck ? 1 : 0,
-                "interact", Interact ? 1 : 0, "monitor", Monitor, "islandMonitor", IslandMonitor, "hideApps", HideApps, "wall", Wall ? 1 : 0, "tuck", Tuck ? 1 : 0, "favs", Favs, "params", Params));
+                "interact", Interact ? 1 : 0, "monitor", Monitor, "islandMonitor", IslandMonitor, "hideApps", HideApps, "wall", Wall ? 1 : 0, "favs", Favs, "params", Params));
             CloudSync.MarkDirty();
         }
         catch (Exception ex) { Log.Write("Ayarlar kaydedilemedi: " + ex.Message); }

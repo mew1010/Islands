@@ -19,16 +19,16 @@
     Ses ve parlaklık değişince hap 2 sn göstergeye döner; kullanılan mikrofon turuncu, kamera yeşil noktadır. Dosyalar adaya bırakılır, raftan dışarı sürüklenir
   - Ada bir pencerenin başlık çubuğunu örtüyorsa yukarı çekilir, üst kenarda ince bir çizgi kalır; fare çizgide durunca iner, uzaklaşınca yine çekilir
   - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
-      gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız çizgi görünüyor, pill: kapalı adanın, side: yan adaların genişliği), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, tuck {v} (saklanma ayarı), vol {v:0-100},
+      gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız şerit görünüyor, pill: kapalı adanın, side: yan adaların genişliği), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, vol {v:0-100},
                   monitor {v}, islandMonitor {v}, pin {v: 0|1}, favs {v: [tema]}, set {theme,key,value} (tema ayarı), lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
                   Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, mediaFocus, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
                   radio {id: wifi|bt, v}, winSettings {v: focus|night|ethernet|wifi|bt}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
                   Pets.cs'e: reminders {list} (bütün hatırlatmalar), remAnswer {id, ok: 0|1};
                   Home.cs'e: homeOpen {v} (durum yalnız 1 iken istenir), homeLogin {url,password}, homeCmd {id,command,value}, homeOut;
                   Live.cs'e: limitsRead (yapay zeka bölümü açıldı), drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, agyLink {v}, agyCloud {v}, agyCloudCopy, agySeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
-      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,tuck,autostart,isolated,version,update {version,status,error,percent},sync,monitors [{id,w,h,primary}],monitor,islandMonitor,favs,params {tema: {ayar: değer}} (yalnız değiştirilenler)},
+      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,autostart,isolated,version,update {version,status,error,percent},sync,monitors [{id,w,h,primary}],monitor,islandMonitor,favs,params {tema: {ayar: değer}} (yalnız değiştirilenler)},
               open {v}, area (boyu yeniden bildir), tuck {v: ada bir başlık çubuğunu örtüyor};
-              Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {eth: kablo hızı Mbit/s,wifi,bt,vol,bright,battery,charging} (null: yok), vol {master,apps [{id,name,vol,icon}]},
+              Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {eth: kablo hızı Mbit/s,wifi,bt,vol,bright,brights [{id,idx,name,res,val}] (name: ekranın adı, boş olabilir),battery,charging} (null: yok), vol {master,apps [{id,name,vol,icon}]},
               sys {cpu,cores,ram,ramUsed,ramTotal,disks [{name,used: %,free,total: GB}],battery,charging,battMin (kalan dk, bilinmiyorsa -1),upMin,hist [[cpu,ram]] (2 sn arayla, son 1 dk)}, clip {items},
               location {lat,lon} ya da {fail:true}
               Live.cs'ten: hud {k: vol|bright, v}, inUse {mic,cam: [uygulama]}, batt {items [{id,name,kind,pct,charging}]}, dl {items [{name,mb}]}, shelf {items [{id,name,kind: drop|dl,thumb,dir}]},
@@ -51,24 +51,25 @@
   .wall.on { opacity: 1; }
 
   #isle {
-    position: fixed; top: 6px; left: 50%; width: 180px; height: 34px; translate: -50% 0; transform-origin: 50% 0; overflow: hidden;
+    position: fixed; top: 4px; left: 50%; width: 180px; height: 34px; translate: -50% 0; transform-origin: 50% 0; overflow: hidden;
     background: rgba(8, 11, 10, var(--bg-a, 1)); backdrop-filter: blur(18px); border-radius: 17px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .09), 0 3px 10px rgba(0, 0, 0, .3);
     transition: width .48s var(--spring), height .32s cubic-bezier(.3, .9, .35, 1), border-radius .32s, box-shadow .32s, scale .25s, translate .3s cubic-bezier(.3, .9, .35, 1);
   }
   #isle.up { translate: -50% -58px; transition-timing-function: ease-in; }
-  /* Saklanan adadan kalan çizgi: koyu siyah hem açık hem koyu zeminde net seçilir. Yeri hep durur: inen adayla üst kenar arasında fare boşluğa düşmez */
-  #edge { position: fixed; top: 0; left: 50%; width: 90px; height: 9px; translate: -50% 0; }
-  #edge::before { content: ""; position: absolute; inset: 0 1px 1px; border-radius: 0 0 5px 5px; background: #080b0a; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .16), 0 2px 6px rgba(0, 0, 0, .4); opacity: 0; transition: opacity .2s; }
-  #edge.on::before { opacity: 1; transition-delay: .15s; }
-  #edge.hot::before { background: var(--accent); }
-  #edge.on.mini { width: auto; max-width: 150px; height: 18px; padding: 0 10px 2px; display: flex; align-items: center; gap: 6px; border-radius: 0 0 9px 9px; background: rgba(8, 11, 10, var(--bg-a, .96)); box-shadow: 0 0 0 .5px rgba(255, 255, 255, .14), 0 2px 8px rgba(0, 0, 0, .35); font-size: 10.5px; font-weight: 600; color: #d8dedc; }
-  #edge.mini::before { display: none; }
-  #edge.on.mini.hot { box-shadow: inset 0 0 0 1.5px var(--accent); }
-  #edge.mini .wi { width: 13px; height: 13px; }
+  /* Saklanan adadan kalan şerit. Yeri hep durur ve inen ada kadar genişler: adanın üstündeki boşluk da adadan sayılır */
+  #edge { --wave: shape(from 0 0, curve to 30px 100% with 16.5px 0 / 13.5px 100%, hline to calc(100% - 30px), curve to 100% 0 with calc(100% - 13.5px) 100% / calc(100% - 16.5px) 0, close); position: fixed; top: 0; left: 50%; width: var(--iw, 180px); height: 9px; translate: -50% 0; cursor: pointer; }
+  #edge.on { width: auto; max-width: 260px; height: 24px; padding: 0 28px 2px; display: flex; align-items: center; gap: 8px; border-radius: 0 0 11px 11px; clip-path: var(--wave); background: rgba(8, 11, 10, var(--bg-a, .96)); font-size: 12px; font-weight: 600; color: #d8dedc; white-space: nowrap; }
+  #edge.on.hot { background: var(--accent); }
+  #edge.on.hot::before { content: ""; position: absolute; z-index: -1; inset: 0 2.5px 1.5px; clip-path: var(--wave); background: #080b0a; }
+  #edge .wi, #edge .i { width: 15px; height: 15px; flex: none; }
   /* Şarkının neresinde: --p saniyede bir drawEdge'den gelir, arasını geçiş doldurur */
-  #edge.mini::after { content: ""; position: absolute; inset: auto 7px 0; height: 2px; border-radius: 1px; background: var(--accent); transform-origin: 0 0; scale: var(--p, 0) 1; transition: scale 1s linear; }
-  #edge.mini .mt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  #edge.mini .eq { height: 9px; gap: 1.5px; flex: none; }
+  #edge.on::after { content: ""; position: absolute; inset: auto 30px 0; height: 2px; border-radius: 1px; background: var(--accent); transform-origin: 0 0; scale: var(--p, 0) 1; transition: scale 1s linear; }
+  #edge .mt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #edge .eq { height: 11px; gap: 1.5px; flex: none; }
+  #edge .tm { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+  #edge .ai { display: inline-flex; flex: none; animation: aiRun 1.8s ease-in-out infinite; }
+  #edge .ai.ask { animation: none; border-radius: 50%; box-shadow: 0 0 0 2px #ffc94d; }
+  @keyframes aiRun { 50% { opacity: .45; } }
   #isle:not(.open):hover { scale: 1.05; }
   #isle:not(.open):active { scale: .98; }
   #isle.open {
@@ -122,6 +123,8 @@
   #sky { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 17px; }
   #sky[hidden] { display: none; }
   #pill.line { padding-bottom: 5px; }
+  #pill.line .art { translate: 0 2.5px; }                /* yazı çizgiye yer açar, kapak hapın yuvarlak ucuyla eş merkezli kalır */
+  #pill:has(.art) #dayline { left: 39px; right: 14px; }   /* yazının başından çubukların sonuna */
   #dayline { position: absolute; left: 17px; right: 17px; bottom: 3.5px; height: 2.5px; border-radius: 2px; background: rgba(255, 255, 255, .17); pointer-events: none; }
   #dayline[hidden] { display: none; }
   #dayline i { position: absolute; top: 0; height: 100%; border-radius: 2px; }
@@ -180,7 +183,7 @@
   #pill .dot.cam { background: #3ddc6b; }
 
   /* Yan adalar: hapın solundaki ve sağındaki yuvarlaklar. Genişliği JS verir (içeriğin boyu), geçişi buradadır */
-  .buds { position: fixed; top: 6px; display: flex; gap: 6px; transition: left .48s var(--spring), right .48s var(--spring), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
+  .buds { position: fixed; top: 0; padding-top: 4px; display: flex; gap: 6px; transition: left .48s var(--spring), right .48s var(--spring), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
   #budsL { right: calc(50% + var(--pw, 180px) / 2 + 6px); flex-direction: row-reverse; }
   #budsR { left: calc(50% + var(--pw, 180px) / 2 + 6px); }
   .up ~ .buds { translate: 0 -58px; transition-timing-function: ease-in; }
@@ -362,6 +365,7 @@
   .net-item:hover { background: rgba(255, 255, 255, .09); }
   .net-item svg { width: 16px !important; height: 16px !important; opacity: .8; }
   .sl { display: grid; grid-template-columns: 24px 118px 1fr 42px; gap: 12px; align-items: center; }
+  .sl b small { display: block; color: #a3aba8; font-size: 11px; font-weight: 500; }
   .sl > :last-child { text-align: right; color: #a3aba8; }
   .sl img { display: block; width: 24px; height: 24px; }
   /* Ses: kutunun kendisi kaydırıcıdır, dolan kısım uygulamanın rengidir (--c0). Parlaklık sabitlenir ki beyaz yazı her renkte okunsun */
@@ -409,6 +413,8 @@
   .aicard .aihd { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
   .aicard .aihd svg { width: 18px !important; height: 18px !important; }
   .aicard .adot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; margin-left: auto; }
+  .aicard > .g { grid-template-columns: minmax(0, 1fr); }   /* uzun ad ve not kartı genişletmez, kısalır */
+  .airow .sp { min-width: 0; }
   .aicard .none { padding: 10px 4px; }
   .aicard .none small { margin: 6px auto 0; }
   .aicard .aiact { display: grid; grid-template-columns: 1fr 1fr; align-content: end; gap: 8px; }
@@ -479,7 +485,7 @@
   /* Hayvanın cinsleri ve sağ tık menüsü: küçük pencere */
   .pop { position: absolute; z-index: 2; border-radius: 14px; background: rgba(20, 26, 24, var(--bg-a, .94)); backdrop-filter: blur(18px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 12px 32px rgba(0, 0, 0, .6); animation: pop .18s cubic-bezier(.3, .9, .35, 1); }
   .pop[hidden] { display: none; }
-  #ctxMenu { position: fixed; top: 46px; left: 50%; translate: -50% 0; z-index: 10; min-width: 215px; padding: 5px; display: flex; flex-direction: column; gap: 2px; }
+  #ctxMenu { position: fixed; top: 44px; left: 50%; translate: -50% 0; z-index: 10; min-width: 215px; padding: 5px; display: flex; flex-direction: column; gap: 2px; }
   #ctxMenu[hidden] { display: none; }
   #ctxMenu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 600; text-align: left; color: #e8eeec; transition: background-color .15s; }
   #ctxMenu button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
@@ -651,7 +657,7 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
 const host = window.chrome?.webview, send = (t, o) => host?.postMessage(JSON.stringify({ t, ...o }));
 // Durum: programda ana programdan gelir, tarayıcıda yalnız burada yaşar
-const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {}, monitors: [], monitor: '', islandMonitor: '', hideApps: '', favs: [], params: {} };
+const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', autostart: false, isolated: false, version: '', update: {}, sync: {}, monitors: [], monitor: '', islandMonitor: '', hideApps: '', favs: [], params: {} };
 let themes, ui, al, names, pets, effects, theme, areaTimer, sent = 0, sentW = 0, tab, sec, cfg = false, notes = '';
 
 const nameOf = t => names[t.id]?.name || t.name;
@@ -676,6 +682,7 @@ function size() {
   $('isle').style.width = from.offsetWidth + 'px';
   $('isle').style.height = h + 'px';
   document.documentElement.style.setProperty('--pw', $('pill').offsetWidth + 'px');
+  $('edge').style.setProperty('--iw', from.offsetWidth + 'px');
   if (!host) return;
   // Büyürken alan önce, küçülürken animasyon bitince değişir: şekil yarıda kesilmez
   const up = $('isle').classList.contains('up'), line = $('edge'), ctxOpen = !open && !$('ctxMenu').hidden;
@@ -696,15 +703,19 @@ function size() {
 /* ---------- Saklanma: covered ana programdan gelir, peek (indi) fareden, biten sayaçtan ya da kapanan menüden ---------- */
 let covered = false, peek = false, over = false, peekTimer, sentL = 0, sentR = 0;
 function drawEdge() {
-  const up = $('isle').classList.contains('up'), mini = up && tuckMini, song = mini && !!D.media.title && !!D.media.playing && !hide.includes('music');
-  const edge = $('edge'), was = edge.classList.contains('mini');
-  edge.classList.toggle('mini', mini);
-  const html = song ? `<span class="mt">${esc(D.media.title)}</span>${bars(4)}`
-    : mini ? `<span class="num">${esc(clock())}</span>${wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span class="num">${Number(wx.now.temp)}°</span>` : ''}` : '';
+  const up = $('isle').classList.contains('up'), song = up && !!D.media.title && !!D.media.playing && !hide.includes('music'), edge = $('edge');
+  const timer = up && (TM.run || TM.done) && !hide.includes('time'), left = timer ? TM.done ? '0:00' : mmss(TM.left) : '';
+  const ai = (k, color) => D[k].items.some(x => x.state !== 'done') ? `<span class="ai${D[k].items.some(x => x.state === 'ask') ? ' ask' : ''}" style="color:${color}">${ic(k)}</span>` : '';
+  const html = !up ? '' : (timer ? `<span class="tm">${ic('time')}<span class="num"></span></span>` : '')
+    + (song ? `<span class="mt">${esc(D.media.title)}</span>${bars(4)}`
+      : `<span>${esc(clock())}</span>${wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}°</span>` : ''}`)
+    + (hide.includes('ai') ? '' : ai('claude', '#e58a64') + ai('agy', '#4fb8ff'));
   const diff = drawEdge.last !== html;                  // innerHTML ile kıyaslanmaz: & ya da tırnaklı adda hep farklı çıkar, çubuklar başa sarardı
   if (diff) edge.innerHTML = drawEdge.last = html;
-  if (mini) edge.style.setProperty('--p', song && D.media.dur > 0 ? (songPos() / D.media.dur).toFixed(4) : 0);
-  return was !== mini || diff;
+  const num = edge.querySelector('.tm .num'), grew = !!num && num.textContent.length !== left.length;
+  if (num) num.textContent = left;                      // saniye ayrı yazılır: her saniye baştan çizilse çubuklar başa sarardı
+  edge.style.setProperty('--p', song && D.media.dur > 0 ? (songPos() / D.media.dur).toFixed(4) : 0);
+  return diff || grew;
 }
 function settle() {
   const open = $('isle').classList.contains('open'), up = covered && !peek && !open;
@@ -730,10 +741,10 @@ for (const el of [$('edge'), $('isle'), $('budsL'), $('budsR'), $('ctxMenu')]) {
 }
 let glowAt = null;
 $('isle').addEventListener('pointermove', e => {
-  if (!glowAt) requestAnimationFrame(() => { $('glow').style.setProperty('--mx', glowAt.clientX + 'px'); $('glow').style.setProperty('--my', glowAt.clientY - 6 + 'px'); glowAt = null; });
+  if (!glowAt) requestAnimationFrame(() => { $('glow').style.setProperty('--mx', glowAt.clientX + 'px'); $('glow').style.setProperty('--my', glowAt.clientY - 4 + 'px'); glowAt = null; });
   glowAt = e;
 });
-$('edge').addEventListener('click', () => { if (covered) setPeek(true, 0); });
+$('edge').addEventListener('click', () => { if ($('isle').classList.contains('up')) setPeek(true, 0); else if (!open_()) setOpen(true); });
 
 const card = (id, name, thumb, pet) => `<button type="button" class="card${pet ? ' pet' : ''}" data-id="${id}" title="${esc(name)}"><span class="thumb"${thumb ? ` style="background:${esc(thumb)}"` : ''}></span><span class="name">${esc(name)}</span></button>`;
 const ownParams = th => (th.groups || []).flatMap(g => g.params);
@@ -931,8 +942,7 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   theme:'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.7-2-.5-1.7.5-3 2.3-3h2a3 3 0 0 0 3-3c0-5.5-4-10-9-10zM7.5 12v.1M10 7.5v.1M15 7.5v.1',
   gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM10.4 5.6L10.7 2.8L13.3 2.8L13.6 5.6L15.4 6.3L17.6 4.6L19.4 6.4L17.7 8.6L18.4 10.4L21.2 10.7L21.2 13.3L18.4 13.6L17.7 15.4L19.4 17.6L17.6 19.4L15.4 17.7L13.6 18.4L13.3 21.2L10.7 21.2L10.4 18.4L8.6 17.7L6.4 19.4L4.6 17.6L6.3 15.4L5.6 13.6L2.8 13.3L2.8 10.7L5.6 10.4L6.3 8.6L4.6 6.4L6.4 4.6L8.6 6.3z',
   ai:'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2zM18.5 3.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
-  claude:'M12 12L13.4 4.1M12 12L18.2 5.2M12 12L19.7 10.0M12 12L20.8 14.8M12 12L17.1 18.2M12 12L13.1 21.1M12 12L8.5 19.2M12 12L4.1 16.8M12 12L4.0 11.8M12 12L4.4 6.8M12 12L8.9 4.6',
-  agy:'M4.2 19.5C6.8 11.2 9.3 4.5 12 4.5c2.7 0 5.2 6.7 7.8 15M7.2 15.2c2.8-2.1 6.8-2.1 9.6 0',
+  claude:'M11.6 11.4L13.0 3.5M11.6 11.4L17.8 4.6M11.6 11.4L19.3 9.4M11.6 11.4L20.4 14.2M11.6 11.4L16.7 17.6M11.6 11.4L12.7 20.5M11.6 11.4L8.1 18.6M11.6 11.4L3.7 16.2M11.6 11.4L3.6 11.2M11.6 11.4L4.0 6.2M11.6 11.4L8.5 4.0',
   refresh:'M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5',
   pin:'M12 17v5M9 10.8V6a1 1 0 0 0-1-1H7.5V3.5h9V5H16a1 1 0 0 0-1 1v4.8l2 2.2v1.5H7V13z',
   batt:'M3 8.5A1.5 1.5 0 0 1 4.5 7h12A1.5 1.5 0 0 1 18 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 3 15.5zM20.5 10.5v3',
@@ -960,14 +970,15 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   star:'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z'};
 const WX_ICONS = new Set(['sun', 'moon', 'part', 'partN', 'cloud', 'rain', 'snow', 'storm', 'fog']);
 const wi = k => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><use href="#w-${WX_ICONS.has(k) ? k : 'cloud'}"/></svg>`;   // renkli hava simgesi
-const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k] || ICONS.bt}"/></svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const AGY = 'data:image/webp;base64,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';   // Antigravity'nin kendi simgesi
+const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true">${k === 'agy' ? `<image href="${AGY}" x="1" y="1" width="22" height="22"/>` : `<path d="${ICONS[k] || ICONS.bt}"/>`}</svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const safeImg = u => typeof u === 'string' && (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https?:\/\/[^\s"'()<>]+$/.test(u)) ? u : '';
 const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, wifiList: null, btList: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, agy: { items: [] }, ics: { state: 'none' }, rem: { items: [] }, limits: {}, agyLimits: {}, home: { state: 'off', devices: [] } };   // ana programdan gelen son iletiler
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const storedArr = k => { const v = stored(k, []); return Array.isArray(v) ? v : []; };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const migrate = list => [...new Set(list.map(k => k === 'claude' ? 'ai' : k))];
-let hide = migrate(storedArr('hide')), navLabels = !!stored('navLabels', false), tuckMini = !!stored('tuckStrip', true), autoAccent = stored('autoAccent', true) !== false, pinned = false;
+let hide = migrate(storedArr('hide')), navLabels = !!stored('navLabels', false), autoAccent = stored('autoAccent', true) !== false, pinned = false;
 let islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100));
 const applyAlpha = () => document.documentElement.style.setProperty('--bg-a', (islandAlpha / 100).toFixed(2));
 applyAlpha();
@@ -981,7 +992,7 @@ const open_ = () => $('isle').classList.contains('open');
 const date = (o, d = new Date()) => d.toLocaleDateString(lang, o), clock = () => new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 const mmss = s => (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0');
 const slider = (k, v, label) => `<input type="range" min="0" max="100" value="${v}" data-r="${esc(k)}" aria-label="${esc(label)}" style="--v:${v}%">`;
-const line = (icon, name, k, v) => `<div class="sl">${icon}<b class="ell" title="${esc(name)}">${esc(name)}</b>${slider(k, v, name)}<span class="num">${t('pct', { n: v })}</span></div>`;
+const line = (icon, name, k, v, sub) => `<div class="sl">${icon}<b class="ell" title="${esc(name)}">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</b>${slider(k, v, name)}<span class="num">${t('pct', { n: v })}</span></div>`;
 const fillBar = (icon, name, k, v, big = '', c = '') => `<div class="fill${big}"${c ? ` style="--c0:${c}"` : ''}>${slider(k, v, name)}<span class="num">${t('pct', { n: v })}</span><span class="r">${icon}<span class="ell" title="${esc(name)}">${esc(name)}</span></span></div>`;
 // Uygulamanın rengi simgesinden çıkar: canlı pikseller ağır basar. Resim yüklenene kadar tema rengi durur
 const iconHues = {};
@@ -1333,7 +1344,7 @@ const M = {
     })();
     const brights = Array.isArray(c.brights) && c.brights.length > 1 ? c.brights : null;
     const brightSl = brights
-      ? brights.map(b => line(ic('sun'), t('ctrlBrightMon', { n: b.idx }), 'bright:' + b.id, b.val)).join('')
+      ? brights.map(b => line(ic('sun'), b.name || t('ctrlBrightMon', { n: b.idx }), 'bright:' + b.id, b.val, b.res)).join('')
       : (c.bright == null ? '' : line(ic('sun'), t('ctrlBright'), 'bright', c.bright));
     const pcBatt = D.batt.items.find(d => d.kind === 'pc'), bPct = pcBatt ? pcBatt.pct : c.battery, bChg = pcBatt ? pcBatt.charging : c.charging;
     const battCard = bPct == null ? '' : `<div class="c" style="margin-top:10px"><div class="r"><span class="ic">${ic(bChg ? 'bolt' : 'batt')}</span><span class="sp"><b>${esc(t('sysBattery'))}</b><small>${esc(bChg ? t('sysCharging') : t('sysOnBattery'))}</small></span><b class="num" style="font-size:19px">${t('pct', { n: bPct })}</b></div><div class="meter" style="--v:${Math.max(0, bPct)}%${bPct <= 20 && !bChg ? ';--accent:#ff9b5e' : ''}"></div></div>`;
@@ -1553,8 +1564,8 @@ function budList() {
   const addAi = (k, color, state) => {
     const items = D[k].items, ask = items.filter(x => x.state === 'ask'), run = items.filter(x => x.state === 'run'), done = items.filter(x => x.state === 'done' && !x.seen);
     const mark = `<span style="color:${color}">${ic(k)}</span>`;
-    if (state === 'ask' && ask.length) R.push({ k, o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'ai', cls: 'ask', title: ask.map(x => x.name).join(', ') });
-    if (state === 'run' && !ask.length && run.length) R.push({ k, o: mark, c: color, p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'ai', title: run.map(x => x.name).join(', ') });
+    if (state === 'ask' && ask.length) R.push({ k, o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'ai', cls: 'ask', title: ask.map(x => x.name).join(', '), run: () => act.aiOpen(k + ':' + ask[0].id) });
+    if (state === 'run' && !ask.length && run.length) R.push({ k, o: mark, c: color, p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'ai', title: run.map(x => x.name).join(', '), run: () => act.aiOpen(k + ':' + run[0].id) });
     if (state === 'done' && !ask.length && !run.length && done.length) R.push({ k, o: `<span style="color:#5fd38a">${ic('ok')}</span>`, c: '#5fd38a', p: 100, text: t('clDone') + (done[0].name ? ' · ' + done[0].name : ''), sec: 'ai', title: done.map(x => x.name).join(', '), run: () => act.aiOpen(k + ':' + done[0].id) });
   };
   addAi('claude', '#e58a64', 'ask');
@@ -1997,7 +2008,7 @@ const act = {
   },
   aiOpen: v => {
     const i = v.indexOf(':'), k = v.slice(0, i), id = v.slice(i + 1);
-    if (D[k]?.items) D[k].items = D[k].items.filter(x => String(x.id) !== id);
+    if (D[k]?.items) D[k].items = D[k].items.filter(x => String(x.id) !== id || x.state !== 'done');
     send(k === 'agy' ? 'agyOpen' : 'claudeOpen', { id });
     setOpen(false);
     drawBuds();
@@ -2117,8 +2128,6 @@ function renderCfg() {
   const alphaRow = `<div class="cfg-sl" title="${esc(t('islandAlphaNote'))}"><span class="txt">${esc(t('islandAlpha'))}</span><input type="range" id="alphaRange" min="45" max="100" value="${islandAlpha}" aria-label="${esc(t('islandAlpha'))}" style="--v:${((islandAlpha - 45) / 55 * 100).toFixed(1)}%"><span class="num" id="alphaVal">${t('pct', { n: islandAlpha })}</span></div>`;
   const appearanceCard = card_(t('cfgAppearance'), alphaRow
     + row(t('navLabels'), t('navLabelsNote'), sw('navLabels', navLabels))
-    + row(t('tuck'), t('tuckNote'), sw('tuck', S.tuck))
-    + row(t('tuckMini'), t('tuckMiniNote'), sw('tuckMini', tuckMini))
     + row(t('autoAccent'), t('autoAccentNote'), sw('autoAccent', autoAccent)));
   const syncRow = y.signedIn
     ? `<div class="row" title="${esc(state)}">${y.photo ? `<img class="face" src="${esc(y.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="txt ell">${esc(y.name || y.email)}</span>${btn('syncNow', t('syncNow'), '', syncing)}${btn('syncSignOut', t('syncSignOut'))}</div>`
@@ -2179,8 +2188,6 @@ $('cfg').addEventListener('click', e => {
   }
   else if (b.id === 'hist') toggleNotes();
   else if (b.id === 'auto') { S.autostart = !S.autostart; renderCfg(); send('pref', { key: 'autostart', v: +S.autostart }); }
-  else if (b.id === 'tuck') { S.tuck = !S.tuck; renderCfg(); send('tuck', { v: +S.tuck }); }
-  else if (b.id === 'tuckMini') { tuckMini = !tuckMini; save('tuckStrip', tuckMini); renderCfg(); drawEdge(); size(); }
   else if (b.id === 'navLabels') { navLabels = !navLabels; save('navLabels', navLabels); applyNavLabels(); renderCfg(); size(); }
   else if (b.id === 'autoAccent') { autoAccent = !autoAccent; save('autoAccent', autoAccent); syncAccent(); renderCfg(); }
   else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
@@ -2272,9 +2279,8 @@ function openCtxMenu(e) {
   const up = $('isle').classList.contains('up');
   const m = $('ctxMenu');
   m.innerHTML = `<button type="button" role="menuitem" data-ctx="open">${ic('theme')}<span>${esc(t('ctxOpen'))}</span></button>`
-    + `<button type="button" role="menuitem" data-ctx="tuck">${ic('pin')}<span>${esc(t(S.tuck ? 'ctxTuckOff' : 'ctxTuckOn'))}</span></button>`
     + `<button type="button" role="menuitem" data-ctx="gear">${ic('gear')}<span>${esc(t('settings'))}</span></button>`;
-  m.style.top = (up ? $('edge').offsetHeight + 6 : 46) + 'px';
+  m.style.top = (up ? $('edge').offsetHeight + 6 : 44) + 'px';
   m.hidden = false;
   size();
   m.querySelector('button')?.focus({ preventScroll: true });
@@ -2292,7 +2298,6 @@ $('ctxMenu').addEventListener('click', e => {
   if (!a) return;
   $('ctxMenu').hidden = true;
   if (a === 'open') setOpen(true);
-  else if (a === 'tuck') { S.tuck = !S.tuck; send('tuck', { v: +S.tuck }); if (cfg) renderCfg(); size(); }
   else if (a === 'gear') { setOpen(true); go('gear'); }
 });
 $('pill').addEventListener('click', e => {
@@ -2435,7 +2440,7 @@ $('grid').addEventListener('click', e => {
 document.addEventListener('pointerdown', e => {
   document.documentElement.classList.remove('kbd');
   if (!e.target.closest('.pop') && !$('ctxMenu').hidden) closePops();
-  if (!$('isle').contains(e.target)) { if (!pinned && !e.target.closest('#ctxMenu')) setOpen(false); return; }
+  if (!$('isle').contains(e.target)) { if (!pinned && !e.target.closest('#ctxMenu, #edge')) setOpen(false); return; }
   if (!e.target.closest('#nav button')) endEdit();
   if (!e.target.closest('.pop')) closePops();
 });
@@ -2532,7 +2537,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         if (m.t === 'home' && !$('line').hidden) lineRead();
         news(m.t, old);
         if (m.t === 'inUse' || m.t === 'batt' || m.t === 'ctrl') drawPill();
-        if (m.t === 'claude' || m.t === 'agy' || m.t === 'rem') $('edge').classList.toggle('hot', hot());
+        if (m.t === 'claude' || m.t === 'agy' || m.t === 'rem') { $('edge').classList.toggle('hot', hot()); if ($('isle').classList.contains('up') && drawEdge()) size(); }
         drawBuds();
         if (m.t === 'media') { m.got = Date.now(); document.documentElement.classList.toggle('playing', !!m.playing); syncAccent(); drawPill(); }
         if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'ctrl', ics: 'cal', claude: 'ai', agy: 'ai', limits: 'ai', agyLimits: 'ai', rem: 'time', wifiList: 'ctrl', btList: 'ctrl' }[m.t] || sec === 'today')) renderMod();
@@ -2561,7 +2566,6 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         if (open_()) size();
       }
       else if (k === 'navLabels') { navLabels = !!stored('navLabels', false); applyNavLabels(); if (cfg) renderCfg(); size(); }
-      else if (k === 'tuckStrip') { tuckMini = !!stored('tuckStrip', true); drawEdge(); if (cfg) renderCfg(); size(); }
       else if (k === 'autoAccent') { autoAccent = stored('autoAccent', true) !== false; syncAccent(); if (cfg) renderCfg(); }
       else if (k === 'islandAlpha') { islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100)); applyAlpha(); if (cfg) renderCfg(); }
       else if (k === 'shortcuts') { shortcuts = storedArr('shortcuts'); if (open_() && sec === 'ctrl') renderMod(); }

@@ -10,6 +10,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 sealed class ClaudeLink : IDisposable
@@ -19,7 +20,7 @@ sealed class ClaudeLink : IDisposable
     static readonly string[,] Events = { { "UserPromptSubmit", null }, { "PreToolUse", "AskUserQuestion|ExitPlanMode" }, { "PostToolUse", null }, { "PermissionRequest", null },
         { "Notification", "permission_prompt|elicitation_dialog|agent_needs_input" }, { "Stop", null }, { "SessionEnd", null } };
 
-    sealed class Session { public string Id, Name, Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
+    sealed class Session { public string Id, Name, Title = "", Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -97,12 +98,66 @@ sealed class ClaudeLink : IDisposable
         {
             Session s;
             found = sessions.TryGetValue(id, out s);
-            if (found) { name = s.Name ?? ""; isCloud = s.Cloud; sessions.Remove(id); }
+            if (found) { name = s.Name ?? ""; isCloud = s.Cloud; if (s.State == "done") sessions.Remove(id); }   // süren iş listede kalır
         }
         if (!found) return;
         Send();
+        string local = isCloud ? null : AppSession(id);
+        if (local != null) try { System.Diagnostics.Process.Start("claude://code/continue?session=" + local); return; } catch (Exception ex) { Log.Write("Claude sohbeti açılamadı: " + ex.GetType().Name); }
         Native.FocusAppWindow(name, new[] { "Claude" }, isCloud);
     }
+    // Masaüstü uygulaması sohbeti kendi kimliğiyle açar; Claude Code kimliğinin karşılığı oturum dosyasındadır. Terminalde açılan oturumun dosyası yoktur
+    static string AppSession(string id)
+    {
+        try
+        {
+            var roots = new List<string> { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude") };
+            string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
+            if (Directory.Exists(data)) roots.AddRange(Directory.GetDirectories(data));
+            var files = new List<FileInfo>();
+            foreach (string r in roots)
+            {
+                var d = new DirectoryInfo(Path.Combine(r, "claude-code-sessions"));
+                if (d.Exists) files.AddRange(d.GetFiles("local_*.json", SearchOption.AllDirectories));
+            }
+            files.Sort(delegate(FileInfo a, FileInfo b) { return b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc); });
+            var mine = new Regex("\"cliSessionId\"\\s*:\\s*\"" + Regex.Escape(id) + "\"");
+            foreach (FileInfo f in files)
+            {
+                string name = Path.GetFileNameWithoutExtension(f.Name);
+                if (!Regex.IsMatch(name, "^local_[A-Za-z0-9-]{1,64}$")) continue;
+                try { if (mine.IsMatch(File.ReadAllText(f.FullName))) return name; } catch (IOException) { }   // yazılan ya da silinen dosya
+            }
+        }
+        catch (Exception ex) { Log.Write("Claude sohbeti aranamadı: " + ex.GetType().Name); }
+        return null;
+    }
+
+    // Sohbetin adı kayda sık sık yeniden yazılır, sonuna bakmak yeter
+    static string Title(string log)
+    {
+        try
+        {
+            using (var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                f.Seek(-Math.Min(f.Length, 256 << 10), SeekOrigin.End);
+                using (var sr = new StreamReader(f, Encoding.UTF8))
+                {
+                    string[] lines = sr.ReadToEnd().Split('\n');
+                    for (int i = lines.Length - 1; i >= 0; i--)
+                    {
+                        if (!lines[i].StartsWith("{\"type\":\"custom-title\"") && !lines[i].StartsWith("{\"type\":\"ai-title\"")) continue;
+                        var m = Json.Parse(lines[i]) as Dictionary<string, object>;
+                        string t = m == null ? "" : Str(m, "customTitle") + Str(m, "aiTitle");
+                        if (t.Trim() != "") return t.Trim();
+                    }
+                }
+            }
+        }
+        catch (Exception) { }                              // kayıt henüz yok ya da satır yarım: klasör adı kalır
+        return "";
+    }
+
     public void Dispose()
     {
         if (on) try { Install(SettingsPath, false); } catch (Exception ex) { Log.Write("Claude kancaları silinemedi: " + ex.GetType().Name); }
@@ -305,8 +360,10 @@ sealed class ClaudeLink : IDisposable
                 if (!sessions.TryGetValue(id, out s)) sessions[id] = s = new Session { Id = id };
                 string name = cwd.TrimEnd('\\', '/');
                 name = name.Substring(name.LastIndexOfAny(new[] { '\\', '/' }) + 1);
-                if (name != "") s.Name = name;
                 if (Str(m, "transcript_path").EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) s.Log = Str(m, "transcript_path");
+                string title = s.Log == "" ? "" : Title(s.Log);
+                if (title != "") s.Title = title;
+                if (s.Title != "") s.Name = s.Title; else if (name != "") s.Name = name;
                 if (ev == "UserPromptSubmit")
                 {
                     string note = Str(m, "prompt").Trim().Split('\n')[0].Trim();

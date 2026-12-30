@@ -582,9 +582,11 @@ sealed class IslandFeeds : IDisposable
 
     // Dizüstünün kendi ekranı WMI ile, harici monitörler DDC/CI ile ayrı ayrı okunur ve ayarlanır.
     // DDC/CI yavaştır (monitöre kablodan sorulur, 40 ms ve üstü): seyrek okunur, yanıt vermeyen monitöre dakikada bir bakılır
-    sealed class BrightEntry { public string Id; public int Idx, Val; }
+    sealed class BrightEntry { public string Id, Name, Res; public int Val; }
     bool ddc, missed, hasWmi;                              // missed: son DDC okuması boşa gitti
     int wmiVal = -1;
+    string wmiName, wmiRes;
+    readonly Dictionary<string, string> monNames = new Dictionary<string, string>();   // aygıt kimliği → ekranın adı
     readonly Dictionary<string, uint> ddcMaxMap = new Dictionary<string, uint>();
     List<BrightEntry> ddcEntries = new List<BrightEntry>();
     DateTime ddcAt, brightHoldUntil;                       // bundan önce yeniden okunmaz
@@ -593,9 +595,9 @@ sealed class IslandFeeds : IDisposable
     {
         var list = new List<object>();
         if (hasWmi && wmiVal >= 0)
-            list.Add(Json.Obj("id", "wmi", "idx", list.Count + 1, "val", wmiVal));
+            list.Add(Json.Obj("id", "wmi", "idx", list.Count + 1, "name", wmiName, "res", wmiRes, "val", wmiVal));
         for (int i = 0; i < ddcEntries.Count; i++)
-            list.Add(Json.Obj("id", ddcEntries[i].Id, "idx", list.Count + 1, "val", ddcEntries[i].Val));
+            list.Add(Json.Obj("id", ddcEntries[i].Id, "idx", list.Count + 1, "name", ddcEntries[i].Name, "res", ddcEntries[i].Res, "val", ddcEntries[i].Val));
         control["brights"] = list;
         control["bright"] = list.Count > 0 ? ((Dictionary<string, object>)list[0])["val"] : null;
     }
@@ -607,10 +609,11 @@ sealed class IslandFeeds : IDisposable
             bool foundWmi = false;
             try
             {
-                foreach (dynamic b in Wmi("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE"))
+                foreach (dynamic b in Wmi("SELECT CurrentBrightness, InstanceName FROM WmiMonitorBrightness WHERE Active=TRUE"))
                 {
                     wmiVal = (int)b.CurrentBrightness;
                     foundWmi = true;
+                    foreach (Screen s in Screen.AllScreens) if (DeviceId(s) == Instance((string)b.InstanceName)) { wmiName = MonName(s); wmiRes = Res(s); }
                     break;
                 }
             }
@@ -635,7 +638,7 @@ sealed class IslandFeeds : IDisposable
                         val = (int)Math.Round(now * 100.0 / max);
                     }
                 });
-                if (val >= 0) found.Add(new BrightEntry { Id = s.DeviceName, Idx = i + 1, Val = val });
+                if (val >= 0) found.Add(new BrightEntry { Id = s.DeviceName, Name = MonName(s), Res = Res(s), Val = val });
             }
             bool keep = found.Count == 0 && ddc && !missed; // meşgul ya da uyanan monitör: kaydırıcı ikinci hatada kalkar
             missed = found.Count == 0;
@@ -645,6 +648,49 @@ sealed class IslandFeeds : IDisposable
         }
         SyncBrightControl();
     }
+
+    static string Res(Screen s) { return s.Bounds.Width + "×" + s.Bounds.Height; }
+    static string Instance(string wmi) { return wmi.Substring(0, Math.Max(0, wmi.LastIndexOf('_'))).ToUpperInvariant(); }
+
+    // \\?\DISPLAY#HPN36B8#5&1&0&UID1#{...} → WMI'deki biçim: DISPLAY\HPN36B8\5&1&0&UID1
+    static string DeviceId(Screen s)
+    {
+        var d = new DisplayDevice { Size = Marshal.SizeOf(typeof(DisplayDevice)) };
+        if (!EnumDisplayDevices(s.DeviceName, 0, ref d, 1)) return "";
+        string[] p = d.Id.Split('#');
+        return p.Length < 3 ? "" : ("DISPLAY\\" + p[1] + "\\" + p[2]).ToUpperInvariant();
+    }
+
+    // Ekranın kendi bildirdiği ad ("HP X24c"); bildirmiyorsa boş
+    string MonName(Screen s)
+    {
+        string id = DeviceId(s), name;
+        if (monNames.TryGetValue(id, out name)) return name;
+        try
+        {
+            foreach (dynamic m in Wmi("SELECT InstanceName, UserFriendlyName FROM WmiMonitorID WHERE Active=TRUE"))
+            {
+                var b = new StringBuilder();
+                var chars = m.UserFriendlyName as Array;
+                if (chars != null) foreach (object c in chars) if (Convert.ToInt32(c) > 0) b.Append((char)Convert.ToInt32(c));
+                monNames[Instance((string)m.InstanceName)] = b.ToString().Trim();
+            }
+        }
+        catch (Exception) { return ""; }                   // sonraki okumada yine denenir
+        if (!monNames.TryGetValue(id, out name)) monNames[id] = name = "";
+        return name;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct DisplayDevice
+    {
+        public int Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Text;
+        public int Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id, Key;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string device, uint index, ref DisplayDevice d, uint flags);
 
     // 0x10: parlaklık. Hat meşgulken ilk soru boşa gidebilir
     static bool Vcp(IntPtr h, out uint type, out uint now, out uint max)

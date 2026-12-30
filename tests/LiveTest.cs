@@ -89,7 +89,8 @@ static class LiveTest
                 Post("PermissionRequest", "", null); Is("onay", State(last), "ask proje ilk satır");
                 Post("Stop", "", "https://kotu.example"); Is("web sayfasının isteği sayılmaz", State(last), "ask proje ilk satır");
                 Post("Stop", "", null); Is("bitti", State(last), "done proje ilk satır");
-                Post("UserPromptSubmit", ",\"prompt\":\"x\"", null);
+                File.WriteAllText(log, "{\"type\":\"custom-title\",\"customTitle\":\"Eski\"}\n{\"type\":\"custom-title\",\"customTitle\":\"Yaz planı\"}\n{}\n");
+                Post("UserPromptSubmit", ",\"prompt\":\"x\"", null); Is("sohbetin adı", State(last), "run Yaz planı x");
                 File.WriteAllText(log, "{\"message\":\"[Request interrupted by user]\"}\n");
                 File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddSeconds(2));
                 link.Tick(); Is("Esc ile kesilen düşer", State(last), "");
