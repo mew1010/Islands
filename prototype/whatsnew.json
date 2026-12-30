@@ -227,5 +227,24 @@
       "Claude's 5-hour and weekly usage appear as two rings, and the island warns you past 90%",
       "Theme settings open from the gear on the card, and starred themes come first"
     ]
+  },
+  "1.9.0": {
+    "major": true,
+    "tr": [
+      "Ses, Sayaç, Sistem, Takvim ve Hava yenilendi: dolan ses çubukları, çevrilen kadran, canlı grafikler, renkli ay ve sıcaklık eğrisi",
+      "Menü simgeleri fare yaklaşınca büyür, altında bölümün adı yazar",
+      "Claude'un yanında Antigravity limitleri de var; ikisi de yenilenmeye kalan süreyi gösterir",
+      "Farenin geldiği kenar hafifçe parlar; saklanan ada küçük bir şeritte çalan şarkıyı ve ses çubuklarını gösterir",
+      "Kontrol'de kablolu bağlantı en üstte; ses ayarı yalnız Ses bölümünde",
+      "Pano tam boy açılır; ekran görüntüleri artık Dosyalar'a düşmez"
+    ],
+    "en": [
+      "Sound, Timer, System, Calendar and Weather have a new look: volume bars that fill, a dial you turn, live graphs, a coloured month and a temperature curve",
+      "Menu icons grow as the mouse comes near, with the section's name below",
+      "Antigravity limits now sit next to Claude's, and both show the time left until they reset",
+      "The edge nearest the mouse glows softly; the hidden island shows the song and sound bars in a small strip",
+      "The wired connection comes first in Control; volume lives only in Sound",
+      "The clipboard opens at full height, and screenshots no longer land in Files"
+    ]
   }
 }

@@ -1,4 +1,4 @@
-// Yan adaların verileri: ses/parlaklık göstergesi, kullanılan mikrofon ve kamera, cihaz pilleri, indirmeler, ekran görüntüleri, dosya rafı ve takvim adresi.
+// Yan adaların verileri: ses/parlaklık göstergesi, kullanılan mikrofon ve kamera, cihaz pilleri, indirmeler, dosya rafı ve takvim adresi.
 // Claude oturumları ClaudeLink.cs'te, kullanım limitleri Limits.cs'tedir. İletiler island.html'in başındaki yorumda listelidir. Raftaki dosyaların yalnız yolu, o da yalnız bellekte tutulur.
 
 using System;
@@ -20,7 +20,7 @@ sealed class IslandLive : IDisposable
     readonly Dictionary<string, string> sent = new Dictionary<string, string>();   // ileti türü → son gönderilen; kilidi kendisi
     readonly HashSet<string> failed = new HashSet<string>();
     readonly AudioWatch audio = new AudioWatch();
-    readonly ClaudeLimits limits;
+    readonly UsageLimits limits, agyLimits;
     readonly ClaudeLink claude;
     readonly AgyLink agy;
     readonly List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
@@ -29,9 +29,10 @@ sealed class IslandLive : IDisposable
     public IslandLive(Action<string> post)
     {
         this.post = post;
-        limits = new ClaudeLimits(delegate(Dictionary<string, object> o) { Send("limits", o); });
+        limits = new UsageLimits(false, delegate(Dictionary<string, object> o) { Send("limits", o); });
+        agyLimits = new UsageLimits(true, delegate(Dictionary<string, object> o) { Send("agyLimits", o); });
         claude = new ClaudeLink(delegate(Dictionary<string, object> o) { Send("claude", o); limits.Set((bool)o["on"]); });
-        agy = new AgyLink(delegate(Dictionary<string, object> o) { Send("agy", o); });
+        agy = new AgyLink(delegate(Dictionary<string, object> o) { Send("agy", o); agyLimits.Set((bool)o["on"]); });
         Run("Yan adalar", Loop);
         Run("Parlaklık", WatchBrightness);
     }
@@ -42,6 +43,7 @@ sealed class IslandLive : IDisposable
     {
         stop = true;
         limits.Dispose();
+        agyLimits.Dispose();
         claude.Dispose();
         agy.Dispose();
         lock (watchers) { foreach (FileSystemWatcher w in watchers) w.Dispose(); watchers.Clear(); }
@@ -63,7 +65,7 @@ sealed class IslandLive : IDisposable
             case "claudeCloud": bool cloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { claude.SetCloud(cloudOn); }); return true;
             case "cloudCopy": if (claude.CloudLine != "") try { Clipboard.SetText(claude.CloudLine); } catch (ExternalException) { } return true;
             case "claudeSeen": claude.Seen(); return true;
-            case "limitsRead": limits.Opened(); return true;
+            case "limitsRead": limits.Opened(); agyLimits.Opened(); return true;
             case "claudeOpen": claude.Open(id as string); return true;
             case "agyLink": agy.Set(v is int && (int)v == 1); return true;
             case "agyCloud": bool agyCloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { agy.SetCloud(agyCloudOn); }); return true;
@@ -112,8 +114,8 @@ sealed class IslandLive : IDisposable
                 Try("piller", Batteries);
                 Try("raf", Prune);
             }
-            if (tick % 17 == 0) { Try("Claude", claude.Tick); Try("Antigravity", agy.Tick); if (!hidden) Try("Claude limitleri", limits.Tick); }
-            if (tick % 200 == 0) Try("klasörler", WatchFolders);
+            if (tick % 17 == 0) { Try("Claude", claude.Tick); Try("Antigravity", agy.Tick); if (!hidden) { Try("Claude limitleri", limits.Tick); Try("Antigravity limitleri", agyLimits.Tick); } }
+            if (tick % 200 == 0) Try("indirme klasörü", WatchDownloads);
             if (tick % 2000 == 1999) ThreadPool.QueueUserWorkItem(delegate { LoadCalendar(); });   // 10 dakikada bir
             tick = (tick + 1) % 2000000;
             Thread.Sleep(300);
@@ -290,7 +292,7 @@ sealed class IslandLive : IDisposable
         return (minor & 32) != 0 ? "mouse" : (minor & 16) != 0 ? "keyboard" : (minor & 15) == 1 || (minor & 15) == 2 ? "pad" : "other";
     }
 
-    // ---- İndirmeler ve ekran görüntüleri ----
+    // ---- İndirmeler ----
     [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
     static string Folder(string id)
     {
@@ -299,31 +301,22 @@ sealed class IslandLive : IDisposable
         if (SHGetKnownFolderPath(ref guid, 0x4000 /* henüz oluşmamışsa da yolunu ver */, IntPtr.Zero, out p) != 0) return "";
         try { return Marshal.PtrToStringUni(p); } finally { Marshal.FreeCoTaskMem(p); }
     }
-    readonly string downloadDir = Folder("374DE290-123F-4565-9164-39C4925E467B"), shotDir = Folder("B7BEDE81-DF94-4682-A7D8-57A52620B86F");
+    readonly string downloadDir = Folder("374DE290-123F-4565-9164-39C4925E467B");
     static readonly string[] Partial = { ".crdownload", ".part", ".opdownload", ".download" };
     internal static bool IsPartial(string path) { return Array.IndexOf(Partial, Path.GetExtension(path).ToLowerInvariant()) >= 0; }
 
-    // Klasör sonradan oluşabilir (ilk ekran görüntüsü), bu yüzden dakikada bir bakılır
-    void WatchFolders()
+    // İzleyici hata verip düşebilir, klasör sonradan oluşabilir: dakikada bir bakılır
+    void WatchDownloads()
     {
-        foreach (string dir in new[] { downloadDir, shotDir })
+        lock (watchers)
         {
-            bool shots = dir == shotDir;
-            lock (watchers)
-            {
-                if (stop || !Directory.Exists(dir) || watchers.Exists(delegate(FileSystemWatcher x) { return x.Path == dir; })) continue;
-                var w = new FileSystemWatcher(dir) { NotifyFilter = NotifyFilters.FileName };
-                // Tarayıcı bitince geçici adı kaldırır: "rapor.pdf.crdownload" → "rapor.pdf"
-                w.Renamed += delegate(object s, RenamedEventArgs e)
-                {
-                    if (shots) { if (IsImage(e.FullPath)) AddLater(e.FullPath, "shot"); }
-                    else if (IsPartial(e.OldFullPath) && !IsPartial(e.FullPath)) AddLater(e.FullPath, "dl");
-                };
-                if (shots) w.Created += delegate(object s, FileSystemEventArgs e) { if (IsImage(e.FullPath)) AddLater(e.FullPath, "shot"); };
-                w.Error += delegate { lock (watchers) { watchers.Remove(w); w.Dispose(); } };   // dakikalık bakış yeniden kurar
-                w.EnableRaisingEvents = true;
-                watchers.Add(w);
-            }
+            if (stop || watchers.Count > 0 || !Directory.Exists(downloadDir)) return;
+            var w = new FileSystemWatcher(downloadDir) { NotifyFilter = NotifyFilters.FileName };
+            // Tarayıcı bitince geçici adı kaldırır: "rapor.pdf.crdownload" → "rapor.pdf"
+            w.Renamed += delegate(object s, RenamedEventArgs e) { if (IsPartial(e.OldFullPath) && !IsPartial(e.FullPath)) AddLater(e.FullPath, "dl"); };
+            w.Error += delegate { lock (watchers) { watchers.Remove(w); w.Dispose(); } };   // dakikalık bakış yeniden kurar
+            w.EnableRaisingEvents = true;
+            watchers.Add(w);
         }
     }
 
@@ -391,7 +384,7 @@ sealed class IslandLive : IDisposable
                 lock (shelf)
                 {
                     Item old = shelf.Find(delegate(Item x) { return string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase); });
-                    if (old != null && old.Kind == kind && kind != "drop") return;   // aynı ekran görüntüsü için iki olay gelebilir
+                    if (old != null && old.Kind == kind && kind != "drop") return;   // aynı dosya için iki olay gelebilir
                     shelf.Remove(old);
                     item = new Item { Id = "f" + ++nextId, Path = path, Kind = kind, Thumb = thumb };
                     shelf.Insert(0, item);

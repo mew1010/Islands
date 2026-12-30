@@ -1,5 +1,5 @@
-// Claude'un 5 saatlik ve haftalık kullanım limitleri: claude.exe'nin /usage çıktısından okunur, yalnız Claude bağlıyken (ClaudeLink) çalışır.
-// Adaya {t:'limits'} gider: five ve week {pct, reset} ya da null, at; hiç okunamadıysa error:1, bağlantı kapalıysa off:1. Zamanlar unix ms, reset 0: bilinmiyor.
+// Claude'un ve Antigravity'nin 5 saatlik ve haftalık kullanım limitleri: claude.exe'nin /usage, agy.exe'nin usage çıktısından okunur, yalnız o yapay zeka bağlıyken (ClaudeLink, AgyLink) çalışır.
+// Adaya {t:'limits'} ve {t:'agyLimits'} gider: five ve week {pct, reset} ya da null, at; hiç okunamadıysa error:1, bağlantı kapalıysa off:1. Zamanlar unix ms, reset 0: bilinmiyor.
 
 using System;
 using System.Collections.Generic;
@@ -9,8 +9,10 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-sealed class ClaudeLimits : IDisposable
+sealed class UsageLimits : IDisposable
 {
+    readonly bool agy;                                     // Antigravity mi, Claude mu
+    readonly string name;
     readonly Action<Dictionary<string, object>> send;
     readonly object gate = new object();                   // aşağıdakilerin kilidi
     bool known, on, busy, good, stop;
@@ -18,7 +20,7 @@ sealed class ClaudeLimits : IDisposable
     Process running;
     string logged = "";
 
-    public ClaudeLimits(Action<Dictionary<string, object>> send) { this.send = send; }
+    public UsageLimits(bool agy, Action<Dictionary<string, object>> send) { this.agy = agy; name = agy ? "Antigravity" : "Claude"; this.send = send; }
 
     public void Set(bool want)
     {
@@ -40,14 +42,14 @@ sealed class ClaudeLimits : IDisposable
             if (!on || busy || stop || (DateTime.UtcNow - tried).TotalMinutes < minutes) return;
             busy = true; tried = DateTime.UtcNow;
         }
-        IslandLive.Run("Claude limitleri", Read);
+        IslandLive.Run(name + " limitleri", Read);
     }
 
     void Read()
     {
         Dictionary<string, object> o = null;
         string error = "limit satırı yok";
-        try { o = Parse(Usage(), DateTime.Now); }
+        try { o = agy ? ParseAgy(Usage()) : Parse(Usage(), DateTime.Now); }
         catch (Exception ex) { error = ex.GetBaseException().Message; }
         lock (gate)
         {
@@ -55,7 +57,7 @@ sealed class ClaudeLimits : IDisposable
             if (!on || stop) return;                       // okurken bağlantı kapandı
             if (o != null) { good = true; o["at"] = Ms(DateTime.UtcNow); send(o); return; }
             if (!good) send(Json.Obj("error", 1));
-            if (error != logged) Log.Write("Claude limitleri okunamadı: " + (logged = error));
+            if (error != logged) Log.Write(name + " limitleri okunamadı: " + (logged = error));
         }
     }
 
@@ -64,9 +66,9 @@ sealed class ClaudeLimits : IDisposable
 
     string Usage()
     {
-        string exe = FindExe();
-        if (exe == null) throw new FileNotFoundException("claude.exe bulunamadı");
-        var info = new ProcessStartInfo(exe, "-p /usage --output-format json --no-session-persistence --safe-mode")
+        string exe = agy ? OnPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"agy\bin\agy.exe"), "agy.exe") : FindExe();
+        if (exe == null) throw new FileNotFoundException(name + " komutu bulunamadı");
+        var info = new ProcessStartInfo(exe, agy ? "usage --json" : "-p /usage --output-format json --no-session-persistence --safe-mode")
         {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath(),
             RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8
@@ -83,8 +85,9 @@ sealed class ClaudeLimits : IDisposable
             {
                 p.StandardInput.Close();
                 var output = p.StandardOutput.ReadToEndAsync();
-                if (!p.WaitForExit(60000)) throw new TimeoutException("claude 60 saniyede yanıt vermedi");
-                if (!output.Wait(5000)) throw new TimeoutException("claude çıktısı kapanmadı");   // arkada kalan alt süreç açık tutabilir
+                if (!p.WaitForExit(60000)) throw new TimeoutException("60 saniyede yanıt gelmedi");
+                if (!output.Wait(5000)) throw new TimeoutException("çıktı kapanmadı");   // arkada kalan alt süreç açık tutabilir
+                if (agy) return output.Result;
                 object text = null;
                 var json = Json.Parse(output.Result) as Dictionary<string, object>;
                 if (json != null) json.TryGetValue("result", out text);
@@ -111,14 +114,18 @@ sealed class ClaudeLimits : IDisposable
             if (File.Exists(exe) && (best == null || File.GetLastWriteTimeUtc(exe) > File.GetLastWriteTimeUtc(best))) best = exe;
         }
         if (best != null) return best;
-        string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".local\bin\claude.exe");
+        // shortcut: npm kurulumunun claude.cmd'si zaman aşımında öldürülünce altındaki node kalabilir; görülürse süreç ağacı öldürülür
+        return OnPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".local\bin\claude.exe"), "claude.exe", "claude.cmd");
+    }
+
+    static string OnPath(string local, params string[] names)
+    {
         if (File.Exists(local)) return local;
         foreach (string entry in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
         {
             string dir = entry.Trim().Trim('"').TrimEnd('\\') + "\\";
             if (dir == "\\" || dir.IndexOf(@"\Microsoft\WindowsApps\", StringComparison.OrdinalIgnoreCase) >= 0) continue;   // oradaki, masaüstü uygulamasıdır
-            // shortcut: npm kurulumunun claude.cmd'si zaman aşımında öldürülünce altındaki node kalabilir; görülürse süreç ağacı öldürülür
-            foreach (string name in new[] { "claude.exe", "claude.cmd" }) if (File.Exists(dir + name)) return dir + name;
+            foreach (string name in names) if (File.Exists(dir + name)) return dir + name;
         }
         return null;
     }
@@ -138,6 +145,25 @@ sealed class ClaudeLimits : IDisposable
         }
         return five == null && week == null ? null : Json.Obj("five", five, "week", week);
     }
+
+    // agy kalanı verir, ada kullanılanı gösterir. Yalnız Gemini grubu alınır; Antigravity'deki Claude ve GPT modellerinin limiti ayrıdır
+    internal static Dictionary<string, object> ParseAgy(string text)
+    {
+        object five = null, week = null;
+        var data = Child(Child(Json.Parse(text), "command"), "data");
+        foreach (object g in Child(data, "groups") as object[] ?? new object[0])
+            foreach (object b in Child(g, "buckets") as object[] ?? new object[0])
+            {
+                object id = Child(b, "id"), left = Child(b, "remaining_fraction");
+                if (left == null || !"gemini-5h".Equals(id) && !"gemini-weekly".Equals(id)) continue;
+                DateTime reset;
+                bool known = DateTime.TryParse(Child(b, "reset_time") as string, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out reset);
+                var limit = Json.Obj("pct", Math.Round(100 - Math.Max(0, Math.Min(1, Convert.ToDouble(left, CultureInfo.InvariantCulture))) * 100, 1), "reset", known ? Ms(reset) : 0L);
+                if ("gemini-5h".Equals(id)) five = limit; else week = limit;
+            }
+        return five == null && week == null ? null : Json.Obj("five", five, "week", week);
+    }
+    static object Child(object o, string key) { object v = null; var d = o as Dictionary<string, object>; if (d != null) d.TryGetValue(key, out v); return v; }
 
     // "Dec 30, 12pm (Europe/Istanbul)" ya da "8pm (Europe/Istanbul)"; saat dilimi bu bilgisayarınki
     static long Reset(string text, DateTime now)

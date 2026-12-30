@@ -11,6 +11,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -151,6 +152,7 @@ sealed class IslandFeeds : IDisposable
             case "winSettings":
                 string page = s == "focus" ? "ms-settings:quiethours"
                     : s == "night" ? "ms-settings:nightlight"
+                    : s == "ethernet" ? "ms-settings:network-ethernet"
                     : s == "wifi" ? "ms-settings:network-wifi"
                     : s == "bt" ? "ms-settings:bluetooth"
                     : null;
@@ -211,6 +213,7 @@ sealed class IslandFeeds : IDisposable
             string v = view;
             if (!hidden)
             {
+                Try("örnek", Sample);
                 Try("müzik", delegate { Send("media", Media()); });
                 if (v == "ctrl") Control();
                 else if (v == "vol") Try("sesler", delegate { Send(v, Json.Obj("master", audio.Master(), "apps", audio.Apps())); });
@@ -528,7 +531,7 @@ sealed class IslandFeeds : IDisposable
         return kind == 1 ? "wifi" : kind == 3 ? "bt" : "";
     }
 
-    readonly Dictionary<string, object> control = Json.Obj("vol", null, "wifi", null, "bt", null, "bright", null, "brights", new List<object>(), "battery", null, "charging", false);   // null: bu bilgisayarda yok ya da henüz okunmadı
+    readonly Dictionary<string, object> control = Json.Obj("vol", null, "eth", null, "wifi", null, "bt", null, "bright", null, "brights", new List<object>(), "battery", null, "charging", false);   // null: bu bilgisayarda yok ya da henüz okunmadı
 
     // Hazır olan hemen gönderilir: radyo ve parlaklığın ilk okunuşu birkaç saniye sürebilir
     void Control()
@@ -538,6 +541,7 @@ sealed class IslandFeeds : IDisposable
         control["battery"] = hasBatt ? (object)(int)Math.Round(power.BatteryLifePercent * 100) : null;
         control["charging"] = power.PowerLineStatus == PowerLineStatus.Online;
         Try("ses", delegate { control["vol"] = audio.Master(); });
+        Try("kablolu ağ", delegate { control["eth"] = EthernetSpeed(); });
         Send("ctrl", control);
         Try("radyo", delegate
         {
@@ -551,6 +555,15 @@ sealed class IslandFeeds : IDisposable
         Send("ctrl", control);
         Try("parlaklık", ReadBrightness);
         Send("ctrl", control);
+    }
+
+    // Kablo takılıysa hızı (Mbit/s), değilse null. Ağ geçidi aranır: VPN ve sanal makinelerin iç ağları sayılmaz
+    static object EthernetSpeed()
+    {
+        foreach (NetworkInterface n in NetworkInterface.GetAllNetworkInterfaces())
+            if (n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType == NetworkInterfaceType.Ethernet && n.Speed > 0
+                && n.Description.IndexOf("Bluetooth", StringComparison.OrdinalIgnoreCase) < 0 && n.GetIPProperties().GatewayAddresses.Count > 0) return n.Speed / 1000000;
+        return null;
     }
 
     static void SetRadio(string key, bool on)
@@ -910,14 +923,31 @@ sealed class IslandFeeds : IDisposable
     [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
     long lastIdle, lastTotal;
+    int cpuNow = -1;
+    DateTime sampledAt;
+    readonly List<object> sysHist = new List<object>();      // son 1 dk: [işlemci, bellek], 2 sn arayla
 
-    Dictionary<string, object> Sys()
+    // Sistem bölümü kapalıyken de çalışır ki grafik açılınca dolu gelsin; iki ucuz çağrıdır, disklere dokunmaz
+    void Sample()
     {
+        double gap = (DateTime.UtcNow - sampledAt).TotalSeconds;
+        if (gap >= 0 && gap < 1.8) return;
+        if (gap < 0 || gap > 10) { sysHist.Clear(); lastTotal = 0; }      // ada gizliydi ya da bilgisayar uyudu
+        sampledAt = DateTime.UtcNow;
         long idle, kernel, user;
         GetSystemTimes(out idle, out kernel, out user);
         long total = kernel + user, span = total - lastTotal;       // kernel, boşta süresini de içerir
-        int cpu = lastTotal == 0 || span <= 0 ? -1 : (int)Math.Round(100.0 * (span - (idle - lastIdle)) / span);
+        cpuNow = lastTotal == 0 || span <= 0 ? -1 : (int)Math.Round(100.0 * (span - (idle - lastIdle)) / span);
         lastIdle = idle; lastTotal = total;
+        if (cpuNow < 0) return;
+        var mem = new MEMORYSTATUSEX { Length = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
+        GlobalMemoryStatusEx(ref mem);
+        sysHist.Add(new List<object> { cpuNow, (int)mem.Load });
+        if (sysHist.Count > 30) sysHist.RemoveAt(0);
+    }
+
+    Dictionary<string, object> Sys()
+    {
         var mem = new MEMORYSTATUSEX { Length = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
         GlobalMemoryStatusEx(ref mem);
         PowerStatus power = SystemInformation.PowerStatus;
@@ -935,10 +965,11 @@ sealed class IslandFeeds : IDisposable
                     "free", Math.Round(disk.TotalFreeSpace / GB), "total", Math.Round(disk.TotalSize / GB)));
             });
         }
-        return Json.Obj("cpu", cpu, "cores", Environment.ProcessorCount,
+        return Json.Obj("cpu", cpuNow, "cores", Environment.ProcessorCount,
             "ram", (int)mem.Load, "ramUsed", Math.Round((mem.Total - mem.Avail) / GB, 1), "ramTotal", Math.Round(mem.Total / GB),
-            "disks", disks,
+            "disks", disks, "hist", sysHist,
             "battery", battery ? (object)(int)Math.Round(power.BatteryLifePercent * 100) : null, "charging", power.PowerLineStatus == PowerLineStatus.Online,
+            "battMin", power.BatteryLifeRemaining > 0 ? power.BatteryLifeRemaining / 60 : -1,
             "upMin", (int)(Stopwatch.GetTimestamp() / Stopwatch.Frequency / 60));
     }
 

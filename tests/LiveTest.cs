@@ -18,7 +18,7 @@ static class LiveTest
     // "yüzde sıfırlanma" ya da "yok"
     static string Limit(string text, string key)
     {
-        var o = ClaudeLimits.Parse(text, new DateTime(2026, 12, 30, 14, 0, 0));
+        var o = UsageLimits.Parse(text, new DateTime(2026, 12, 30, 14, 0, 0));
         var l = o == null ? null : (Dictionary<string, object>)o[key];
         return l == null ? "yok" : Json.Stringify(l["pct"]) + " " + l["reset"];
     }
@@ -35,7 +35,10 @@ static class LiveTest
         Is("limit sıfırlanma okunamadı", Limit("Current session: 7% used · resets Foo 3, 9am", "five"), "7 0");
         Is("limit hafta yok", Limit("Current session: 5% used", "week"), "yok");
         Is("limit yalnız modele ait hafta", Limit("Current week (Sonnet only): 5% used", "week"), "yok");
-        foreach (string s in new[] { "", "Total cost: $0.00", "Current session: çok% used" }) Is("limit bozuk metin " + s, ClaudeLimits.Parse(s, DateTime.Now), null);
+        foreach (string s in new[] { "", "Total cost: $0.00", "Current session: çok% used" }) Is("limit bozuk metin " + s, UsageLimits.Parse(s, DateTime.Now), null);
+        string agy = "{\"command\":{\"data\":{\"groups\":[{\"buckets\":[{\"id\":\"3p-5h\",\"remaining_fraction\":0.1}]},{\"buckets\":[{\"id\":\"gemini-weekly\",\"remaining_fraction\":0.68270695,\"reset_time\":\"2027-01-05T11:01:12Z\"},{\"id\":\"gemini-5h\",\"remaining_fraction\":1}]}]}}}";
+        Is("agy limitleri: kullanılan, yalnız Gemini", Json.Stringify(UsageLimits.ParseAgy(agy)), "{\"five\":{\"pct\":0,\"reset\":0},\"week\":{\"pct\":31.7,\"reset\":1799146872000}}");
+        foreach (string s in new[] { "{}", "[]", "{\"command\":{\"data\":{\"groups\":[{}]}}}" }) Is("agy bozuk çıktı " + s, UsageLimits.ParseAgy(s), null);
         return fails;
     }
 
