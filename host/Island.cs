@@ -198,10 +198,12 @@ sealed class IslandWindow : Form
     public void SetOpen(bool on) { if (!on) pinned = false; if (!on || Visible) Send(on ? "{\"t\":\"open\",\"v\":1}" : "{\"t\":\"open\",\"v\":0}"); }
 
     // Yarım saniyede bir (HostContext.Watch): görünürlük, z sırası ve düğmelerin durumu
-    public void Tick(bool hidden)
+    bool away;                                          // tam ekran bir program yüzünden gizli
+    public void Tick(bool hidden, bool full)
     {
         if (closing) return;
         if (Visible == hidden) { if (hidden && open) SetOpen(false); Visible = !hidden; }
+        if (hidden ? full && !away : away) { away = hidden; Send(away ? "{\"t\":\"away\",\"v\":1}" : "{\"t\":\"away\",\"v\":0}"); }
         if (hidden) return;
         if (!pinned && Native.GetForegroundWindow() != Handle) CloseMenu();   // Windows odağı vermediyse Esc ve dışarı tıklama kapatamaz
         Native.RaiseTopmost(Handle);

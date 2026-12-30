@@ -61,7 +61,7 @@ static class Rt
 
 sealed class IslandFeeds : IDisposable
 {
-    sealed class ClipItem { public string Id, Kind, Text, Thumb, Path, Hash; }
+    sealed class ClipItem { public string Id, Kind, Text, Thumb, Path, Hash; public bool Pinned; }
 
     readonly Action<string> post;
     readonly Dictionary<string, Action> jobs = new Dictionary<string, Action>();   // aynı işten yalnız sonuncusu: kaydırıcı kuyruk biriktirmesin
@@ -73,7 +73,7 @@ sealed class IslandFeeds : IDisposable
     static readonly string ClipDir = Path.Combine(Path.Combine(Path.GetTempPath(), "Islands"), "clip");
     int nextClipId;
     DateTime ignoreClipUntil = DateTime.MinValue;
-    volatile string view = "";
+    volatile Dictionary<object, string> views = new Dictionary<object, string>();   // ada → açık bölümü; yerinde değişmez, yenisi konur
     volatile bool hidden, stop, keepClips;      // keepClips: Pano bölümü gizliyken kopyalananlar hiç okunmaz
 
     public IslandFeeds(Action<string> post)
@@ -93,7 +93,7 @@ sealed class IslandFeeds : IDisposable
     }
 
     public void SetHidden(bool on) { if (hidden == on) return; hidden = on; wake.Set(); }
-    public void Dispose() { stop = true; wake.Set(); ClearClips(); }
+    public void Dispose() { stop = true; wake.Set(); ClearClips(true); }
 
     public string ClipPathOf(string id)
     {
@@ -109,11 +109,20 @@ sealed class IslandFeeds : IDisposable
     // Komuttan sonra gerçek durum aynı kalsa da yeniden gönderilir: sayfa değişikliği olmuş sayar, Windows reddettiyse düzelsin
     void Command(string key, string feed, Action a)
     {
-        Do(key, delegate { try { a(); } finally { if (feed == "media") sent.Remove(feed); else { sent.Remove("ctrl"); sent.Remove("vol"); if (view == "music") sent.Remove("media"); } } });
+        Do(key, delegate { try { a(); } finally { if (feed == "media") sent.Remove(feed); else { sent.Remove("ctrl"); sent.Remove("vol"); if (Viewing("music")) sent.Remove("media"); } } });
+    }
+
+    bool Viewing(string v) { return views.ContainsValue(v); }
+    // Bir ekrandaki ada kapanınca ötekinin canlı bilgisi kesilmesin; kaldırılan ada null ile düşer (arayüz iş parçacığında)
+    public void SetView(object island, string v)
+    {
+        var next = new Dictionary<object, string>(views);
+        if (string.IsNullOrEmpty(v)) next.Remove(island); else next[island] = v;
+        views = next;
     }
 
     // Adanın iletisi buraya aitse true (arayüz iş parçacığında çağrılır)
-    public bool OnPage(string t, Dictionary<string, object> m)
+    public bool OnPage(string t, Dictionary<string, object> m, object sender)
     {
         object v, id;
         m.TryGetValue("v", out v); m.TryGetValue("id", out id);
@@ -121,8 +130,8 @@ sealed class IslandFeeds : IDisposable
         int n = v is int ? (int)v : -1;
         switch (t)
         {
-            case "hello": view = ""; Do("hello", delegate { sent.Clear(); }); return true;
-            case "view": view = s ?? ""; Do("view", delegate { sent.Remove(view); }); return true;
+            case "hello": SetView(sender ?? this, ""); Do("hello", delegate { sent.Clear(); }); return true;
+            case "view": SetView(sender ?? this, s); Do("view", delegate { if (s != null) sent.Remove(s); }); return true;
             case "media": Command("media", "media", delegate { MediaCommand(s); }); return true;
             case "mediaFocus": try { FocusMedia(); } catch (Exception ex) { Log.Write("Müzik penceresi öne alınamadı: " + ex.Message); } return true;
             case "seek": if (n >= 0) Command("seek", "media", delegate { Seek(n); }); return true;
@@ -141,6 +150,7 @@ sealed class IslandFeeds : IDisposable
                     });
                 return true;
             }
+            case "audioOut": if (!string.IsNullOrEmpty(key)) Command("audioOut", "", delegate { AudioWatch.SetOutput(key); }); return true;
             case "appVol": if (key != null && n >= 0 && n <= 100) Command("app " + key, "", delegate { audio.SetApp(key, n / 100f); }); return true;
             case "bright": if (n >= 0 && n <= 100) Command("bright " + (key ?? ""), "", delegate { SetBrightness(n, key); }); return true;
             case "radio": if (key == "wifi" || key == "bt") Command("radio " + key, "", delegate { SetRadio(key, n == 1); }); return true;
@@ -197,8 +207,16 @@ sealed class IslandFeeds : IDisposable
                 }
                 return true;
             case "locate": ThreadPool.QueueUserWorkItem(delegate { Locate(); }); return true;   // izin sorusu ve konum uzun sürebilir: veri iş parçacığı beklemez
-            case "clipClear": ClearClips(); wake.Set(); return true;
-            case "clipKeep": keepClips = n == 1; if (n != 1) { ClearClips(); wake.Set(); } return true;
+            case "clipPin":
+                lock (clips)
+                {
+                    ClipItem c = clips.Find(delegate(ClipItem x) { return x.Id == key; });
+                    if (c != null) c.Pinned = !c.Pinned && clips.FindAll(delegate(ClipItem x) { return x.Pinned; }).Count < ClipMax;
+                }
+                Do("clipPin", delegate { sent.Remove("clip"); });
+                return true;
+            case "clipClear": ClearClips(false); wake.Set(); return true;
+            case "clipKeep": keepClips = n == 1; if (n != 1) { ClearClips(true); wake.Set(); } return true;
         }
         return false;
     }
@@ -210,17 +228,22 @@ sealed class IslandFeeds : IDisposable
             Action[] todo;
             lock (jobs) { todo = new Action[jobs.Count]; jobs.Values.CopyTo(todo, 0); jobs.Clear(); }
             foreach (Action a in todo) Try("komut", a);
-            string v = view;
+            var shown = new HashSet<string>(views.Values);   // iki ekranda iki ayrı bölüm açık olabilir
             if (!hidden)
             {
                 Try("örnek", Sample);
                 Try("müzik", delegate { Send("media", Media()); });
-                if (v == "ctrl") Control();
-                else if (v == "vol") Try("sesler", delegate { Send(v, Json.Obj("master", audio.Master(), "apps", audio.Apps())); });
-                else if (v == "sys") Try("sistem", delegate { Send(v, Sys()); });
-                else if (v == "clip") Send(v, ClipPayload());
+                if (shown.Contains("ctrl")) Control();
+                if (shown.Contains("vol")) Try("sesler", delegate
+                {
+                    string used;
+                    List<object> outs = AudioWatch.Outputs(out used);
+                    Send("vol", Json.Obj("master", audio.Master(), "apps", audio.Apps(), "outs", outs, "out", used));
+                });
+                if (shown.Contains("sys")) Try("sistem", delegate { Send("sys", Sys()); });
+                if (shown.Contains("clip")) Send("clip", ClipPayload());
             }
-            wake.WaitOne(hidden ? Timeout.Infinite : v == "" ? 2000 : 1000);
+            wake.WaitOne(hidden ? Timeout.Infinite : shown.Count == 0 ? 2000 : 1000);
         }
     }
 
@@ -309,7 +332,7 @@ sealed class IslandFeeds : IDisposable
         if (cover == null && coverTries++ < 5) Try("kapak", delegate { cover = Cover(pt.GetProperty("Thumbnail"), p); });   // kapak şarkıdan birkaç saniye geç gelebilir
         if (app != volFor) { volFor = app; vol = volId = null; }
         // Ses yalnız kaydırıcısı görünürken okunur; aygıt yoksa vol null kalır, müzik çalışmayı sürdürür
-        if (view == "music") Try("müzik sesi", delegate
+        if (Viewing("music")) Try("müzik sesi", delegate
         {
             vol = volId = null;
             Dictionary<string, object> a = audio.MediaApp(app);
@@ -415,12 +438,15 @@ sealed class IslandFeeds : IDisposable
         if (v == "next" || v == "prev")
         {
             Thread.Sleep(180);
-            string curTitle = CurrentMediaTitle();
-            if (!ok || string.Equals(curTitle, prevTitle, StringComparison.Ordinal))
+            if (!ok)                                    // oynatıcı "geçtim" dediyse ikinci komut yollanmaz: şarkı iki kez atlardı
             {
+                string curTitle;
                 IntPtr hwnd = FindMediaWindow(app, prevTitle);
                 if (hwnd != IntPtr.Zero)
-                    Native.SendMessage(hwnd, 0x0319 /* WM_APPCOMMAND */, hwnd, new IntPtr((v == "next" ? 11 : 12) << 16));
+                {
+                    IntPtr res;                         // takılmış program adayı da bekletmesin
+                    Native.SendMessageTimeout(hwnd, 0x0319 /* WM_APPCOMMAND */, hwnd, new IntPtr((v == "next" ? 11 : 12) << 16), 0x2 /* SMTO_ABORTIFHUNG */, 500, out res);
+                }
                 byte vk = v == "next" ? (byte)0xB0 : (byte)0xB1;
                 Native.keybd_event(vk, 0, 0, UIntPtr.Zero);
                 Native.keybd_event(vk, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
@@ -786,18 +812,22 @@ sealed class IslandFeeds : IDisposable
 
     sealed class WifiNet { public string Ssid; public int Signal; public bool Connected, Secure = true; }
 
+    static string ConnectedSsid()
+    {
+        foreach (string raw in RunNetsh("wlan show interfaces", 4000).Split('\n'))
+        {
+            Match m = Regex.Match(raw, @"^\s*SSID\s*:\s*(.+)$");
+            if (m.Success) return m.Groups[1].Value.Trim();
+        }
+        return "";
+    }
+
     void ScanWifi()
     {
         var list = new List<object>();
         try
         {
-            string connectedSsid = "";
-            string iface = RunNetsh("wlan show interfaces", 4000);
-            foreach (string raw in iface.Split('\n'))
-            {
-                Match m = Regex.Match(raw, @"^\s*SSID\s*:\s*(.+)$");
-                if (m.Success) { connectedSsid = m.Groups[1].Value.Trim(); break; }
-            }
+            string connectedSsid = ConnectedSsid();
 
             var nets = new Dictionary<string, WifiNet>(StringComparer.OrdinalIgnoreCase);
             string rawNets = RunNetsh("wlan show networks mode=bssid", 6000);
@@ -855,7 +885,13 @@ sealed class IslandFeeds : IDisposable
         string clean = ssid.Replace("\"", "").Replace("\r", "").Replace("\n", "").Trim().TrimEnd('\\');
         if (clean == "") return;
         RunNetsh("wlan connect name=\"" + clean + "\"", 5000);
-        Thread.Sleep(1500);
+        int seen = 0;                                   // parolası yanlış ağ da bir an görünür: arka arkaya iki kez aranır
+        for (int i = 0; i < 6 && seen < 2; i++)
+        {
+            Thread.Sleep(1200);
+            seen = string.Equals(ConnectedSsid(), clean, StringComparison.OrdinalIgnoreCase) ? seen + 1 : 0;
+        }
+        if (seen < 2) post(Json.Stringify(Json.Obj("t", "wifiFail", "v", ssid)));
         ScanWifi();
     }
 
@@ -1036,13 +1072,25 @@ sealed class IslandFeeds : IDisposable
         try { if (File.Exists(path)) File.Delete(path); } catch (Exception) { }
     }
 
-    void ClearClips()
+    const int ClipMax = 12;                                // sabitlenmemişlerin en çoğu; sabitlenenler ayrıca durur
+
+    // Yeni öğe eklendikten sonra (clips kilitliyken): en eski sabitlenmemiş düşer, resminin yolu döner
+    string Evict()
+    {
+        if (clips.FindAll(delegate(ClipItem x) { return !x.Pinned; }).Count <= ClipMax) return null;
+        int i = clips.FindLastIndex(delegate(ClipItem x) { return !x.Pinned; });
+        string path = clips[i].Path;
+        clips.RemoveAt(i);
+        return path;
+    }
+
+    void ClearClips(bool pinned)
     {
         var paths = new List<string>();
         lock (clips)
         {
-            foreach (ClipItem c in clips) if (!string.IsNullOrEmpty(c.Path)) paths.Add(c.Path);
-            clips.Clear();
+            foreach (ClipItem c in clips) if ((pinned || !c.Pinned) && !string.IsNullOrEmpty(c.Path)) paths.Add(c.Path);
+            clips.RemoveAll(delegate(ClipItem x) { return pinned || !x.Pinned; });
         }
         foreach (string p in paths) TryDeleteFile(p);
     }
@@ -1051,8 +1099,9 @@ sealed class IslandFeeds : IDisposable
     {
         var list = new List<object>();
         lock (clips)
-            foreach (ClipItem c in clips)
-                list.Add(Json.Obj("id", c.Id, "kind", c.Kind, "text", c.Text ?? "", "thumb", c.Thumb ?? ""));
+            foreach (bool pinned in new[] { true, false })   // sabitlenenler üstte
+                foreach (ClipItem c in clips)
+                    if (c.Pinned == pinned) list.Add(Json.Obj("id", c.Id, "kind", c.Kind, "text", c.Text ?? "", "thumb", c.Thumb ?? "", "pin", c.Pinned));
         return Json.Obj("items", list);
     }
 
@@ -1095,10 +1144,11 @@ sealed class IslandFeeds : IDisposable
                 string evicted = null;
                 lock (clips)
                 {
+                    bool pin = clips.Exists(delegate(ClipItem x) { return x.Pinned && x.Kind == "text" && x.Text == text; });
                     clips.RemoveAll(delegate(ClipItem x) { return x.Kind == "text" && x.Text == text; });
                     string id = "c" + Interlocked.Increment(ref nextClipId);
-                    clips.Insert(0, new ClipItem { Id = id, Kind = "text", Text = text, Thumb = "", Path = "", Hash = "" });
-                    if (clips.Count > 12) { evicted = clips[12].Path; clips.RemoveAt(12); }
+                    clips.Insert(0, new ClipItem { Id = id, Kind = "text", Text = text, Thumb = "", Path = "", Hash = "", Pinned = pin });
+                    evicted = Evict();
                 }
                 TryDeleteFile(evicted);
                 return;
@@ -1131,7 +1181,7 @@ sealed class IslandFeeds : IDisposable
             using (SHA256 sha = SHA256.Create())
                 sig = img.Width + "x" + img.Height + ":" + Convert.ToBase64String(sha.ComputeHash(png));
             lock (clips)
-                if (clips.Count > 0 && clips[0].Kind == "img" && clips[0].Hash == sig) return;
+                if (clips.Count > 0 && clips[0].Kind == "img" && clips[0].Hash == sig || clips.Exists(delegate(ClipItem x) { return x.Pinned && x.Kind == "img" && x.Hash == sig; })) return;
             string id = "c" + Interlocked.Increment(ref nextClipId);
             string thumb = DataUriRect(img, 240, ImageFormat.Jpeg);
             Directory.CreateDirectory(ClipDir);
@@ -1141,7 +1191,7 @@ sealed class IslandFeeds : IDisposable
             lock (clips)
             {
                 clips.Insert(0, new ClipItem { Id = id, Kind = "img", Text = img.Width + "×" + img.Height, Thumb = thumb, Path = path, Hash = sig });
-                if (clips.Count > 12) { evicted = clips[12].Path; clips.RemoveAt(12); }
+                evicted = Evict();
             }
             TryDeleteFile(evicted);
         }

@@ -13,7 +13,7 @@
   - Takvim, sayaç ve hava yalnız sayfadadır; hava Open-Meteo'dan gelir. Şehir seçilmemişken Hava açılınca Windows'tan konum istenir (bir kez; olmazsa şehir sorulur),
     adı BigDataCloud'dan alınır; şehir ya da konum belli olana dek hiçbir yere bağlanılmaz. Şehir, sayaç, gizli bölümler ve sıraları localStorage'dadır
   - Hap: biten sayaç, soran hatırlatma, kısa haber (yağmur geliyor, sabah özeti), çalışan sayaç, çalan müzik, yoksa hava, saat ve tarih (bir saat içindeki etkinlik tarihin yerine geçer).
-    Arkasında havanın canlandırması (sky.js), alt kenarında gün şeridi vardır; sayaç, şarkı ya da indirme sürerken şerit onu gösterir
+    Arkasında ateş böcekleri (fireflies.js), alt kenarında gün şeridi vardır; sayaç, şarkı ya da indirme sürerken şerit onu gösterir
   - Ada açıkken yazmaya başlayınca tek satırlık kutu açılır (line.js): sayaç, hatırlatma, hesap, evdeki aygıt
   - Yan adalar: hapın sağında en çok dört yuvarlak (Claude, Antigravity, müzik, yaklaşan etkinlik, indirme, dosya, zayıf pil); haber verirken yazıyla genişler. Bölümü gizlenen çıkmaz.
     Ses ve parlaklık değişince hap 2 sn göstergeye döner; kullanılan mikrofon turuncu, kamera yeşil noktadır. Dosyalar adaya bırakılır, raftan dışarı sürüklenir
@@ -22,16 +22,16 @@
       gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız şerit görünüyor, pill: kapalı adanın, side: yan adaların genişliği), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, vol {v:0-100},
                   monitor {v}, islandMonitor {v}, pin {v: 0|1}, favs {v: [tema]}, set {theme,key,value} (tema ayarı), lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
                   Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, mediaFocus, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
-                  radio {id: wifi|bt, v}, winSettings {v: focus|night|ethernet|wifi|bt}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
+                  radio {id: wifi|bt, v}, winSettings {v: focus|night|ethernet|wifi|bt}, clip {v: metin}, clipPin {id} (sabitle ya da bırak), clipClear (sabitler kalır), audioOut {id}, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
                   Pets.cs'e: reminders {list} (bütün hatırlatmalar), remAnswer {id, ok: 0|1};
                   Home.cs'e: homeOpen {v} (durum yalnız 1 iken istenir), homeLogin {url,password}, homeCmd {id,command,value}, homeOut;
-                  Live.cs'e: limitsRead (yapay zeka bölümü açıldı), drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, agyLink {v}, agyCloud {v}, agyCloudCopy, agySeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
+                  Live.cs'e: limitsRead (yapay zeka bölümü açıldı), drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, micMute {v}, claudeDel / agyDel {id}, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, agyLink {v}, agyCloud {v}, agyCloudCopy, agySeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
       alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,autostart,isolated,version,update {version,status,error,percent},sync,monitors [{id,w,h,primary}],monitor,islandMonitor,favs,params {tema: {ayar: değer}} (yalnız değiştirilenler)},
-              open {v}, area (boyu yeniden bildir), tuck {v: ada bir başlık çubuğunu örtüyor};
+              open {v}, area (boyu yeniden bildir), tuck {v: ada bir başlık çubuğunu örtüyor}, away {v: tam ekran program yüzünden gizli}, wake (uyandı ya da ağ geldi);
               Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {eth: kablo hızı Mbit/s,wifi,bt,vol,bright,brights [{id,idx,name,res,val}] (name: ekranın adı, boş olabilir),battery,charging} (null: yok), vol {master,apps [{id,name,vol,icon}]},
               sys {cpu,cores,ram,ramUsed,ramTotal,disks [{name,used: %,free,total: GB}],battery,charging,battMin (kalan dk, bilinmiyorsa -1),upMin,hist [[cpu,ram]] (2 sn arayla, son 1 dk)}, clip {items},
               location {lat,lon} ya da {fail:true}
-              Live.cs'ten: hud {k: vol|bright, v}, inUse {mic,cam: [uygulama]}, batt {items [{id,name,kind,pct,charging}]}, dl {items [{name,mb}]}, shelf {items [{id,name,kind: drop|dl,thumb,dir}]},
+              Live.cs'ten: hud {k: vol|bright, v}, inUse {mic,cam: [uygulama], micOff}, batt {items [{id,name,kind,pct,charging}]}, dl {items [{name,mb}]}, shelf {items [{id,name,kind: drop|dl,thumb,dir}]},
               fresh {id: az önce rafa eklenen}, dragEnd, claude / agy {on,cloud: ''|wait|ok ya da kurulamadıysa signin|rules|net, error,items [{id,name,note,state: run|ask|done,seen,cloud,at}]}, ics {state: none|ok|bad, text},
               limits (Claude) / agyLimits {five,week: {pct,reset: ms} ya da null, at} ya da {error} / {off};
               Pets.cs'ten: rem {items [{id,kind: water|stand|custom,on,every: dk (0: saatli),at: dk,repeat,text,left: dk}], ask: {id,text} ya da null, day: bilgisayar başında olunan son gün}
@@ -120,8 +120,8 @@
   #pill .clk .roll::before { content: attr(data-o); position: absolute; inset: 0; animation: rollout .45s cubic-bezier(.3, .9, .35, 1) forwards; }
   @keyframes rollin { from { translate: 0 60%; } }
   @keyframes rollout { from { opacity: 1; translate: 0 -100%; } to { opacity: 0; translate: 0 -100%; } }
-  #sky { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 17px; }
-  #sky[hidden] { display: none; }
+  #flies { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 17px; }
+  #flies[hidden] { display: none; }
   #pill.line { padding-bottom: 5px; }
   #pill.line .art { translate: 0 2.5px; }                /* yazı çizgiye yer açar, kapak hapın yuvarlak ucuyla eş merkezli kalır */
   #pill:has(.art) #dayline { left: 39px; right: 14px; }   /* yazının başından çubukların sonuna */
@@ -181,6 +181,12 @@
 
   #pill .dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ff9f2e; }
   #pill .dot.cam { background: #3ddc6b; }
+  #pill button.dot { padding: 0; }
+  #pill button.dot::before { content: ''; position: absolute; inset: -9px -6px; border-radius: 9px; }   /* nokta küçük, basılan yer büyük */
+  #pill button.dot:hover { box-shadow: 0 0 0 3px rgba(255, 159, 46, .35); }
+  #pill .micoff { display: inline-flex; align-items: center; gap: 5px; color: #ff9f2e; }
+  #pill #pc:has(> button.dot, > .micoff) > .pill-ctl { right: 26px; border-radius: 0; }
+  #pill #pc:has(> .micoff) > .pill-ctl { right: 118px; }
 
   /* Yan adalar: hapın solundaki ve sağındaki yuvarlaklar. Genişliği JS verir (içeriğin boyu), geçişi buradadır */
   .buds { position: fixed; top: 0; padding-top: 4px; display: flex; gap: 6px; transition: left .48s var(--spring), right .48s var(--spring), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
@@ -224,9 +230,12 @@
   .c.rows { padding-block: 5px; }
   .rows > div { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
   .rows > div:first-child { border-top: 0; }
-  .rows > .airow { display: flex; align-items: center; gap: 12px; width: calc(100% + 14px); min-height: 42px; padding: 6px 7px; margin: 0 -7px; border-radius: 10px; text-align: left; border-top: 1px solid rgba(255, 255, 255, .08); transition: background-color .15s; }
-  .rows > .airow:first-child { border-top: 0; }
-  .rows > .airow:hover { background: rgba(255, 255, 255, .09); }
+  .rows > .airw { gap: 2px; padding: 0; }
+  .airow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 6px 7px; margin: 0 -7px; border-radius: 10px; text-align: left; transition: background-color .15s; }
+  .airow:hover { background: rgba(255, 255, 255, .09); }
+  .rx { flex: none; width: 24px; height: 24px; display: grid; place-items: center; margin: 0 -5px 0 7px; border-radius: 50%; color: #8d9693; transition: background-color .15s, color .15s; }
+  .rx:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+  .rx svg { width: 13px !important; height: 13px !important; }
   .rows .sp { min-width: 0; }
   .tag { flex: none; padding: 4px 10px; border-radius: 9px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); }
 
@@ -461,7 +470,11 @@
   .clip-del { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: rgba(14, 18, 17, .88); color: #cfd6d4; opacity: 0; transition: opacity .15s, background-color .15s, color .15s; }
   .clip-del svg { width: 13px !important; height: 13px !important; }
   .clip-item:hover .clip-del, .clip-item:focus-within .clip-del { opacity: 1; }
-  .clip-del:hover { background: rgba(255, 90, 90, .85); color: #fff; }
+  .clip-del:not(.clip-pin) { right: 32px; }
+  .clip-item:has(> .clip-pin[aria-pressed="true"]) > :first-child { padding-right: 34px; }
+  .clip-pin[aria-pressed="true"] { opacity: 1; color: var(--accent); }
+  .clip-pin:hover { background: rgba(70, 80, 78, .95); color: #fff; }
+  .clip-del:not(.clip-pin):hover { background: rgba(255, 90, 90, .85); color: #fff; }
   .mirror-box { margin-top: 10px; }
   #mirrorVid { width: 100%; max-height: 190px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: #000; transform: scaleX(-1); display: block; }
   .sc-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -603,7 +616,7 @@
 <body>
 <div id="edge" aria-hidden="true"></div>
 <div id="isle">
-  <div id="pill" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"><canvas id="sky" aria-hidden="true" hidden></canvas><span id="pc"></span><span id="dayline" aria-hidden="true" hidden></span></div>
+  <div id="pill" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"><canvas id="flies" aria-hidden="true" hidden></canvas><span id="pc"></span><span id="dayline" aria-hidden="true" hidden></span></div>
   <section id="panel" role="dialog" aria-label="Islands" inert>
     <header id="head"><h1 id="ttl"></h1><nav id="nav"></nav><i id="navTip" aria-hidden="true"></i></header>
     <div id="scroll">
@@ -651,7 +664,7 @@
 </svg>
 <script src="ics.js"></script>
 <script src="line.js"></script>
-<script src="sky.js"></script>
+<script src="fireflies.js"></script>
 <script>
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
@@ -703,11 +716,11 @@ function size() {
 /* ---------- Saklanma: covered ana programdan gelir, peek (indi) fareden, biten sayaçtan ya da kapanan menüden ---------- */
 let covered = false, peek = false, over = false, peekTimer, sentL = 0, sentR = 0;
 function drawEdge() {
-  const up = $('isle').classList.contains('up'), song = up && !!D.media.title && !!D.media.playing && !hide.includes('music'), edge = $('edge');
-  const timer = up && (TM.run || TM.done) && !hide.includes('time'), left = timer ? TM.done ? '0:00' : mmss(TM.left) : '';
+  const up = $('isle').classList.contains('up'), ask = up && why(), song = up && !ask && !!D.media.title && !!D.media.playing && !hide.includes('music'), edge = $('edge');
+  const timer = up && TM.run && !hide.includes('time'), left = timer ? mmss(TM.left) : '';
   const ai = (k, color) => D[k].items.some(x => x.state !== 'done') ? `<span class="ai${D[k].items.some(x => x.state === 'ask') ? ' ask' : ''}" style="color:${color}">${ic(k)}</span>` : '';
   const html = !up ? '' : (timer ? `<span class="tm">${ic('time')}<span class="num"></span></span>` : '')
-    + (song ? `<span class="mt">${esc(D.media.title)}</span>${bars(4)}`
+    + (ask ? `${ask[0]}<span class="mt">${esc(ask[1])}</span>` : song ? `<span class="mt">${esc(D.media.title)}</span>${bars(4)}`
       : `<span>${esc(clock())}</span>${wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}°</span>` : ''}`)
     + (hide.includes('ai') ? '' : ai('claude', '#e58a64') + ai('agy', '#4fb8ff'));
   const diff = drawEdge.last !== html;                  // innerHTML ile kıyaslanmaz: & ya da tırnaklı adda hep farklı çıkar, çubuklar başa sarardı
@@ -722,7 +735,7 @@ function settle() {
   $('isle').classList.toggle('up', up);
   $('edge').classList.toggle('on', up);
   $('edge').classList.toggle('hot', hot());
-  syncSky(); homeWatch();
+  setFlies($('flies'), !open && !up); homeWatch();
   drawEdge();
   $('pill').inert = $('budsL').inert = $('budsR').inert = up || open;
   size();
@@ -744,7 +757,9 @@ $('isle').addEventListener('pointermove', e => {
   if (!glowAt) requestAnimationFrame(() => { $('glow').style.setProperty('--mx', glowAt.clientX + 'px'); $('glow').style.setProperty('--my', glowAt.clientY - 4 + 'px'); glowAt = null; });
   glowAt = e;
 });
-$('edge').addEventListener('click', () => { if ($('isle').classList.contains('up')) setPeek(true, 0); else if (!open_()) setOpen(true); });
+$('pill').addEventListener('pointermove', e => fliesMouse(e.clientX - $('pill').getBoundingClientRect().left));
+$('pill').addEventListener('pointerleave', () => fliesMouse(null));
+$('edge').addEventListener('click', () => { if (!open_()) setOpen(true); });
 
 const card = (id, name, thumb, pet) => `<button type="button" class="card${pet ? ' pet' : ''}" data-id="${id}" title="${esc(name)}"><span class="thumb"${thumb ? ` style="background:${esc(thumb)}"` : ''}></span><span class="name">${esc(name)}</span></button>`;
 const ownParams = th => (th.groups || []).flatMap(g => g.params);
@@ -926,7 +941,8 @@ $('coatPop').addEventListener('click', async e => {
 });
 
 /* ---------- Bölümler ---------- */
-const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+const ICONS = {mic:'M12 3.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V6A2.5 2.5 0 0 1 12 3.5zM6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20M9 20h6',
+  music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   ctrl:'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   vol:'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
   cal:'M5 5.5h14A1.5 1.5 0 0 1 20.5 7v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V7A1.5 1.5 0 0 1 5 5.5zM3.5 10h17M8 3v4M16 3v4',
@@ -982,12 +998,12 @@ let hide = migrate(storedArr('hide')), navLabels = !!stored('navLabels', false),
 let islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100));
 const applyAlpha = () => document.documentElement.style.setProperty('--bg-a', (islandAlpha / 100).toFixed(2));
 applyAlpha();
-let ctrlOpen = '', brightHold = {}, brightTimer = {}, brightPending = {}, hudTimer = 0, localCal = storedArr('localCal');
+let ctrlOpen = '', wifiTry = '', wifiBad = '', brightHold = {}, brightTimer = {}, brightPending = {}, hudTimer = 0, localCal = storedArr('localCal');
 let shortcuts = storedArr('shortcuts'), scAdd = false, mirrorOn = false, mirrorStream = null, mirrorReq = 0, mirrorErr = '';
 let calOff = 0, calDay = '', calEvents = [], wx = stored('wx', null), wxEdit = false, wxNote = '', wxReq = 0, locating = false, copied = -1, copiedTimer = 0, cloudCopied = false, agyCloudCopied = false, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
 let dialOn = false;                                     // kadran çevriliyor
 const TM = Object.assign({ total: 1500, left: 1500, end: 0, run: false, done: false }, stored('timer', {}));   // end: bitiş anı (ms); program kapanıp açılsa da sürer
-TM.total = Math.max(60, +TM.total || 1500);
+TM.total = Math.max(10, +TM.total || 1500);
 const open_ = () => $('isle').classList.contains('open');
 const date = (o, d = new Date()) => d.toLocaleDateString(lang, o), clock = () => new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 const mmss = s => (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0');
@@ -1198,7 +1214,7 @@ const todayEvents = () => hide.includes('cal') ? [] : eventsOn(dayKey(new Date()
 function nextWet() {
   if (!wxShown() || WET.has(wx.now.icon)) return null;
   const now = new Date(), i = (wx.all || []).findIndex(x => x.at.startsWith(dayKey(now) + 'T' + String(now.getHours()).padStart(2, '0')));
-  return i < 0 || WET.has(wx.all[i].icon) ? null : wx.all.slice(i + 1).find(x => WET.has(x.icon) && x.at.startsWith(dayKey(now)));
+  return i < 0 || WET.has(wx.all[i].icon) ? null : wx.all.slice(i + 1).slice(0, 6).find(x => WET.has(x.icon));   // gece yarısından sonrası da sayılır
 }
 // "17:00'de yağmur": ek, saatin okunuşuna uyar
 const wetText = x => { const at = x.at.slice(11); return t({ rain: 'soon_rain', snow: 'soon_snow', storm: 'soon_storm' }[x.icon], { at: lang === 'tr' ? at + "'" + 'da de de te te te da de de da da de de te te te da de de da de de de te'.split(' ')[+at.slice(0, 2)] : hhmm(Date.parse(x.at)) }); };
@@ -1241,28 +1257,35 @@ const remName = r => r.kind === 'water' ? alt('remWater') : r.kind === 'stand' ?
 const remEvery = n => n % 60 ? alt('everyMin', { n }) : alt('everyHour', { n: n / 60 });
 const remAt = r => String(r.at / 60 | 0).padStart(2, '0') + ':' + String(r.at % 60).padStart(2, '0');
 const remClock = r => hhmm(new Date().setHours(0, r.at, 0, 0));   // görünen saat dile uyar; remAt giriş kutusunun biçimidir
+const remDate = k => date({ day: 'numeric', month: 'long' }, new Date(k + 'T00:00'));
+const remWhen = r => r.every ? remEvery(r.every) : r.day ? remDate(r.day) + ', ' + remClock(r) : remClock(r) + ', ' + alt('rep_' + r.repeat);
 const remLeft = n => n <= 0 ? alt('remLeftSoon') : n < 60 ? alt('remLeftMin', { n }) : n % 60 ? alt('remLeftHourMin', { n: n / 60 | 0, m: n % 60 }) : alt('remLeftHour', { n: n / 60 });
-const remToday = () => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return D.rem.items.filter(r => r.on && !r.every && r.at >= m && (r.repeat !== 'weekdays' || d.getDay() % 6)).sort((a, b) => a.at - b.at); };
+const remToday = () => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return D.rem.items.filter(r => r.on && !r.every && r.at >= m && (!r.day || r.day === dayKey(d)) && (r.repeat !== 'weekdays' || d.getDay() % 6)).sort((a, b) => a.at - b.at); };
 function remSave(redraw = true) { send('reminders', { list: D.rem.items }); if (redraw && open_() && sec === 'time') renderMod(true); }
 function remAdd(x) {
   if (D.rem.items.filter(r => r.kind === 'custom').length >= 20) return false;
-  D.rem.items.push({ id: Date.now().toString(36), kind: 'custom', on: true, every: x.every, at: x.at, repeat: x.repeat, text: x.text });
+  D.rem.items.push({ id: Date.now().toString(36), kind: 'custom', on: true, every: x.every, at: x.at, repeat: x.repeat, text: x.text, day: x.day || '' });
   remSave();
   return true;
 }
+// Kutuya yazılan nasıl anlaşıldı: saat ya da süre geçiyor ama anlaşılmıyorsa null, düz yazı saatte bir hatırlatılır
+const remParse = v => { const x = parseLine(v); return x?.k === 'rem' || x?.k === 'timer' ? x : lineTimed(v) ? null : { k: 'rem', every: 60, at: 540, repeat: 'daily', text: v.trim().slice(0, 60) }; };
+const hitText = x => x.k === 'timer' ? x.min % 1 ? t('lineTimerSec', { n: Math.round(x.min * 60) }) : t('lineTimer', { n: x.min }) : remWhen(x) + ' · ' + x.text + (x.want ? ' (' + t('remNear') + ')' : '');
+const remHint = () => { if (!remText.trim()) return ''; const x = remParse(remText); return x ? hitText(x) : t('lineHelp') + ': ' + t('remHow'); };
 function remRow(r) {
   const own = r.kind === 'custom', open = remEdit === r.id, name = remName(r), chip = (a, label, on) => `<button type="button" class="chip" data-a="${a}" aria-pressed="${!!on}">${esc(label)}</button>`;
-  return `<div><span class="sp"><b class="ell" title="${esc(name)}">${esc(name)}</b><small class="num">${esc(r.every ? [remEvery(r.every), r.on && r.left >= 0 && remLeft(r.left)].filter(Boolean).join(', ') : remClock(r) + ', ' + alt('rep_' + r.repeat))}</small></span>`
+  return `<div><span class="sp"><b class="ell" title="${esc(name)}">${esc(name)}</b><small class="num">${esc(r.every ? [remEvery(r.every), r.on && r.left >= 0 && remLeft(r.left)].filter(Boolean).join(', ') : remWhen(r))}</small></span>`
     + `<button type="button" class="round" data-a="remEdit:${esc(r.id)}" aria-expanded="${open}" title="${esc(alt('remEdit'))}" aria-label="${esc(name + ': ' + alt('remEdit'))}">${ic('gear')}</button><button type="button" class="sw" role="switch" data-a="remOn:${esc(r.id)}" aria-checked="${!!r.on}" aria-label="${esc(name)}"></button></div>`
     + (!open ? '' : `<div class="rem-ed" style="border-top:0"><div class="chips">${REM_EVERY.map(n => chip(`remEvery:${r.id}:${n}`, remEvery(n), r.every === n)).join('')}${own ? chip(`remEvery:${r.id}:0`, alt('remAt'), !r.every) : ''}</div>`
       + (own ? `<div class="chips">${r.every ? '' : `<input class="field num" type="time" data-remat="${esc(r.id)}" value="${remAt(r)}" aria-label="${esc(alt('remAt'))}">` + ['once', 'daily', 'weekdays'].map(k => chip(`remRep:${r.id}:${k}`, alt('rep_' + k), r.repeat === k)).join('')}${chip('remDel:' + r.id, alt('remDelete'))}</div>` : '') + '</div>');
 }
 const remBox = () => D.rem.items.length ? `<h3 style="margin:18px 2px 8px" title="${esc(alt('remNote'))}">${esc(t('remTitle'))}</h3><div class="c rows">${D.rem.items.map(remRow).join('')}</div>
-  <form id="remForm" class="r" style="margin-top:10px;gap:8px"><input class="field" id="remIn" maxlength="100" autocomplete="off" value="${esc(remText)}" placeholder="${esc(t('remPh'))}" aria-label="${esc(alt('remWhat'))}"><button class="btn hot" style="height:36px">${esc(alt('remSave'))}</button></form>` : '';
+  <form id="remForm" class="r" style="margin-top:10px;gap:8px"><input class="field" id="remIn" maxlength="100" autocomplete="off" value="${esc(remText)}" placeholder="${esc(t('remPh'))}" aria-label="${esc(alt('remWhat'))}"><button class="btn hot" style="height:36px">${esc(alt('remSave'))}</button></form><small id="remOut" role="status" style="margin:6px 2px 0">${esc(remHint())}</small>` : '';
 
 /* ---------- Claude ve Antigravity limitleri (Limits.cs) ---------- */
 const LIMS = { claude: 'limits', agy: 'agyLimits' };
 const limTop = k => ['five', 'week'].map(w => ({ ...D[LIMS[k]][w], k })).filter(x => x.pct != null && !(x.reset && x.reset < Date.now())).sort((a, b) => b.pct - a.pct)[0];
+const passed = at => { const n = Math.max(1, Math.floor((Date.now() - at) / 6e4)); return n < 60 ? t('timeMin', { n }) : t('sysUpTime', { h: n / 60 | 0, m: n % 60 }); };
 const limLeft = ms => { const n = Math.ceil((ms - Date.now()) / 6e4); return n < 1440 ? remLeft(n) : t('limDays', { d: n / 1440 | 0, h: (n % 1440) / 60 | 0 }); };
 function limBox(k) {
   const l = D[LIMS[k]];
@@ -1325,10 +1348,11 @@ const M = {
     const dropCard = (() => {
       if (ctrlOpen === 'wifi') {
         const items = D.wifiList?.items;
-        const body = !items ? `<small style="padding:6px 2px">${esc(t('ctrlScanning'))}</small>`
+        const body = wifiTry ? `<small style="padding:6px 2px">${esc(t('ctrlConnecting', { name: wifiTry }))}</small>`
+          : !items ? `<small style="padding:6px 2px">${esc(t('ctrlScanning'))}</small>`
           : !items.length ? `<small style="padding:6px 2px">${esc(t('ctrlWifiEmpty'))}</small>`
           : `<div class="rows">${items.map(n => `<button type="button" class="net-item" data-a="wifiConnect:${esc(n.ssid)}">${ic('wifi')}<span class="sp ell"><b>${esc(n.ssid)}</b></span>${n.signal != null ? `<small class="num">${t('pct', { n: n.signal })}</small>` : ''}${n.connected ? `<span class="tag" style="--c:#5fd38a">${esc(t('ctrlConnected'))}</span>` : ''}</button>`).join('')}</div>`;
-        return `<div class="c net-list"><div class="r" style="gap:8px"><b class="sp">Wi-Fi</b><button type="button" class="round" data-a="ctrlScan:wifi" title="${esc(t('ctrlRefresh'))}" aria-label="${esc(t('ctrlRefresh'))}">${ic('refresh')}</button>${btnA('win:wifi', t('ctrlWifiSettings'))}</div>${body}</div>`;
+        return `<div class="c net-list"><div class="r" style="gap:8px"><b class="sp">Wi-Fi</b><button type="button" class="round" data-a="ctrlScan:wifi" title="${esc(t('ctrlRefresh'))}" aria-label="${esc(t('ctrlRefresh'))}">${ic('refresh')}</button>${btnA('win:wifi', t('ctrlWifiSettings'))}</div>${wifiBad ? `<small role="status" style="padding:6px 2px;color:#ffb27a">${esc(t('ctrlWifiFail', { name: wifiBad }))}</small>` : ''}${body}</div>`;
       }
       if (ctrlOpen === 'bt') {
         const items = D.btList?.items;
@@ -1359,6 +1383,7 @@ const M = {
       + dropCard + mirrorBox() + (brightSl && `<div class="c g" style="margin-top:10px">${brightSl}</div>`) + battCard + gearCard + scCard;
   }],
   vol: [() => t('sideSound'), () => (D.vol ? fillBar(ic('vol'), t('volMaster'), 'master', D.vol.master, ' big') : '')
+    + (D.vol?.outs?.length > 1 ? `<h3 style="margin:12px 2px 8px">${esc(t('volOut'))}</h3><div class="chips" style="padding:0">${D.vol.outs.map(o => `<button type="button" class="chip ell" style="max-width:100%" data-a="audioOut:${esc(o.id)}" aria-pressed="${o.id === D.vol.out}" title="${esc(o.name)}">${esc(o.name)}</button>`).join('')}</div>` : '')
     + `<div class="g two" style="margin-top:10px">${(D.vol?.apps || []).map(a => { const ai = safeImg(a.icon); return fillBar(ai ? `<img src="${esc(ai)}" alt="">` : ic('vol'), a.name, 'app:' + a.id, a.vol, '', iconHue(ai)); }).join('')}${fillBar(ic('theme'), t('volTheme'), 'vol', S.vol)}</div>`
     + (D.vol && !D.vol.apps.length ? `<small style="margin:10px 2px 0">${esc(t('volNone'))}</small>` : '')],
   cal: [() => t('secCal'), () => {
@@ -1384,6 +1409,7 @@ const M = {
     if (!wx || wxEdit) return `<form id="wxForm"><div class="r"><input class="field" id="wxCity" maxlength="60" autocomplete="off" placeholder="${esc(t('wxCity'))}" aria-label="${esc(t('wxCity'))}"><button class="btn hot" style="height:36px">${esc(t('wxFind'))}</button>${host ? btnA('locate', t('wxLocate')).replace('class', 'style="height:36px" class') : ''}</div><small style="margin:10px 2px 0;color:#fff" role="status">${esc(locating ? t('wxLocating') : wxNote)}</small><small style="margin:4px 2px 0">${esc(t('wxNote'))}</small></form>`;
     const w = wx.now, city = wx.city || t('wxHere'), head = `<div class="r"><b class="sp ell" style="font-size:16px" title="${esc(city)}">${esc(city)}</b>${btnA('wxEdit', t('wxChange'))}</div>`;
     if (!w) return head + `<b>${esc(wxNote || t('updateChecking'))}</b>`;
+    if (!wx.hours?.length) return head + `<div class="r" style="margin-top:6px;gap:14px"><div class="big1 num">${Number(w.temp)}°</div><b>${esc(wxText(w.icon))}</b></div>`;
     const hs = wx.hours, temps = hs.map(h => Number(h.temp)), lo = Math.min(...temps), span = Math.max(...temps) - lo || 1, dx = 600 / hs.length;
     const pts = temps.map((v, i) => [(i + .5) * dx, 66 - (v - lo) / span * 42]), line = pts.map(p => p.map(n => n.toFixed(1)).join()).join(' ');
     const set = wx.sun && new Date().setHours(0, Math.round(wx.sun[1] * 60), 0, 0), wet = hs.map(h => h.wet).filter(Number.isFinite);
@@ -1395,7 +1421,7 @@ const M = {
   home: [() => t('secHome'), homeBox],
   clip: [() => t('secClip'), () => {
     const has = !!D.clip?.items.length;
-    const head = `<div class="r" style="margin-bottom:10px;gap:8px"><small class="sp ell" role="status">${esc(copied >= 0 ? t('clipDone') : has ? t('clipNote') : '')}</small>${has ? btnA('clipClear', t('clipClear')) : ''}${pinBtn()}</div>`;
+    const head = `<div class="r" style="margin-bottom:10px;gap:8px"><small class="sp ell" role="status">${esc(copied >= 0 ? t('clipDone') : has ? t('clipNote') : '')}</small>${D.clip?.items.some(x => !x.pin) ? btnA('clipClear', t('clipClear')) : ''}${pinBtn()}</div>`;
     if (!has) return head + none(t('clipNone'));
     return head + `<div class="pin">${D.clip.items.map((x, i) => {
       const o = typeof x === 'string' ? { id: String(i), kind: 'text', text: x } : x;
@@ -1403,7 +1429,7 @@ const M = {
       const main = th
         ? `<button type="button" class="clip-btn img" data-a="clip:${i}" data-clip="${esc(o.id)}" title="${esc(t('clipImgTip'))}"><img src="${esc(th)}" alt=""></button>`
         : `<button type="button" class="clip-btn" data-a="clip:${i}"><span>${esc((o.text || '').trim().slice(0, 300))}</span></button>`;
-      return `<div class="c clip-item">${main}<button type="button" class="clip-del" data-a="clipDel:${esc(o.id)}" title="${esc(t('clipDel'))}" aria-label="${esc(t('clipDel'))}">${ic('x')}</button></div>`;
+      return `<div class="c clip-item">${main}${o.id !== String(i) ? `<button type="button" class="clip-del clip-pin" data-a="clipPin:${esc(o.id)}" aria-pressed="${!!o.pin}" title="${esc(t(o.pin ? 'clipUnpin' : 'clipPin'))}" aria-label="${esc(t(o.pin ? 'clipUnpin' : 'clipPin'))}">${ic('pin')}</button>` : ''}<button type="button" class="clip-del" data-a="clipDel:${esc(o.id)}" title="${esc(t('clipDel'))}" aria-label="${esc(t('clipDel'))}">${ic('x')}</button></div>`;
     }).join('')}</div>`;
   }],
   files: [() => t('secFiles'), () => {
@@ -1427,7 +1453,7 @@ const M = {
       const err = (why ? `<small role="status" style="color:#ffb27a">${esc(why)}</small>` : '') + (c.error ? `<small role="status" style="color:#ffb27a">${esc(t(c.error === 'port' ? (agy ? 'agyPort' : 'clPort') : (agy ? 'agySettings' : 'clSettings')))}</small>` : '');
       const off = !c.on && !c.cloud, wait = c.cloud === 'wait' ? `<div><b>${esc(t('clCloudWait'))}</b><small style="margin-top:4px">${esc(t(agy ? 'agyCloudHow' : 'clCloudHow'))}</small></div>` : '';
       const runCol = agy ? '#4fb8ff' : '#f0a183';
-      const row = s => { const [rk, color] = { run: ['clRun', runCol], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state]; return `<button type="button" class="airow" data-a="aiOpen:${k}:${esc(s.id)}" title="${esc(t('aiOpenTip'))}"><span class="sp"><b class="ell">${esc(s.name || name)}</b><small class="ell">${esc([s.cloud && t('clCloudTag'), s.state === 'done' && ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(rk))}</span></button>`; };
+      const row = s => { const [rk, color] = { run: ['clRun', runCol], quiet: ['aiQuiet', '#9aa3a0'], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state], busy = s.state !== 'done'; return `<div class="airw"><button type="button" class="airow" data-a="aiOpen:${k}:${esc(s.id)}" title="${esc(t('aiOpenTip'))}"><span class="sp"><b class="ell">${esc(s.name || name)}</b><small class="ell">${esc([s.cloud && t('clCloudTag'), busy ? s.since > 0 && passed(s.since) : ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(rk))}</span></button>${busy ? `<button type="button" class="rx" data-a="aiDel:${k}:${esc(s.id)}" title="${esc(t('aiDel'))}" aria-label="${esc((s.name || name) + ': ' + t('aiDel'))}">${ic('x')}</button>` : ''}</div>`; };
       const list = off ? none(t(agy ? 'agyOff' : 'clOff'), t(agy ? 'agyOffNote' : 'clOffNote')) : c.items.length ? `<div class="rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t(agy ? 'agyNoneNote' : 'clNoneNote'));
       return `<div class="c aicard">${head}<div>${limBox(k)}</div><div class="g" style="align-content:start">${err}${list}${wait}</div><div class="aiact">${wait || c.cloud === 'ok' ? btnA(copyAct, t(isCopied ? 'clipDone' : 'clCloudCopy'), wait ? 'wide hot' : 'wide') : ''}${btnA(linkAct + (c.on ? ':0' : ':1'), t(c.on ? 'clLocalOff' : 'clLink'), off ? 'hot' : '')}${btnA(cloudAct + (c.cloud ? ':0' : ':1'), t(c.cloud ? 'clCloudOff' : 'clCloud'))}</div></div>`;
     };
@@ -1435,7 +1461,7 @@ const M = {
   }],
   sys: [() => t('secSys'), () => {
     const s = D.sys, warn = on => on ? ';--accent:#ff9b5e' : '';
-    if (!s) return none('');
+    if (!s) return none(t('sysWait'));
     // Her örnek 2 sn'dir; eksik geçmiş solda boş kalır, çizgi sağdan dolar
     const hist = (s.hist || []).slice(-30), graph = (i, c) => {
       if (hist.length < 2) return '<svg></svg>';
@@ -1458,7 +1484,7 @@ Object.keys(M).forEach((k, i, all) => order.includes(k) || order.splice(i && ord
 
 // Yeni veri gelince: değişmediyse ya da bir kaydırıcı/girdi tutuluyorsa dokunulmaz, odak korunur
 function renderMod(force) {
-  if (!M[sec]?.[1] || dialOn || !force && ($('mod').querySelector('input:active, #wxCity, #calUrl') || $('mod').contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) return;
+  if (!M[sec]?.[1] || dialOn || !force && ($('mod').querySelector('input:active, #wxCity, #calUrl') || $('mod').contains(document.activeElement) && document.activeElement.matches('input:not([type="range"])'))) return;   // kaydırıcı odakta kalır, yalnız sürüklenirken dokunulmaz
   const html = M[sec][1]();
   if (!force && renderMod.last === html) return;
   renderMod.last = html;
@@ -1472,6 +1498,13 @@ function renderMod(force) {
 
 $('mod').addEventListener('load', size, true);          // resimler sonradan yüklenir (Pano, Dosyalar): panel yarım açık kalmasın
 
+// Kullanılan mikrofon noktadır, basınca bilgisayarın mikrofonu kapanır; kapalıyken yazıyla durur ki unutulmasın
+function micDot() {
+  if (D.inUse.micOff) return `<span class="micoff">${ic('mic')}${esc(t('micOff'))}</span><button type="button" class="rb" data-mic="0" aria-label="${esc(t('micOpenTip'))}">${esc(t('micOpen'))}</button>`;
+  if (!D.inUse.mic?.length) return '';
+  const tip = esc(t('micOn', { app: D.inUse.mic.join(', ') }) + '. ' + t('micMute'));
+  return `<button type="button" class="dot mic" data-mic="1" title="${tip}" aria-label="${tip}"></button>`;
+}
 function drawPill() {
   const m = D.media, sep = '<i class="sep"></i>';
   const now = Date.now(), dot = (list, c, k) => list?.length ? `<i class="dot ${c}" title="${esc(t(k, { app: list.join(', ') }))}"></i>` : '';
@@ -1479,19 +1512,18 @@ function drawPill() {
   const ask = D.rem.ask, e = hide.includes('cal') ? null : soon.find(x => !x.allDay && minutes(x) > 10 && minutes(x) <= 60);
   const battPill = pcBatt && !pcBatt.charging && !hide.includes('ctrl') ? `${sep}<span class="bpill${pcBatt.pct <= 20 ? ' low' : ''}">${ic('batt')}<span>${t('pct', { n: pcBatt.pct })}</span></span>` : '';
   const pCtl = `<span class="pill-ctl"><button type="button" data-pm="prev" title="${esc(t('musicPrev'))}" aria-label="${esc(t('musicPrev'))}">${solid('M6 5h2.2v14H6zM19 5v14L9 12z')}</button><button type="button" data-pm="play" title="${esc(t('musicPause'))}" aria-label="${esc(t('musicPause'))}">${solid('M6.5 5h4v14h-4zM13.5 5h4v14h-4z')}</button><button type="button" data-pm="next" title="${esc(t('musicNext'))}" aria-label="${esc(t('musicNext'))}">${solid('M15.8 5H18v14h-2.2zM5 5v14l10-7z')}</button></span>`;
-  const face = dropping ? 'drop' : hud.until > now ? 'hud' : TM.done && !hide.includes('time') ? 'done' : ask ? 'ask' + ask.id : note.until > now ? 'note' + note.html : TM.run && !hide.includes('time') ? 'run' : m.title && m.playing && !hide.includes('music') ? 'm' + m.title : 'wx';
+  const face = dropping ? 'drop' : hud.until > now ? 'hud' : ask ? 'ask' + ask.id : note.top && note.until > now ? 'away' : TM.done && !hide.includes('time') ? 'done' : note.until > now ? 'note' + note.html : TM.run && !hide.includes('time') ? 'run' : m.title && m.playing && !hide.includes('music') ? 'm' + m.title : 'wx';
   const html = (dropping ? `<span class="hot">${ic('files')}</span><span>${esc(t('filesDrop'))}</span>`
     : hud.until > now ? `${ic(hud.k === 'vol' ? 'vol' : 'sun')}<span class="hud" style="--v:${hud.v}%${hud.k === 'vol' ? '' : ';--accent:#ffc94d'}"></span><span style="min-width:34px;text-align:right">${t('pct', { n: hud.v })}</span>`
-    : TM.done && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
     : ask ? `<span class="hot">${ic('bell')}</span><span class="cut">${esc(ask.text)}</span><button type="button" class="rb hot" data-rem="1">${esc(t('remOk'))}</button><button type="button" class="rb" data-rem="0">${esc(t('remLater'))}</button>`
+    : note.top && note.until > now ? note.html
+    : TM.done && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
     : note.until > now ? note.html
     : TM.run && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeFocus'))}</span><span class="hot">${mmss(TM.left)}</span>`
     : m.title && m.playing && !hide.includes('music') ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl"><span>${esc(m.title)}</span>${m.artist ? ` <span class="dim">${esc(m.artist)}</span>` : ''}</span>${bars(7)}${pCtl}`
-    : (wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}°</span>${sep}` : '') + `<span class="clk">${[...clock()].map(c => `<i>${esc(c)}</i>`).join('')}</span>${sep}` + (e ? `<span class="cut">${esc(e.title)}</span><span class="hot">${esc(t('timeMin', { n: minutes(e) }))}</span>` : `<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>`) + battPill) + dot(D.inUse.mic, 'mic', 'micOn') + dot(D.inUse.cam, 'cam', 'camOn');
+    : (wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}°</span>${sep}` : '') + `<span class="clk">${[...clock()].map(c => `<i>${esc(c)}</i>`).join('')}</span>${sep}` + (e ? `<span class="cut">${esc(e.title)}</span><span class="hot">${esc(t('timeMin', { n: minutes(e) }))}</span>` : `<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>`) + battPill) + micDot() + dot(D.inUse.cam, 'cam', 'camOn');
   if ($('isle').classList.contains('up') && drawEdge()) size();
   drawLine();
-  drawPill.sky = wxShown() && (face === 'wx' || note.sky && face.startsWith('note')) ? note.until > now && note.sky || wx.now.icon : '';
-  syncSky();
   if (drawPill.last === html) return;
   const old = [...$('pc').querySelectorAll('.clk i')].map(i => i.textContent);
   drawPill.last = html;
@@ -1503,14 +1535,22 @@ function drawPill() {
   if (!open_()) { const w = $('pill').offsetWidth; if (w !== drawPill.w) { drawPill.w = w; size(); } }
 }
 
-// Hap bir süre haber gösterir (yağmur, sabah özeti); sky: arkasındaki hava
+// Hap bir süre haber gösterir (yağmur, sabah özeti)
 let note = { until: 0 };
-function say(html, ms, sky) {
-  note = { html, sky, until: Date.now() + ms };
+function say(html, ms, top) {
+  note = { html, top, until: Date.now() + ms };
   if (covered && !open_()) setPeek(true, 0, ms);
   drawPill(); setTimeout(drawPill, ms + 50);
 }
-const syncSky = () => setSky($('sky'), open_() || $('isle').classList.contains('up') ? '' : drawPill.sky || '');
+// Tam ekran bir program adayı gizlerken olanlar, ada dönünce tek satırda söylenir
+let awayLog = null;
+function setAway(on) {
+  if (on) { awayLog = new Map(); return; }
+  tick();                                               // gizliyken sayfa yavaşlar: biten sayaç şimdi işlenir
+  const done = [...(awayLog || new Map()).values()];
+  awayLog = null;
+  if (done.length) say(`<span class="dim">${esc(t('awayDid'))}</span><span class="cut" style="max-width:none">${esc(done.join(' · '))}</span>`, 10000, true);
+}
 // Hapın alt kenarındaki çizgi: çalışan sayaç, çalan şarkı ya da indirme; yoksa bütün gün
 function drawLine() {
   const m = D.media, bar = (v, c) => `<i style="left:0;width:${(v * 100).toFixed(1)}%;background:${c}"></i>`;
@@ -1534,7 +1574,7 @@ function rainNews() {
   const x = nextWet();
   if (!x || open_() || new Date(x.at) - Date.now() > 2 * HOUR || Date.now() - wetSaid < 3 * HOUR) return;
   wetSaid = Date.now();
-  say(`${wi(x.icon)}<span>${esc(wetText(x))}</span>`, 9000, x.icon);
+  say(`${wi(x.icon)}<span>${esc(wetText(x))}</span>`, 9000);
 }
 // Sabah özeti: günün ilk açılışında bir kez. Kayıt sonra yazılır ki öteki ekrandaki ada da göstersin
 let sumTimer = 0;
@@ -1544,11 +1584,13 @@ function summary(day) {
     if (open_()) { sumTimer = setTimeout(go_, 15000); return; }
     const e = eventsOn(day).find(x => !x.allDay && x.start > Date.now() && !hide.includes('cal')), n = remToday().length, sep = '<i class="sep"></i>';
     const parts = [wxShown() && `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}° ${esc(wxText(wx.now.icon))}</span>`, e && `<span class="hot">${hhmm(e.start)}</span><span class="cut">${esc(e.title)}</span>`, n && `${ic('bell')}<span>${esc(t('sumRem', { n }))}</span>`].filter(Boolean);
-    if (parts.length) say(parts.join(sep), 10000, wx?.now?.icon);
+    if (parts.length) say(parts.join(sep), 10000);
     setTimeout(() => { save('sumDay', day); sumTimer = 0; }, 3000);
   }, 6000);
 }
-const hot = () => TM.done || claudeIs('ask') || agyIs('ask') || !!D.rem.ask;
+// Dikkat isteyen: şerit de aynı yazıyı gösterir. Gizlenen bölüm dikkat çekmez
+const why = () => D.rem.ask ? [ic('bell'), D.rem.ask.text] : TM.done && !hide.includes('time') ? [ic('time'), t('timeDone')] : !hide.includes('ai') && (claudeIs('ask') || agyIs('ask')) ? ['', t('clAsk')] : null;
+const hot = () => !!why();
 
 /* ---------- Yan adalar: sol (müzik & piller) ve sağ (bildirim & işlemler) ---------- */
 let hud = { until: 0 }, dropping = false, dragging = false, fresh = null;
@@ -1646,7 +1688,10 @@ function news(k, old) {
   if (k === 'claude' || k === 'agy') {
     for (const x of D[k].items) {
       const o = old.items.find(y => y.id === x.id);
-      if ((old.on || ['wait', 'ok'].includes(old.cloud)) && x.state !== 'run' && x.state !== o?.state && !x.seen) announce(k, x.state === 'ask' ? 8000 : 5000);
+      if ((old.on || ['wait', 'ok'].includes(old.cloud)) && !['run', 'quiet'].includes(x.state) && x.state !== o?.state && !x.seen) {
+        announce(k, x.state === 'ask' ? 8000 : 5000);
+        if (!hide.includes('ai')) awayLog?.set(k, (k === 'agy' ? 'Antigravity: ' : 'Claude: ') + t(x.state === 'ask' ? 'clAsk' : 'clDone'));
+      }
     }
     if (open_() && sec === 'ai' && D[k].items.some(x => x.state === 'done' && !x.seen)) send(k === 'agy' ? 'agySeen' : 'claudeSeen');
   }
@@ -1796,6 +1841,7 @@ function tick() {
       if (ring && l.d === new Date(TM.end).toDateString()) save('timerLog', { d: l.d, n: l.n + 1, m: l.m + Math.round(TM.total / 60) });
       keepTimer();
       if (ring) chime();
+      if (!hide.includes('time')) awayLog?.set('time', t('timeDone'));
       if (TM.done && covered) setPeek(true, 0);
       if (sec === 'time' && !TM.done) { const rb = $('mod').querySelector('[data-a="run"]'); if (rb) rb.textContent = t('timeStart'); renderMod(); }
     }
@@ -1856,7 +1902,7 @@ async function loadWeather() {
     wx.sun = [d.daily.sunrise[0], d.daily.sunset[0]].map(x => +x.slice(11, 13) + x.slice(14, 16) / 60);
   } catch {
     if (wx !== mine) return;
-    mine.tried = Date.now() - 15e5;                     // 5 dakika sonra yeniden denenir
+    mine.tried = Date.now() - 174e4;                    // 1 dakika sonra yeniden denenir
     if (Date.now() - (mine.good || 0) > 108e5) { mine.now = null; wxNote = t('wxFail'); }   // 3 saatten eski bilgi gösterilmez
     return wxDraw();
   }
@@ -1883,9 +1929,11 @@ $('mod').addEventListener('submit', async e => {
   if (e.target.id === 'remForm') {
     const v = $('remIn').value.trim();
     if (!v) return;
-    const x = parseLine(v);
-    remText = '';
-    if (!remAdd(x?.k === 'rem' ? x : { every: 60, at: 540, repeat: 'daily', text: v.slice(0, 60) })) { remText = v; $('remIn').title = alt('remLimit'); }
+    const x = remParse(v);
+    if (!x) return $('remOut').textContent = remHint();   // anlaşılmayan saat sessizce "her saat" olmasın, yazı kutuda kalır
+    if (x.k === 'timer') { remText = ''; act.min(x.min); drawPill(); }
+    else if (!remAdd(x)) return $('remOut').textContent = alt('remLimit');
+    else remText = '';
     return renderMod(true);
   }
   if (e.target.id === 'homeForm') {
@@ -1947,9 +1995,10 @@ const act = {
   media: v => { if (v === 'play') { D.media.pos = songPos(); D.media.at = 0; D.media.got = Date.now(); D.media.playing = !D.media.playing; document.documentElement.classList.toggle('playing', D.media.playing); syncAccent(); drawPill(); drawBuds(); } send('media', { v }); },
   mediaFocus: () => { send('mediaFocus'); setOpen(false); },
   radio: k => { D.ctrl[k] = !D.ctrl[k]; send('radio', { id: k, v: +D.ctrl[k] }); },
-  ctrlDrop: k => { ctrlOpen = ctrlOpen === k ? '' : k; if (ctrlOpen === 'wifi') { D.wifiList = null; send('wifiScan'); } if (ctrlOpen === 'bt') { D.btList = null; send('btScan'); } },
+  ctrlDrop: k => { wifiTry = wifiBad = ''; ctrlOpen = ctrlOpen === k ? '' : k; if (ctrlOpen === 'wifi') { D.wifiList = null; send('wifiScan'); } if (ctrlOpen === 'bt') { D.btList = null; send('btScan'); } },
   ctrlScan: k => { if (k === 'wifi') { D.wifiList = null; send('wifiScan'); } if (k === 'bt') { D.btList = null; send('btScan'); } },
-  wifiConnect: ssid => { send('wifiConnect', { v: ssid }); },
+  wifiConnect: ssid => { wifiTry = ssid; wifiBad = ''; send('wifiConnect', { v: ssid }); },
+  audioOut: id => { if (D.vol) D.vol.out = id; send('audioOut', { id }); },
   mirror: v => {
     const next = v === '0' ? false : !mirrorOn;
     if (next) { mirrorOn = true; mirrorErr = ''; startMirror(); }
@@ -1988,7 +2037,7 @@ const act = {
   run: () => { TM.run = !TM.run; TM.done = false; if (TM.run) TM.end = Date.now() + TM.left * 1000; keepTimer(); drawBuds(); },
   reset: () => { TM.run = TM.done = false; TM.left = TM.total; keepTimer(); drawBuds(); },
   pick: n => { const on = TM.run; TM.total = n * 60; act.reset(); if (on) act.run(); },   // sayaç dönüyorsa yeni süreyle sürer
-  min: n => { TM.total = n * 60; act.reset(); act.run(); },
+  min: n => { TM.total = Math.max(10, Math.round(n * 60)); act.reset(); act.run(); },
   wxEdit: () => { wxReq++; wxEdit = true; wxNote = ''; },
   locate: () => { wxEdit = true; if (!locating) { locating = true; send('locate'); } },
   clip: i => {
@@ -2005,6 +2054,13 @@ const act = {
     if (!D.clip?.items) return;
     D.clip.items = D.clip.items.filter((x, idx) => (typeof x === 'string' ? String(idx) : String(x.id)) !== String(id));
     send('clipDel', { id });
+  },
+  aiDel: v => {
+    const i = v.indexOf(':'), k = v.slice(0, i), id = v.slice(i + 1);
+    if (D[k]?.items) D[k].items = D[k].items.filter(x => String(x.id) !== id);
+    send(k === 'agy' ? 'agyDel' : 'claudeDel', { id });
+    drawBuds();
+    $('edge').classList.toggle('hot', hot());
   },
   aiOpen: v => {
     const i = v.indexOf(':'), k = v.slice(0, i), id = v.slice(i + 1);
@@ -2028,7 +2084,8 @@ const act = {
   calEdit: () => { calEdit = true; },
   calDrop: () => { D.ics = { state: 'none' }; calDay = ''; readCal(); send('calUrl', { v: '' }); drawBuds(); },
   join: v => send('join', { v }),
-  clipClear: () => { D.clip.items = []; send('clipClear'); },
+  clipPin: id => { const x = D.clip.items.find(x => x.id === id); if (x) { x.pin = !x.pin; send('clipPin', { id }); } },
+  clipClear: () => { D.clip.items = D.clip.items.filter(x => x.pin); send('clipClear'); },
 };
 $('mod').addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
@@ -2054,7 +2111,7 @@ function setBrightLocal(id, v) {
 }
 $('mod').addEventListener('input', e => {
   const r = e.target;
-  if (r.id === 'remIn') { remText = r.value; return; }
+  if (r.id === 'remIn') { remText = r.value; $('remOut').textContent = remHint(); return; }
   if (!r.dataset.r) return;
   const i = r.dataset.r.indexOf(':'), k = i < 0 ? r.dataset.r : r.dataset.r.slice(0, i), id = i < 0 ? '' : r.dataset.r.slice(i + 1), v = +r.value;
   r.style.setProperty('--v', v + '%');
@@ -2303,6 +2360,8 @@ $('ctxMenu').addEventListener('click', e => {
 $('pill').addEventListener('click', e => {
   const pm = e.target.closest('[data-pm]');
   if (pm) { e.stopPropagation(); act.media(pm.dataset.pm); return; }
+  const mic = e.target.closest('[data-mic]');
+  if (mic) { D.inUse.micOff = mic.dataset.mic === '1'; send('micMute', { v: +mic.dataset.mic }); return drawPill(); }
   const rem = e.target.closest('[data-rem]');
   if (rem) { send('remAnswer', { id: D.rem.ask.id, ok: +rem.dataset.rem }); D.rem.ask = null; $('edge').classList.toggle('hot', hot()); return drawPill(); }
   setOpen(true);
@@ -2452,8 +2511,8 @@ function lineClose() { if ($('line').hidden) return; const had = $('line').conta
 function lineRead() {
   const x = lineHit = parseLine($('lineIn').value, { devices: ['ok', 'net'].includes(D.home.state) ? D.home.devices : [], calc: s => evalMath(s.replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '.')) });
   $('lineOut').className = x ? 'ell ok' : 'ell';
-  $('lineOut').textContent = !x ? t('lineHelp') : x.k === 'timer' ? t('lineTimer', { n: x.min }) : x.k === 'calc' ? '= ' + x.out : x.k === 'home' ? x.d.name + ': ' + t((x.on ?? !homeOn(x.d)) ? 'lineOn' : 'lineOff')
-    : [x.every ? remEvery(x.every) : remClock(x), !x.every && x.repeat !== 'once' && alt('rep_' + x.repeat), x.text].filter(Boolean).join(', ');
+  $('lineOut').textContent = !x ? t('lineHelp') : x.k === 'calc' ? '= ' + x.out : x.k === 'home' ? x.d.name + ': ' + t((x.on ?? !homeOn(x.d)) ? 'lineOn' : 'lineOff')
+    : hitText(x);
 }
 $('lineIn').addEventListener('input', lineRead);
 $('lineIn').addEventListener('blur', () => { if (!$('lineIn').value.trim()) lineClose(); });
@@ -2516,6 +2575,9 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         hudTimer = setTimeout(drawPill, 2050);
         return drawPill();
       }
+      if (m.t === 'wifiFail') { wifiBad = m.v; return; }   // ardından liste gelir
+      if (m.t === 'wake') { if (wx && Date.now() - (wx.good || 0) > 6e5) loadWeather(); return; }
+      if (m.t === 'away') return setAway(!!m.v);
       if (m.t === 'homeErr') { homeErr = String(m.text || t('homeFail')); if (open_() && sec === 'home') renderMod(true); return; }
       if (m.t === 'fresh') { fresh = { id: m.id, until: Date.now() + (D.shelf.items.find(f => f.id === m.id)?.kind === 'drop' ? 2000 : 7000) }; return announce('fresh', fresh.until - Date.now()); }
       if (m.t in D) {
@@ -2534,6 +2596,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
           }
         }
         D[m.t] = m;
+        if (m.t === 'wifiList') wifiTry = '';
         if (m.t === 'home' && !$('line').hidden) lineRead();
         news(m.t, old);
         if (m.t === 'inUse' || m.t === 'batt' || m.t === 'ctrl') drawPill();
@@ -2571,7 +2634,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
       else if (k === 'shortcuts') { shortcuts = storedArr('shortcuts'); if (open_() && sec === 'ctrl') renderMod(); }
       else if (k === 'localCal') { localCal = storedArr('localCal'); readCal(); if (open_() && sec === 'cal') renderMod(); }
       else if (k === 'wx') { wx = stored('wx', null); drawPill(); if (open_() && sec === 'weather') renderMod(); }
-      else if (k === 'timer') { Object.assign(TM, stored('timer', {})); TM.total = Math.max(60, +TM.total || 1500); drawPill(); drawBuds(); if (open_() && sec === 'time') renderMod(); }
+      else if (k === 'timer') { Object.assign(TM, stored('timer', {})); TM.total = Math.max(10, +TM.total || 1500); drawPill(); drawBuds(); if (open_() && sec === 'time') renderMod(); }
       else if (k === 'lastOf') { Object.assign(lastOf, stored('lastOf', {})); }
     });
     keepClips();

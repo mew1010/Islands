@@ -488,7 +488,13 @@ class PetHost : IDisposable
         win.Ask(TextOf(r), I18n.T("remindOk"), I18n.T("remindLater"), delegate(bool ok) { Answer(r, ok); }, r.Kind == "water");   // su hatırlatmasında kabın başında su içer
     }
 
-    static string TextOf(Reminder r) { return r.Kind == "water" ? I18n.T("remindWater") : r.Kind == "stand" ? I18n.T("remindStand") : r.Text; }
+    static string TextOf(Reminder r) { return r.Kind == "water" ? I18n.T("remindWater") : r.Kind == "stand" ? I18n.T("remindStand") : MissedText(r); }
+
+    static string MissedText(Reminder r)
+    {
+        DateTime at = Reminders.Missed(r, DateTime.Now);
+        return at == DateTime.MinValue ? r.Text : I18n.T("remindMissed") + " " + r.Text + ", " + at.ToString(at.Date == DateTime.Today ? "HH:mm" : "dd.MM HH:mm");
+    }
 
     void Answer(Reminder r, bool ok)
     {

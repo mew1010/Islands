@@ -84,6 +84,8 @@ sealed class HomeLink : IDisposable
         }
     }
 
+    // Ağ geri geldi: açıksa sırası beklenmeden sorulur
+    public void Retry() { lock (gate) { next = 0; Monitor.Pulse(gate); } }
     public void Resend() { lock (gate) if (last != null && !stop) post(last); }
 
     public void Dispose()

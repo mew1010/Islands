@@ -67,6 +67,17 @@ sealed class IslandLive : IDisposable
             case "claudeSeen": claude.Seen(); return true;
             case "limitsRead": limits.Opened(); agyLimits.Opened(); return true;
             case "claudeOpen": claude.Open(id as string); return true;
+            case "claudeDel": claude.Remove(id as string); return true;
+            case "agyDel": agy.Remove(id as string); return true;
+            case "micMute":
+                bool micOff = v is int && (int)v == 1;
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    Try("mikrofonu kapatma", delegate { AudioWatch.MuteMics(micOff); MicByUs(micOff); });
+                    lock (sent) sent.Remove("inUse");      // sayfa sonucu peşin çizdi: olmadıysa da gerçek durum gider
+                    Try("mikrofon ve kamera", SendInUse);
+                });
+                return true;
             case "agyLink": agy.Set(v is int && (int)v == 1); return true;
             case "agyCloud": bool agyCloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { agy.SetCloud(agyCloudOn); }); return true;
             case "agyCloudCopy": if (agy.CloudLine != "") try { Clipboard.SetText(agy.CloudLine); } catch (ExternalException) { } return true;
@@ -110,13 +121,13 @@ sealed class IslandLive : IDisposable
             if (tick % 5 == 0) Try("indirme", Downloads);
             if (!hidden && tick % 7 == 0)
             {
-                Try("mikrofon ve kamera", delegate { Send("inUse", Json.Obj("mic", InUse("microphone"), "cam", InUse("webcam"))); });
+                Try("mikrofon ve kamera", SendInUse);
                 Try("piller", Batteries);
                 Try("raf", Prune);
             }
             if (tick % 17 == 0) { Try("Claude", claude.Tick); Try("Antigravity", agy.Tick); if (!hidden) { Try("Claude limitleri", limits.Tick); Try("Antigravity limitleri", agyLimits.Tick); } }
             if (tick % 200 == 0) Try("indirme klasörü", WatchDownloads);
-            if (tick % 2000 == 1999) ThreadPool.QueueUserWorkItem(delegate { LoadCalendar(); });   // 10 dakikada bir
+            if (tick % (calendarFails > 0 && calendarFails < 10 ? 100 : 2000) == 99) ThreadPool.QueueUserWorkItem(delegate { LoadCalendar(); });   // 10 dakikada bir; alınamadıysa 30 sn sonra yeniden
             tick = (tick + 1) % 2000000;
             Thread.Sleep(300);
         }
@@ -175,6 +186,24 @@ sealed class IslandLive : IDisposable
             }
         }
         catch (Exception ex) { Log.Write("Parlaklık değişimi izlenemiyor: " + ex.GetBaseException().Message); }
+    }
+
+    // Mikrofonu ada kapattıysa kullanan uygulama kalmasa da söylenir, yoksa kapalı unutulur
+    // İşaret dosyada durur: Islands güncellenince açık bir görüşmede mikrofon kendiliğinden açılmaz, kapalı olduğu yine yazar
+    static readonly string MicMarker = Path.Combine(Log.DataDir, "mic-off");
+    volatile bool micByUs = File.Exists(MicMarker);
+    void MicByUs(bool on)
+    {
+        micByUs = on;
+        if (on) { Directory.CreateDirectory(Log.DataDir); File.WriteAllText(MicMarker, ""); }
+        else File.Delete(MicMarker);
+    }
+    void SendInUse()
+    {
+        List<string> mic = InUse("microphone");
+        bool off = (mic.Count > 0 || micByUs) && AudioWatch.MicsMuted();
+        if (!off && micByUs) MicByUs(false);
+        Send("inUse", Json.Obj("mic", mic, "cam", InUse("webcam"), "micOff", off));
     }
 
     // ---- Mikrofon ve kamera: Windows'un gizlilik kaydında kullanımı sürenlerin "bitiş" değeri 0'dır ----
@@ -438,6 +467,10 @@ sealed class IslandLive : IDisposable
         }
     }
 
+    volatile int calendarFails;
+    // Bilgisayar uyandı ya da ağ geri geldi: beklemeden yenilenir
+    public void Refresh() { calendarFails = 0; LoadCalendar(); }
+
     void LoadCalendar()
     {
         Try("takvim", delegate
@@ -452,6 +485,7 @@ sealed class IslandLive : IDisposable
                 url = Encoding.UTF8.GetString(plain);
             }
             string text = Fetch(url);
+            calendarFails = text == null ? calendarFails + 1 : 0;
             lock (calendarLock) if (text != null && File.Exists(CalendarFile) && Convert.ToBase64String(File.ReadAllBytes(CalendarFile)) == Convert.ToBase64String(file)) Send("ics", Json.Obj("state", "ok", "text", text));   // alınamazsa eldeki etkinlikler durur, bu sırada değişen adresin eskisi gösterilmez
         });
     }

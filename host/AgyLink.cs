@@ -15,7 +15,7 @@ sealed class AgyLink : IDisposable
     const string HookName = "islands-agy";
     const string Command = "curl.exe -sS -m 2 -X POST -H \"Content-Type: application/json\" --data-binary @- " + Url + " >nul 2>&1 & echo {}";
 
-    sealed class Session { public string Id, Name, Note = "", State = "run"; public DateTime At; public bool Seen, Cloud; }
+    sealed class Session { public string Id, Name, Note = "", State = "run"; public DateTime At, Since; public bool Seen, Cloud, Quiet; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -73,11 +73,14 @@ sealed class AgyLink : IDisposable
             Session s;
             if (sessions.TryGetValue(id, out s) && s.At > at) return;
             if (state == "end") sessions.Remove(id);
-            else sessions[id] = new Session { Id = id, Name = string.IsNullOrEmpty(name) ? "Antigravity" : name, Note = note, State = state, At = at, Cloud = true, Seen = state == "done" && (DateTime.UtcNow - at).TotalMinutes > 2 };
+            else sessions[id] = new Session { Id = id, Name = string.IsNullOrEmpty(name) ? "Antigravity" : name, Note = note, State = state, At = at, Since = s != null && s.State != "done" ? s.Since : at, Cloud = true, Seen = state == "done" && (DateTime.UtcNow - at).TotalMinutes > 2 };
         }
         Tick();
         Send();
     }
+
+    // Takılmış ya da artık istenmeyen satır; oturumdan yeni haber gelirse yeniden görünür
+    public void Remove(string id) { lock (sessions) sessions.Remove(id ?? ""); Send(); }
 
     public void Seen() { lock (sessions) foreach (Session s in sessions.Values) if (s.State == "done") s.Seen = true; Send(); }
     public void Open(string id)
@@ -198,12 +201,18 @@ sealed class AgyLink : IDisposable
                 if (m.TryGetValue("toolCall", out tc) && tc is Dictionary<string, object>)
                     tool = Str((Dictionary<string, object>)tc, "name");
             }
+            if (s.State == "done" || s.Since == DateTime.MinValue) s.Since = DateTime.UtcNow;   // bitmiş oturum yeniden işe başlıyor
             s.State = ev == "Stop" ? "done" : ev == "PreToolUse" && (tool == "" || tool == "ask_question") ? "ask" : "run";
             s.At = DateTime.UtcNow;
             s.Seen = false;
         }
         Send();
     }
+
+    // Haber vermeden kesilen iş "çalışıyor" diye kalmasın; Antigravity'nin okunacak kaydı yok, son olaya bakılır
+    static bool Quiet(Session s) { return s.State == "run" && (DateTime.UtcNow - s.At).TotalMinutes > (s.Cloud ? 20 : 10); }
+
+    static double Ms(DateTime at) { return (at - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds; }
 
     public void Tick()
     {
@@ -213,7 +222,9 @@ sealed class AgyLink : IDisposable
             {
                 double old = (DateTime.UtcNow - s.At).TotalMinutes;
                 bool drop = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > (s.Cloud && s.State == "run" ? 30 : 180);
-                if (drop) { sessions.Remove(s.Id); changed = true; }
+                if (drop) { sessions.Remove(s.Id); changed = true; continue; }
+                bool quiet = Quiet(s);
+                if (quiet != s.Quiet) { s.Quiet = quiet; changed = true; }
             }
         if (changed) Send();
     }
@@ -226,7 +237,7 @@ sealed class AgyLink : IDisposable
             var all = new List<Session>(sessions.Values);
             all.Sort(delegate(Session a, Session b) { return b.At.CompareTo(a.At); });
             foreach (Session s in all)
-                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "Antigravity", "note", s.Note, "state", s.State, "seen", s.Seen, "cloud", s.Cloud, "at", (s.At - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds));
+                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "Antigravity", "note", s.Note, "state", Quiet(s) ? "quiet" : s.State, "seen", s.Seen, "cloud", s.Cloud, "at", Ms(s.At), "since", Ms(s.Since)));
             send(Json.Obj("on", on, "cloud", cloud == null ? "" : cloud.State, "error", error, "items", items));
         }
     }

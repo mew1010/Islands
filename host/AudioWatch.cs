@@ -80,6 +80,101 @@ class AudioWatch
         return (T)instance;
     }
 
+    // Etkin aygıtlar: flow 0 çıkış, 1 mikrofon
+    static List<IMMDevice> Devices(List<object> used, int flow)
+    {
+        var list = new List<IMMDevice>();
+        var devices = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+        used.Add(devices);
+        IMMDeviceCollection all;
+        devices.EnumAudioEndpoints(flow, 1 /* etkin */, out all);
+        used.Add(all);
+        uint count;
+        all.GetCount(out count);
+        for (uint i = 0; i < count; i++) { IMMDevice d; all.Item(i, out d); used.Add(d); list.Add(d); }
+        return list;
+    }
+
+    // Ses çıkışları [{id, name}]; now: kullanılan
+    public static List<object> Outputs(out string now)
+    {
+        var list = new List<object>();
+        var used = new List<object>();
+        now = "";
+        try
+        {
+            foreach (IMMDevice d in Devices(used, 0))
+            {
+                string id;
+                d.GetId(out id);
+                list.Add(Json.Obj("id", id, "name", NameOf(d, used)));
+            }
+            if (list.Count == 0) return list;
+            IMMDevice cur;
+            ((IMMDeviceEnumerator)used[0]).GetDefaultAudioEndpoint(0, 1, out cur);
+            used.Add(cur);
+            cur.GetId(out now);
+            return list;
+        }
+        finally { Release(used); }
+    }
+
+    static string NameOf(IMMDevice device, List<object> used)
+    {
+        IPropertyStore props;
+        device.OpenPropertyStore(0 /* okuma */, out props);
+        used.Add(props);
+        var key = new PropertyKey { Id = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), Pid = 14 };   // PKEY_Device_FriendlyName
+        PropVariant v;
+        props.GetValue(ref key, out v);
+        try { return v.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(v.Value) : ""; }
+        finally { PropVariantClear(ref v); }
+    }
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant v);
+
+    // Windows'un ses ayarındaki "çıkış" seçimiyle aynı: üç rol birden değişir. Yalnız listedeki aygıt seçilir
+    public static void SetOutput(string id)
+    {
+        string now;
+        if (!Outputs(out now).Exists(delegate(object o) { return id.Equals(((Dictionary<string, object>)o)["id"]); })) return;
+        var policy = (IPolicyConfig)new PolicyConfigCom();
+        try { for (int role = 0; role < 3; role++) policy.SetDefaultEndpoint(id, role); }
+        finally { Marshal.ReleaseComObject(policy); }
+    }
+
+    // Uygulama varsayılan dışında bir mikrofon kullanıyor olabilir: hepsi birden kapanır, "kapalı" da hepsi kapalıyken denir
+    public static bool MicsMuted()
+    {
+        int open = 0, all = 0;
+        bool sure = EachMic(delegate(IAudioEndpointVolume v) { bool mute; v.GetMute(out mute); all++; if (!mute) open++; });
+        return sure && all > 0 && open == 0;
+    }
+    public static void MuteMics(bool on)
+    {
+        EachMic(delegate(IAudioEndpointVolume v) { Guid none = Guid.Empty; v.SetMute(on, ref none); });
+    }
+    // Bir aygıt hata verirse ötekiler atlanmaz; hepsi olduysa true
+    static bool EachMic(Action<IAudioEndpointVolume> act)
+    {
+        var used = new List<object>();
+        bool ok = true;
+        try
+        {
+            foreach (IMMDevice d in Devices(used, 1))
+                try
+                {
+                    Guid iid = typeof(IAudioEndpointVolume).GUID;
+                    object v;
+                    d.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out v);
+                    used.Add(v);
+                    act((IAudioEndpointVolume)v);
+                }
+                catch (Exception ex) { ok = false; Log.Write("Bir mikrofona ulaşılamadı: " + ex.GetType().Name); }
+            return ok;
+        }
+        finally { Release(used); }
+    }
+
     static IEnumerable<object> Sessions(List<object> used)
     {
         IAudioSessionEnumerator sessions;
@@ -233,7 +328,7 @@ class MMDeviceEnumeratorCom { }
 [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDeviceEnumerator
 {
-    void EnumAudioEndpoints();
+    void EnumAudioEndpoints(int dataFlow, int states, out IMMDeviceCollection devices);
     void GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
 }
 
@@ -241,6 +336,48 @@ interface IMMDeviceEnumerator
 interface IMMDevice
 {
     void Activate(ref Guid iid, int clsCtx, IntPtr args, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
+    void OpenPropertyStore(int access, out IPropertyStore store);
+    void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+}
+
+[ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceCollection
+{
+    void GetCount(out uint count);
+    void Item(uint index, out IMMDevice device);
+}
+
+[StructLayout(LayoutKind.Sequential)]
+struct PropertyKey { public Guid Id; public int Pid; }
+[StructLayout(LayoutKind.Sequential)]
+struct PropVariant { public ushort Type, R1, R2, R3; public IntPtr Value, More; }
+
+[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IPropertyStore
+{
+    void GetCount();
+    void GetAt();
+    void GetValue(ref PropertyKey key, out PropVariant value);
+}
+
+// Belgesiz ama Windows 7'den beri değişmedi; varsayılan aygıtı değiştirmenin başka yolu yok
+[ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
+class PolicyConfigCom { }
+
+[ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IPolicyConfig
+{
+    void GetMixFormat();
+    void GetDeviceFormat();
+    void ResetDeviceFormat();
+    void SetDeviceFormat();
+    void GetProcessingPeriod();
+    void SetProcessingPeriod();
+    void GetShareMode();
+    void SetShareMode();
+    void GetPropertyValue();
+    void SetPropertyValue();
+    void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
 }
 
 [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

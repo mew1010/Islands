@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -139,6 +140,7 @@ class HotkeyWindow : NativeWindow, IDisposable
         {
             long what = m.WParam.ToInt64();
             if (what == 7 /* kilitlendi */ || what == 8 /* açıldı */) Locked = what == 7;
+            if (what == 8 && Woke != null) Woke();
         }
         if (m.Msg == 0x0218 /* WM_POWERBROADCAST */)
         {
@@ -155,8 +157,11 @@ class HotkeyWindow : NativeWindow, IDisposable
                 Log.Write("Ekran: uyanma sonrası açık");
             }
         }
+        if (m.Msg == 0x0218 && m.WParam.ToInt64() == 0x0012 /* PBT_APMRESUMEAUTOMATIC */ && Woke != null) Woke();
         base.WndProc(ref m);
     }
+
+    public Action Woke;                                 // bilgisayar uyandı ya da oturumun kilidi açıldı
 
     public void Dispose()
     {
@@ -317,6 +322,16 @@ class HostContext : ApplicationContext
         feeds = new IslandFeeds(PostIsland);
         live = new IslandLive(PostIsland);
         home = new HomeLink(delegate(object o) { PostIsland(Json.Stringify(o)); });
+        // Uyanınca ağın gelmesi birkaç saniye sürer, arka arkaya bildirimler tek yenileme olur
+        wakeTimer = new System.Threading.Timer(delegate
+        {
+            if (exiting) return;
+            home.Retry();
+            PostIsland("{\"t\":\"wake\"}");
+            live.Refresh();
+        });
+        hotkey.Woke = Refresh;
+        NetworkChange.NetworkAddressChanged += OnNetwork;
         TickIsland();
     }
 
@@ -480,6 +495,10 @@ class HostContext : ApplicationContext
         if (target != null) target.SetOpen(true); else OpenSettings();
     }
 
+    System.Threading.Timer wakeTimer;
+    void Refresh() { try { wakeTimer.Change(3000, Timeout.Infinite); } catch (ObjectDisposedException) { } }
+    void OnNetwork(object sender, EventArgs e) { Refresh(); }
+
     void TickIsland()
     {
         if (exiting) return;
@@ -497,6 +516,7 @@ class HostContext : ApplicationContext
                 }
             }
         }
+        foreach (IslandWindow w in gone) feeds.SetView(w, null);
         foreach (IslandWindow w in gone) try { w.Shutdown(); } catch { }
 
         var missing = new List<Screen>();
@@ -512,7 +532,7 @@ class HostContext : ApplicationContext
             {
                 IslandWindow w = null;
                 w = new IslandWindow(pageDir, s, IslandState, delegate(Dictionary<string, object> m) { OnIslandMessage(m, w); });
-                w.FormClosed += delegate { lock (islands) islands.Remove(w); };
+                w.FormClosed += delegate { lock (islands) islands.Remove(w); feeds.SetView(w, null); };
                 lock (islands) islands.Add(w);
                 w.Show();
             }
@@ -523,8 +543,9 @@ class HostContext : ApplicationContext
         bool allHidden = true;
         foreach (IslandWindow w in islands.ToArray())
         {
-            bool hide = hotkey.Locked || hotkey.DisplayOff || PetHost.FullscreenFront(w.Area) || ExcludedFront(w.Area);
-            w.Tick(hide);
+            bool dark = hotkey.Locked || hotkey.DisplayOff, full = !dark && PetHost.FullscreenFront(w.Area);
+            bool hide = dark || full || ExcludedFront(w.Area);
+            w.Tick(hide, full);
             if (!hide) allHidden = false;
         }
         feeds.SetHidden(allHidden);
@@ -570,7 +591,7 @@ class HostContext : ApplicationContext
         if (t == "hello") { lastRem = ""; home.Resend(); }   // sayfa yeni açıldı: aşağıdakiler gibi yeniden gider
         if (t == "reminders" || t == "remAnswer") { if (pet != null) pet.OnIsland(m); return; }
         if (t.StartsWith("home")) { OnHome(t, m); return; }
-        if (live.OnPage(t, m) || feeds.OnPage(t, m)) return;
+        if (live.OnPage(t, m) || feeds.OnPage(t, m, sender)) return;
         if (t == "dragOut") { string path = live.PathOf(m["id"] as string); if (sender != null) sender.DragOut(path); return; }
         if (t == "clipDrag") { object cid; m.TryGetValue("id", out cid); string path = feeds.ClipPathOf(cid as string); if (sender != null) sender.DragOut(path); return; }
         bool on = m.TryGetValue("v", out v) && v is int && (int)v == 1;
@@ -1399,6 +1420,8 @@ class HostContext : ApplicationContext
         if (exiting) return;
         exiting = true;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        NetworkChange.NetworkAddressChanged -= OnNetwork;
+        wakeTimer.Dispose();
         watch.Stop(); updateTimer.Stop();
         if (saveDue != DateTime.MaxValue) Settings.Save();
         CloudSync.Dispose();

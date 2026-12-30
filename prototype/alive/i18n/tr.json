@@ -496,7 +496,7 @@
     "remOwn": "Kendi hatırlatmaların",
     "remAdd": "+ Hatırlatma ekle",
     "remNote": "Bilgisayar başında değilken süre işlemez.",
-    "remNoteTitle": "Tam ekran oyun ya da video açıkken bekler, kapanınca söyler. Kaçırılan saat, bilgisayar bir saat içinde açılırsa söylenir.",
+    "remNoteTitle": "Tam ekran oyun ya da video açıkken bekler, kapanınca söyler. Kaçırılan bir kezlik hatırlatma bilgisayar açılınca, her gün yinelenen ise bir saat içinde açılırsa söylenir.",
     "remNew": "Yeni hatırlatma",
     "remWhat": "Ne hatırlatılsın?",
     "remWhatPlaceholder": "örneğin: Derse git",

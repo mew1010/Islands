@@ -270,5 +270,29 @@
       "Brightness shows each monitor's name and resolution",
       "Long prompts no longer spill out of the AI card; the gap above the island and its alignment are fixed"
     ]
+  },
+  "1.10.0": {
+    "tr": [
+      "Mikrofon kullanılırken adadaki turuncu noktaya bas, mikrofon kapanır; yeniden bas, açılır",
+      "Ses bölümünden kulaklık ve hoparlör arasında geçiş yapılır",
+      "Panodaki metni ya da resmi sabitle, listeden düşmesin",
+      "Tam ekrandan çıkınca o sırada biten sayaç ve yapay zeka işleri tek satırda söylenir",
+      "Hatırlatma ve sayaç satırı “yarın 9:00”, “saat 15”, “yarım saat” gibi sözleri anlar ve anladığını sen yazarken gösterir",
+      "Yapay Zeka satırlarında geçen süre yazar, uzun süre ses çıkmayan iş “Yanıt yok” olur, satırı kaldırabilirsin",
+      "Şerit uyarının nedenini yazar ve tek tıkla açılır; bilgisayar uyanınca hava ve takvim hemen yenilenir",
+      "Adanın arkasında fareden kaçan ateş böcekleri uçar",
+      "Üst üste gelen uyarılar, atlayan şarkı, donan süre çubuğu, kaçan hatırlatma ve gece yarısından sonraki yağmur düzeltildi"
+    ],
+    "en": [
+      "While the microphone is in use, click the orange dot on the island to mute it; click again to unmute",
+      "Switch between headphones and speakers in the Sound section",
+      "Pin a text or picture in the Clipboard so it stays in the list",
+      "After full screen, one line tells you which timer and AI tasks finished meanwhile",
+      "The reminder and timer line understands phrases such as “tomorrow 9:00” and shows what it understood as you type",
+      "AI rows show elapsed time, tasks that go silent say “No reply”, and rows can be removed",
+      "The hidden strip says why it lights up and opens with one click; weather and calendar refresh as soon as the computer wakes",
+      "Fireflies drift behind the island and move away from the mouse",
+      "Fixed overlapping alerts, a skipped song, a frozen progress bar, missed reminders and rain after midnight"
+    ]
   }
 }

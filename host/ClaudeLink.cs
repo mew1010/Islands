@@ -20,7 +20,7 @@ sealed class ClaudeLink : IDisposable
     static readonly string[,] Events = { { "UserPromptSubmit", null }, { "PreToolUse", "AskUserQuestion|ExitPlanMode" }, { "PostToolUse", null }, { "PermissionRequest", null },
         { "Notification", "permission_prompt|elicitation_dialog|agent_needs_input" }, { "Stop", null }, { "SessionEnd", null } };
 
-    sealed class Session { public string Id, Name, Title = "", Note = "", State = "run", Log = ""; public DateTime At, Read; public bool Seen, Cloud; }
+    sealed class Session { public string Id, Name, Title = "", Note = "", State = "run", Log = ""; public DateTime At, Since, Read; public bool Seen, Cloud, Quiet; }
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -82,11 +82,14 @@ sealed class ClaudeLink : IDisposable
             Session s;
             if (sessions.TryGetValue(id, out s) && s.At > at) return;
             if (state == "end") sessions.Remove(id);
-            else sessions[id] = new Session { Id = id, Name = name, Note = note, State = state, At = at, Cloud = true, Seen = state == "done" && (DateTime.UtcNow - at).TotalMinutes > 2 };
+            else sessions[id] = new Session { Id = id, Name = name, Note = note, State = state, At = at, Since = s != null && s.State != "done" ? s.Since : at, Cloud = true, Seen = state == "done" && (DateTime.UtcNow - at).TotalMinutes > 2 };
         }
         Tick();                                            // çoktan eskimişse hemen düşer
         Send();
     }
+
+    // Takılmış ya da artık istenmeyen satır; oturumdan yeni haber gelirse yeniden görünür
+    public void Remove(string id) { lock (sessions) sessions.Remove(id ?? ""); Send(); }
 
     public void Seen() { lock (sessions) foreach (Session s in sessions.Values) if (s.State == "done") s.Seen = true; Send(); }
     public void Open(string id)
@@ -369,6 +372,7 @@ sealed class ClaudeLink : IDisposable
                     string note = Str(m, "prompt").Trim().Split('\n')[0].Trim();
                     s.Note = note.Length > 90 ? note.Substring(0, 90) + "…" : note;
                 }
+                if (s.State == "done" || ev == "UserPromptSubmit" || s.Since == DateTime.MinValue) s.Since = DateTime.UtcNow;   // bitmiş oturum yeniden işe başlıyor
                 s.State = ev == "Stop" ? "done" : ev == "PermissionRequest" || ev == "Notification" || ev == "PreToolUse" ? "ask" : "run";
                 s.At = DateTime.UtcNow;
                 s.Seen = false;
@@ -387,8 +391,10 @@ sealed class ClaudeLink : IDisposable
             {
                 double old = (DateTime.UtcNow - s.At).TotalMinutes;
                 bool expired = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > (s.Cloud && s.State == "run" ? 30 : 180);   // çalışan bulut oturumu 10 dakikada bir haber verir
-                if (expired) { sessions.Remove(s.Id); changed = true; }
-                else if (s.State != "done" && !string.IsNullOrEmpty(s.Log)) check.Add(s);
+                if (expired) { sessions.Remove(s.Id); changed = true; continue; }
+                bool quiet = Quiet(s);
+                if (quiet != s.Quiet) { s.Quiet = quiet; changed = true; }
+                if (s.State != "done" && !string.IsNullOrEmpty(s.Log)) check.Add(s);
             }
         var stoppedIds = new List<string>();
         foreach (Session s in check) if (Stopped(s)) stoppedIds.Add(s.Id);
@@ -398,6 +404,17 @@ sealed class ClaudeLink : IDisposable
                     if (sessions.Remove(id)) changed = true;
         if (changed) Send();
     }
+
+    // Haber vermeden kesilen iş "çalışıyor" diye kalmasın. Uzun süren tek bir komut da kaydı susturur, o yüzden satır silinmez
+    static bool Quiet(Session s)
+    {
+        if (s.State != "run") return false;
+        DateTime last = s.At;
+        try { if (s.Log != "") { DateTime w = File.GetLastWriteTimeUtc(s.Log); if (w > last) last = w; } } catch (Exception) { }
+        return (DateTime.UtcNow - last).TotalMinutes > (s.Cloud ? 20 : 10);   // çalışan bulut oturumu 10 dakikada bir haber verir
+    }
+
+    static double Ms(DateTime at) { return (at - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds; }
 
     static bool Stopped(Session s)
     {
@@ -429,7 +446,7 @@ sealed class ClaudeLink : IDisposable
             var all = new List<Session>(sessions.Values);
             all.Sort(delegate(Session a, Session b) { return b.At.CompareTo(a.At); });
             foreach (Session s in all)
-                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "", "note", s.Note, "state", s.State, "seen", s.Seen, "cloud", s.Cloud, "at", (s.At - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds));
+                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "", "note", s.Note, "state", Quiet(s) ? "quiet" : s.State, "seen", s.Seen, "cloud", s.Cloud, "at", Ms(s.At), "since", Ms(s.Since)));
             send(Json.Obj("on", on, "cloud", cloud == null ? "" : cloud.State, "error", error, "items", items));   // kilit içinde: sonra kurulan liste önce gitmesin
         }
     }

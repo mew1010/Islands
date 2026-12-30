@@ -496,7 +496,7 @@
     "remOwn": "Your reminders",
     "remAdd": "+ Add reminder",
     "remNote": "Time doesn't count while you're away.",
-    "remNoteTitle": "Waits while a full-screen game or video is open and tells you once it closes. A missed time is still shown if the computer is turned on within an hour.",
+    "remNoteTitle": "Waits while a full-screen game or video is open and tells you once it closes. A missed one-time reminder is shown when the computer is turned on; a daily one only within an hour.",
     "remNew": "New reminder",
     "remWhat": "What should I remind you of?",
     "remWhatPlaceholder": "e.g. Go to class",

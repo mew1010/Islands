@@ -137,6 +137,26 @@ static class BrainTest
         rs.Done(r, now);
         Check(!r.On, "bir kezlik söyleyince kapanır");
 
+        // bir kezlik geç kalınsa da kaybolmaz; gün verilmişse o gün söyler, kayıttan geri gelir
+        now = new DateTime(2026, 12, 7, 11, 0, 0);
+        rs = new Reminders(now);
+        rs.Find("water").On = rs.Find("stand").On = false;
+        rs.Apply(new object[] { Item("id", "o2", "kind", "custom", "text", "İlaç", "every", 0, "at", 1230, "repeat", "once"),
+            Item("id", "o3", "kind", "custom", "text", "Doktor", "every", 0, "at", 540, "repeat", "once", "day", "2026-12-10") }, now);
+        now = new DateTime(2026, 12, 9, 9, 30, 0);
+        r = Tick(rs, ref now, 2, 0);
+        Check(r != null && r.Id == "o2" && global::Reminders.Missed(r, now) == new DateTime(2026, 12, 7, 20, 30, 0), "kaçan bir kezlik sonradan söylenir");
+        rs.Done(r, now);
+        var kept = new Reminders(now); kept.Apply(rs.Data(true).ToArray(), now);
+        kept.Find("water").On = kept.Find("stand").On = false;
+        Check(!kept.Find("o2").On && Tick(kept, ref now, 3600, 0) == null, "kapanan yinelenmez, günü gelmeyen söylenmez");
+        now = new DateTime(2026, 12, 10, 8, 59, 58);
+        r = Tick(kept, ref now, 5, 0);
+        Check(r != null && r.Id == "o3" && global::Reminders.Missed(r, now) == DateTime.MinValue, "günü gelince söylenir");
+        kept.Done(r, now);
+        kept.Apply(new object[] { Item("id", "o3", "kind", "custom", "text", "Doktor", "every", 0, "at", 540, "repeat", "once", "on", true) }, now);
+        Check(kept.Find("o3").Day == DateTime.MinValue && Tick(kept, ref now, 60, 0) == null, "günü geçen yeniden açılınca ertesi güne kalır");
+
         // aralıklı kendi hatırlatması ve kayıttan geri yükleme
         now = t0;
         rs = new Reminders(now);
