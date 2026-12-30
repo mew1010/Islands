@@ -246,5 +246,15 @@
       "The wired connection comes first in Control; volume lives only in Sound",
       "The clipboard opens at full height, and screenshots no longer land in Files"
     ]
+  },
+  "1.9.1": {
+    "tr": [
+      "Pencerenin üstünde saklanan ada artık müzik yokken de küçük bir şerit: saat ve hava",
+      "Onay ya da hatırlatma beklerken saklanan şeridin kenarı renklenir"
+    ],
+    "en": [
+      "The island hidden over a window now stays as a small strip without music too: time and weather",
+      "The hidden strip gets a coloured edge while an approval or reminder is waiting"
+    ]
   }
 }

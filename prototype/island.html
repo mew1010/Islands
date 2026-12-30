@@ -63,6 +63,8 @@
   #edge.hot::before { background: var(--accent); }
   #edge.on.mini { width: auto; max-width: 150px; height: 18px; padding: 0 10px 2px; display: flex; align-items: center; gap: 6px; border-radius: 0 0 9px 9px; background: rgba(8, 11, 10, var(--bg-a, .96)); box-shadow: 0 0 0 .5px rgba(255, 255, 255, .14), 0 2px 8px rgba(0, 0, 0, .35); font-size: 10.5px; font-weight: 600; color: #d8dedc; }
   #edge.mini::before { display: none; }
+  #edge.on.mini.hot { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  #edge.mini .wi { width: 13px; height: 13px; }
   /* Şarkının neresinde: --p saniyede bir drawEdge'den gelir, arasını geçiş doldurur */
   #edge.mini::after { content: ""; position: absolute; inset: auto 7px 0; height: 2px; border-radius: 1px; background: var(--accent); transform-origin: 0 0; scale: var(--p, 0) 1; transition: scale 1s linear; }
   #edge.mini .mt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -694,13 +696,14 @@ function size() {
 /* ---------- Saklanma: covered ana programdan gelir, peek (indi) fareden, biten sayaçtan ya da kapanan menüden ---------- */
 let covered = false, peek = false, over = false, peekTimer, sentL = 0, sentR = 0;
 function drawEdge() {
-  const up = $('isle').classList.contains('up'), mini = up && tuckMini && !!D.media.title && !!D.media.playing;
+  const up = $('isle').classList.contains('up'), mini = up && tuckMini, song = mini && !!D.media.title && !!D.media.playing && !hide.includes('music');
   const edge = $('edge'), was = edge.classList.contains('mini');
   edge.classList.toggle('mini', mini);
-  const html = mini ? `<span class="mt">${esc(D.media.title)}</span>${bars(4)}` : '';
+  const html = song ? `<span class="mt">${esc(D.media.title)}</span>${bars(4)}`
+    : mini ? `<span class="num">${esc(clock())}</span>${wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span class="num">${Number(wx.now.temp)}°</span>` : ''}` : '';
   const diff = drawEdge.last !== html;                  // innerHTML ile kıyaslanmaz: & ya da tırnaklı adda hep farklı çıkar, çubuklar başa sarardı
   if (diff) edge.innerHTML = drawEdge.last = html;
-  if (mini) edge.style.setProperty('--p', D.media.dur > 0 ? (songPos() / D.media.dur).toFixed(4) : 0);
+  if (mini) edge.style.setProperty('--p', song && D.media.dur > 0 ? (songPos() / D.media.dur).toFixed(4) : 0);
   return was !== mini || diff;
 }
 function settle() {
@@ -964,7 +967,7 @@ const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d
 const storedArr = k => { const v = stored(k, []); return Array.isArray(v) ? v : []; };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const migrate = list => [...new Set(list.map(k => k === 'claude' ? 'ai' : k))];
-let hide = migrate(storedArr('hide')), navLabels = !!stored('navLabels', false), tuckMini = !!stored('tuckMini', true), autoAccent = stored('autoAccent', true) !== false, pinned = false;
+let hide = migrate(storedArr('hide')), navLabels = !!stored('navLabels', false), tuckMini = !!stored('tuckStrip', true), autoAccent = stored('autoAccent', true) !== false, pinned = false;
 let islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100));
 const applyAlpha = () => document.documentElement.style.setProperty('--bg-a', (islandAlpha / 100).toFixed(2));
 applyAlpha();
@@ -2177,7 +2180,7 @@ $('cfg').addEventListener('click', e => {
   else if (b.id === 'hist') toggleNotes();
   else if (b.id === 'auto') { S.autostart = !S.autostart; renderCfg(); send('pref', { key: 'autostart', v: +S.autostart }); }
   else if (b.id === 'tuck') { S.tuck = !S.tuck; renderCfg(); send('tuck', { v: +S.tuck }); }
-  else if (b.id === 'tuckMini') { tuckMini = !tuckMini; save('tuckMini', tuckMini); renderCfg(); drawEdge(); size(); }
+  else if (b.id === 'tuckMini') { tuckMini = !tuckMini; save('tuckStrip', tuckMini); renderCfg(); drawEdge(); size(); }
   else if (b.id === 'navLabels') { navLabels = !navLabels; save('navLabels', navLabels); applyNavLabels(); renderCfg(); size(); }
   else if (b.id === 'autoAccent') { autoAccent = !autoAccent; save('autoAccent', autoAccent); syncAccent(); renderCfg(); }
   else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
@@ -2558,7 +2561,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         if (open_()) size();
       }
       else if (k === 'navLabels') { navLabels = !!stored('navLabels', false); applyNavLabels(); if (cfg) renderCfg(); size(); }
-      else if (k === 'tuckMini') { tuckMini = !!stored('tuckMini', true); drawEdge(); if (cfg) renderCfg(); size(); }
+      else if (k === 'tuckStrip') { tuckMini = !!stored('tuckStrip', true); drawEdge(); if (cfg) renderCfg(); size(); }
       else if (k === 'autoAccent') { autoAccent = stored('autoAccent', true) !== false; syncAccent(); if (cfg) renderCfg(); }
       else if (k === 'islandAlpha') { islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100)); applyAlpha(); if (cfg) renderCfg(); }
       else if (k === 'shortcuts') { shortcuts = storedArr('shortcuts'); if (open_() && sec === 'ctrl') renderMod(); }
