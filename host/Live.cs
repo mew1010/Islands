@@ -68,6 +68,7 @@ sealed class IslandLive : IDisposable
             case "limitsRead": limits.Opened(); agyLimits.Opened(); return true;
             case "claudeOpen": claude.Open(id as string); return true;
             case "claudeDel": claude.Remove(id as string); return true;
+            case "claudeAnswer": claude.Answer(id as string, v is int && (int)v == 1); return true;
             case "agyDel": agy.Remove(id as string); return true;
             case "micMute":
                 bool micOff = v is int && (int)v == 1;

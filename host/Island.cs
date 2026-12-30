@@ -2,11 +2,73 @@
 // Pencere saydamdır ve hep menünün boyundadır; tıklamalar yalnız görünen şeklin çevresinde tutulur (Region), gerisi alttaki pencereye geçer.
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+
+// Adanın arkasını bulanıklaştırır: Windows'un arka plan fırçası, sayfanın bildirdiği yuvarlak köşeli şekillere kırpılır.
+// Windows 11 gerekir; olmayan yerde ada yalnız saydam kalır
+sealed class Backdrop
+{
+    [ComImport, Guid("29E691FA-4567-4DCA-B319-D0F207EB6807"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDesktopInterop { void CreateDesktopWindowTarget(IntPtr h, [MarshalAs(UnmanagedType.Bool)] bool topmost, out IntPtr target); }
+    [StructLayout(LayoutKind.Sequential)] struct QueueOptions { public int Size, Thread, Apartment; }
+    [DllImport("CoreMessaging.dll")] static extern int CreateDispatcherQueueController(QueueOptions o, out IntPtr controller);
+    static IntPtr queue;                                // iş parçacığında bir tane olur, program kapanana dek kalır
+
+    static readonly string[] Sides = { "Left", "Top", "Right", "Bottom" }, Corners = { "TopLeftRadius", "TopRightRadius", "BottomLeftRadius", "BottomRightRadius" };
+    readonly object compositor, target, brush, children;
+    readonly List<object[]> shapes = new List<object[]>();   // { SpriteVisual, RectangleClip }
+
+    static Type T(string name) { return Rt.Type("Windows.UI.Composition", name); }
+    static void Set(string type, object o, string property, object value) { T(type).GetProperty(property).SetValue(o, value, null); }
+    static object Vec(string type, string property, params object[] xyz) { return Activator.CreateInstance(T(type).GetProperty(property).PropertyType, xyz); }
+    object Create(string what) { return T("Compositor").GetMethod("Create" + what, System.Type.EmptyTypes).Invoke(compositor, null); }
+
+    public Backdrop(IntPtr h)
+    {
+        int on = 1;
+        if (Native.DwmSetWindowAttribute(h, 17 /* DWMWA_USE_HOSTBACKDROPBRUSH */, ref on, 4) != 0) throw new NotSupportedException("Windows 11 gerekir");
+        if (queue == IntPtr.Zero) CreateDispatcherQueueController(new QueueOptions { Size = 12, Thread = 2 /* bu iş parçacığı */ }, out queue);
+        compositor = Activator.CreateInstance(T("Compositor"));
+        IntPtr p;
+        ((IDesktopInterop)compositor).CreateDesktopWindowTarget(h, false, out p);   // sayfanın altında
+        target = Marshal.GetObjectForIUnknown(p);
+        Marshal.Release(p);
+        object root = Create("ContainerVisual");
+        Set("CompositionTarget", target, "Root", root);
+        children = T("ContainerVisual").GetProperty("Children").GetValue(root, null);
+        brush = Create("HostBackdropBrush");
+    }
+
+    // list: [[sol, üst, sağ, alt, yarıçap]], pencerenin fiziksel pikselleri
+    public void Show(IList list, Size window)
+    {
+        while (shapes.Count < list.Count)
+        {
+            object visual = Create("SpriteVisual"), clip = Create("RectangleClip");
+            Set("SpriteVisual", visual, "Brush", brush);
+            Set("Visual", visual, "Clip", clip);
+            T("VisualCollection").GetMethod("InsertAtTop").Invoke(children, new[] { visual });
+            shapes.Add(new[] { visual, clip });
+        }
+        for (int i = 0; i < shapes.Count; i++)
+        {
+            object visual = shapes[i][0], clip = shapes[i][1];
+            Set("Visual", visual, "IsVisible", i < list.Count);
+            if (i >= list.Count) continue;
+            var v = (IList)list[i];
+            Set("Visual", visual, "Size", Vec("Visual", "Size", (float)window.Width, (float)window.Height));
+            for (int k = 0; k < 4; k++) Set("RectangleClip", clip, Sides[k], Convert.ToSingle(v[k]));
+            float r = Convert.ToSingle(v[4]);
+            foreach (string corner in Corners) Set("RectangleClip", clip, corner, Vec("RectangleClip", corner, r, r));
+        }
+    }
+}
 
 sealed class IslandWindow : Form
 {
@@ -20,6 +82,9 @@ sealed class IslandWindow : Form
     IntPtr before;                                      // menü açılmadan önce çalışılan pencere: menü kapanınca ona dönülür
     double pill = 180, sideL, sideR;                    // kapalı adanın ve sol/sağındaki yan adaların genişliği (mantıksal px)
     bool open, closing, tucked, covering, pinned;       // tucked: üst kenarda yalnız şerit görünüyor; covering: ada bir pencerenin başlık çubuğunu örtüyor; pinned: menü dışarı tıklamayla kapanmaz
+
+    Backdrop backdrop;
+    bool noBackdrop;
 
     public Screen Area;
     public Action ClipChanged;                          // panoya yeni bir şey kopyalandı
@@ -133,7 +198,8 @@ sealed class IslandWindow : Form
     {
         object t;
         if (m == null || !m.TryGetValue("t", out t)) return;
-        if ("hello".Equals(t)) { lastState = null; Refresh(false); SendTuck(); onMessage(m); return; }
+        if ("hello".Equals(t)) { lastState = null; Blur(new object[0]); Refresh(false); SendTuck(); onMessage(m); return; }
+        if ("blur".Equals(t)) { Blur(m["v"] as IList); return; }
         if ("pin".Equals(t)) { object pv; bool wasPin = pinned; pinned = m.TryGetValue("v", out pv) && pv is int && (int)pv == 1; if (wasPin && !pinned && open) { Activate(); web.Focus(); } return; }
         if ("mediaFocus".Equals(t) || "claudeOpen".Equals(t) || "agyOpen".Equals(t)) before = IntPtr.Zero;
         if (!"area".Equals(t)) { onMessage(m); Refresh(false); return; }
@@ -158,6 +224,17 @@ sealed class IslandWindow : Form
             if (Native.GetForegroundWindow() == Handle && Native.IsWindow(before)) Native.SetForegroundWindow(before);
             before = IntPtr.Zero;
         }
+    }
+
+    void Blur(IList shapes)
+    {
+        if (noBackdrop || shapes == null || (backdrop == null && shapes.Count == 0)) return;
+        try
+        {
+            if (backdrop == null) backdrop = new Backdrop(Handle);
+            backdrop.Show(shapes, ClientSize);
+        }
+        catch (Exception ex) { noBackdrop = true; Log.Write("Adanın arkası bulanıklaştırılamadı: " + (ex.InnerException ?? ex).Message); }
     }
 
     // Adaya bırakılan dosyalar. Yolu yalnız WebView2 verir, sayfa göremez

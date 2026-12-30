@@ -1,5 +1,5 @@
 // Claude Code oturumlarının durumu: çalışıyor, onay bekliyor, bitti. Kullanıcı adada açınca Claude ayarına (~/.claude/settings.json) "http" kancaları eklenir;
-// Claude Code olayları bu bilgisayardaki 47821 numaralı kapıya yollar. Yanıt hep boştur, Claude'un kararlarını etkilemez. Oturumlar yalnız bellekte durur.
+// Claude Code olayları bu bilgisayardaki 47821 numaralı kapıya yollar. Yanıt boştur; yalnız izin sorusunda, kullanıcı adadaki düğmeye basarsa o cevap döner. Oturumlar yalnız bellekte durur.
 // Kancalar ancak kapı dinlenirken ayarda durur: program çıkarken silinir, açılınca yine eklenir. Yoksa boş kapıyı başka bir program açıp istemleri okuyabilir.
 // Kapatınca (ve programı kaldırınca, --claude-off) yalnız buranın eklediği kancalar silinir.
 
@@ -21,6 +21,10 @@ sealed class ClaudeLink : IDisposable
         { "Notification", "permission_prompt|elicitation_dialog|agent_needs_input" }, { "Stop", null }, { "SessionEnd", null } };
 
     sealed class Session { public string Id, Name, Title = "", Note = "", State = "run", Log = ""; public DateTime At, Since, Read; public bool Seen, Cloud, Quiet; }
+    // Bekletilen izin sorusu. Cevap yalnız bu isteğe yazılır: başka bir soruya basılmış düğme sayılmaz
+    sealed class Ask { public string Id, Session, Agent, Tool, Text; public bool Plain; public DateTime At; public HttpListenerContext To; }
+    const int AskWait = 300;                               // sn: kanca bu kadar bekler, sonra soru yalnız Claude'da kalır
+    readonly List<Ask> asks = new List<Ask>();             // sessions kilidiyle korunur, eskisi önde
     readonly Action<Dictionary<string, object>> send;
     readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();   // kilidi kendisi
     HttpListener listener;
@@ -89,7 +93,61 @@ sealed class ClaudeLink : IDisposable
     }
 
     // Takılmış ya da artık istenmeyen satır; oturumdan yeni haber gelirse yeniden görünür
-    public void Remove(string id) { lock (sessions) sessions.Remove(id ?? ""); Send(); }
+    public void Remove(string id) { lock (sessions) { sessions.Remove(id ?? ""); Drop(delegate(Ask a) { return a.Session == id; }); } Send(); }
+
+    // Adadaki "İzin ver" ve "Reddet"
+    public void Answer(string ask, bool allow)
+    {
+        Ask a;
+        lock (sessions)
+        {
+            a = asks.Find(delegate(Ask x) { return x.Id == ask; });
+            if (a == null) return;                         // soru bu arada Claude'da yanıtlandı ya da süresi doldu
+            asks.Remove(a);
+            Session s;
+            if (sessions.TryGetValue(a.Session, out s) && s.State == "ask" && !asks.Exists(delegate(Ask x) { return x.Session == a.Session; })) { s.State = "run"; s.At = DateTime.UtcNow; }
+        }
+        Reply(a.To, Json.Stringify(Json.Obj("hookSpecificOutput", Json.Obj("hookEventName", "PermissionRequest", "decision",
+            allow ? Json.Obj("behavior", "allow") : Json.Obj("behavior", "deny", "message", "Kullanıcı Islands'tan reddetti (denied by the user)")))));
+        Send();
+    }
+    // Karar vermeden bırakır: soru Claude'un kendi penceresinde sürer. Kilit içinde çağrılır
+    void Drop(Predicate<Ask> which)
+    {
+        foreach (Ask a in asks.FindAll(which)) { asks.Remove(a); HttpListenerContext to = a.To; ThreadPool.QueueUserWorkItem(delegate { Reply(to, ""); }); }
+    }
+    static void Reply(HttpListenerContext c, string json)
+    {
+        try
+        {
+            byte[] b = Encoding.UTF8.GetBytes(json);
+            c.Response.StatusCode = 200;
+            if (b.Length > 0) c.Response.ContentType = "application/json";
+            c.Response.ContentLength64 = b.Length;
+            if (b.Length > 0) c.Response.OutputStream.Write(b, 0, b.Length);
+            c.Response.Close();
+        }
+        catch (Exception) { }                              // Claude beklemeyi bırakmış
+    }
+    // Onaylanacak şeyin tamamı: komut önce, kalan alanlar altında. Görünmeyen harfler (yazı yönünü çevirenler de) komutu gizleyemesin diye işaretlenir
+    internal static string AskText(string tool, Dictionary<string, object> input, out bool plain)
+    {
+        var b = new StringBuilder();
+        object cmd;
+        plain = input.TryGetValue("command", out cmd) && cmd is string;
+        bool text = plain, shell = tool == "Bash" || tool == "PowerShell";   // yalnız bunların açıklaması atlanır: komutun kendisi görünür
+        if (plain) b.Append(Str(input, "command"));
+        foreach (var kv in input)
+        {
+            if (text && (kv.Key == "command" || kv.Key == "description" && shell)) continue;
+            if (kv.Key != "timeout") plain = false;
+            if (b.Length > 0) b.Append('\n');
+            b.Append(kv.Key).Append(": ").Append(kv.Value as string ?? Json.Stringify(kv.Value));
+        }
+        string s = Regex.Replace(b.ToString().Replace("\r\n", "\n"), @"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}-[\n\t]]", "\uFFFD");
+        if (s.IndexOfAny(new[] { '\n', '\t' }) >= 0) plain = false;
+        return s;
+    }
 
     public void Seen() { lock (sessions) foreach (Session s in sessions.Values) if (s.State == "done") s.Seen = true; Send(); }
     public void Open(string id)
@@ -168,7 +226,14 @@ sealed class ClaudeLink : IDisposable
         cloud.Dispose();
         Close();
     }
-    void Close() { HttpListener l = listener; listener = null; if (l != null) try { l.Close(); } catch (Exception) { } }
+    void Close()
+    {
+        var open = new List<Ask>();
+        lock (sessions) { open.AddRange(asks); asks.Clear(); }
+        foreach (Ask a in open) Reply(a.To, "");           // kapı kapanmadan: Claude hata görmesin
+        HttpListener l = listener; listener = null;
+        if (l != null) try { l.Close(); } catch (Exception) { }
+    }
 
     // ---- Ayar dosyası ----
     // Kullanıcının dosyası: okunamayan dosyaya dokunulmaz, ilk değişiklikten önce yanına yedeği alınır, buranın kancaları dışında hiçbir şey değişmez
@@ -195,7 +260,7 @@ sealed class ClaudeLink : IDisposable
             {
                 var group = new Dictionary<string, object>();
                 if (Events[i, 1] != null) group["matcher"] = Events[i, 1];
-                group["hooks"] = new object[] { Json.Obj("type", "http", "url", Url, "timeout", 2) };
+                group["hooks"] = new object[] { Json.Obj("type", "http", "url", Url, "timeout", Wait(Events[i, 0])) };
                 var list = new List<object>();
                 var arr = hooks.TryGetValue(Events[i, 0], out v) ? v as object[] : null;
                 if (arr != null) list.AddRange(arr);
@@ -211,6 +276,8 @@ sealed class ClaudeLink : IDisposable
         File.WriteAllText(tmp, b.Append('\n').ToString(), new UTF8Encoding(false));
         if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
     }
+
+    static int Wait(string name) { return name == "PermissionRequest" ? AskWait : 2; }
 
     static bool Mine(object hook)
     {
@@ -244,7 +311,7 @@ sealed class ClaudeLink : IDisposable
                 object gv, mv;
                 object[] list = gd != null && gd.TryGetValue("hooks", out gv) ? gv as object[] : null;
                 string matcher = gd != null && gd.TryGetValue("matcher", out mv) ? mv as string : null;
-                if (list != null && Array.Exists(list, Mine) && matcher == Events[i, 1]) { ok = true; found++; }
+                if (list != null && Array.Exists(list, delegate(object h) { object w; return Mine(h) && ((Dictionary<string, object>)h).TryGetValue("timeout", out w) && Wait(Events[i, 0]).Equals(w); }) && matcher == Events[i, 1]) { ok = true; found++; }
             }
             if (!ok) return false;
         }
@@ -331,17 +398,18 @@ sealed class ClaudeLink : IDisposable
             {
                 HttpListenerContext c;
                 try { c = l.GetContext(); } catch (Exception) { return; }   // kapatıldı
+                bool held = false;                         // cevabı kullanıcı verecek
                 try
                 {
                     // Origin taşıyan istek bir web sayfasındandır, Claude Code'dan gelmez
                     if (c.Request.HttpMethod == "POST" && c.Request.IsLocal && c.Request.Headers["Origin"] == null && c.Request.ContentLength64 < 4 << 20)
                     {
                         string body = CloudSync.ReadCapped(c.Request.InputStream, 4 << 20);
-                        if (body != null) On(Json.Parse(body) as Dictionary<string, object>);
+                        if (body != null) held = On(Json.Parse(body) as Dictionary<string, object>, c);
                     }
                 }
                 catch (Exception) { }                      // çok uzun ya da bozuk olay: bir sonraki düzeltir
-                try { c.Response.StatusCode = 200; c.Response.ContentLength64 = 0; c.Response.Close(); } catch (Exception) { }
+                if (!held) Reply(c, "");
             }
         }) { IsBackground = true, Name = "Claude olayları" }.Start();
         return true;
@@ -349,13 +417,17 @@ sealed class ClaudeLink : IDisposable
 
     static string Str(Dictionary<string, object> m, string key) { object v; return m.TryGetValue(key, out v) ? v as string ?? "" : ""; }
 
-    internal void On(Dictionary<string, object> m)
+    bool On(Dictionary<string, object> m, HttpListenerContext from)
     {
-        if (m == null) return;
+        if (m == null) return false;
         string id = Str(m, "session_id"), ev = Str(m, "hook_event_name"), cwd = Str(m, "cwd");
-        if (id == "") return;
+        if (id == "") return false;
+        string agent = Str(m, "agent_id");
+        Ask ask = null;
         lock (sessions)
         {
+            // Aynı işin yeni olayı: soru Claude'da yanıtlanmış. Yan işlerin olayları soruyu düşürmez
+            if (ev != "PermissionRequest" && ev != "Notification" && ev != "PreToolUse") Drop(delegate(Ask a) { return a.Session == id && (ev == "SessionEnd" || a.Agent == agent); });
             if (ev == "SessionEnd") sessions.Remove(id);
             else
             {
@@ -374,11 +446,23 @@ sealed class ClaudeLink : IDisposable
                 }
                 if (s.State == "done" || ev == "UserPromptSubmit" || s.Since == DateTime.MinValue) s.Since = DateTime.UtcNow;   // bitmiş oturum yeniden işe başlıyor
                 s.State = ev == "Stop" ? "done" : ev == "PermissionRequest" || ev == "Notification" || ev == "PreToolUse" ? "ask" : "run";
+                object input;
+                string tool = Str(m, "tool_name");
+                // Soru soran ve plan sunan araçlar düz bir "evet" ile yanıtlanamaz; dontAsk kipinde bekletmek yalnız işi durdurur
+                if (ev == "PermissionRequest" && tool != "" && tool != "AskUserQuestion" && tool != "ExitPlanMode" && Str(m, "permission_mode") != "dontAsk" && m.TryGetValue("tool_input", out input) && input is Dictionary<string, object>)
+                {
+                    bool plain;
+                    string text = AskText(tool, (Dictionary<string, object>)input, out plain);
+                    if (text.Trim() != "" && text.Length <= 20000)   // tamamı gösterilemeyen şey adadan onaylanmaz
+                        asks.Add(ask = new Ask { Id = Guid.NewGuid().ToString("N"), Session = id, Agent = agent, Tool = tool, Text = text, Plain = plain, At = DateTime.UtcNow, To = from });
+                }
+                if (asks.Exists(delegate(Ask a) { return a.Session == id; })) s.State = "ask";
                 s.At = DateTime.UtcNow;
                 s.Seen = false;
             }
         }
         Send();
+        return ask != null;
     }
 
     // 5 sn'de bir: Esc ile kesilen ve API hatasıyla duran oturum olay yollamaz, kaydının sonundan anlaşılır. Eskiyenler düşer
@@ -387,21 +471,29 @@ sealed class ClaudeLink : IDisposable
         bool changed = false;
         var check = new List<Session>();
         lock (sessions)
+        {
+            int before = asks.Count;
+            Drop(delegate(Ask a) { return (DateTime.UtcNow - a.At).TotalSeconds > AskWait - 10; });   // kancanın süresi dolmadan
+            if (asks.Count != before) changed = true;
             foreach (Session s in new List<Session>(sessions.Values))
             {
                 double old = (DateTime.UtcNow - s.At).TotalMinutes;
                 bool expired = s.State == "done" ? s.Seen && old > 60 || old > 720 : old > (s.Cloud && s.State == "run" ? 30 : 180);   // çalışan bulut oturumu 10 dakikada bir haber verir
-                if (expired) { sessions.Remove(s.Id); changed = true; continue; }
+                if (expired) { Drop(delegate(Ask a) { return a.Session == s.Id; }); sessions.Remove(s.Id); changed = true; continue; }
                 bool quiet = Quiet(s);
                 if (quiet != s.Quiet) { s.Quiet = quiet; changed = true; }
                 if (s.State != "done" && !string.IsNullOrEmpty(s.Log)) check.Add(s);
             }
+        }
         var stoppedIds = new List<string>();
         foreach (Session s in check) if (Stopped(s)) stoppedIds.Add(s.Id);
         if (stoppedIds.Count > 0)
             lock (sessions)
                 foreach (string id in stoppedIds)
+                {
+                    Drop(delegate(Ask a) { return a.Session == id; });
                     if (sessions.Remove(id)) changed = true;
+                }
         if (changed) Send();
     }
 
@@ -446,7 +538,10 @@ sealed class ClaudeLink : IDisposable
             var all = new List<Session>(sessions.Values);
             all.Sort(delegate(Session a, Session b) { return b.At.CompareTo(a.At); });
             foreach (Session s in all)
-                items.Add(Json.Obj("id", s.Id, "name", s.Name ?? "", "note", s.Note, "state", Quiet(s) ? "quiet" : s.State, "seen", s.Seen, "cloud", s.Cloud, "at", Ms(s.At), "since", Ms(s.Since)));
+            {
+                Ask a = asks.FindLast(delegate(Ask x) { return x.Session == s.Id; });   // eskisi Claude'da yanıtlanmış olabilir
+                items.Add(Json.Obj("id", s.Id, "ask", a == null ? null : Json.Obj("id", a.Id, "tool", a.Tool, "text", a.Text, "plain", a.Plain), "name", s.Name ?? "", "note", s.Note, "state", Quiet(s) ? "quiet" : s.State, "seen", s.Seen, "cloud", s.Cloud, "at", Ms(s.At), "since", Ms(s.Since)));
+            }
             send(Json.Obj("on", on, "cloud", cloud == null ? "" : cloud.State, "error", error, "items", items));   // kilit içinde: sonra kurulan liste önce gitmesin
         }
     }

@@ -19,7 +19,7 @@
     Ses ve parlaklık değişince hap 2 sn göstergeye döner; kullanılan mikrofon turuncu, kamera yeşil noktadır. Dosyalar adaya bırakılır, raftan dışarı sürüklenir
   - Ada bir pencerenin başlık çubuğunu örtüyorsa yukarı çekilir, üst kenarda ince bir çizgi kalır; fare çizgide durunca iner, uzaklaşınca yine çekilir
   - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
-      gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız şerit görünüyor, pill: kapalı adanın, side: yan adaların genişliği), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, vol {v:0-100},
+      gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız şerit görünüyor, pill: kapalı adanın, side: yan adaların genişliği), blur {v: [[sol,üst,sağ,alt,yarıçap]]} (arkası bulanıklaşacak şekiller, fiziksel px), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, vol {v:0-100},
                   monitor {v}, islandMonitor {v}, pin {v: 0|1}, favs {v: [tema]}, set {theme,key,value} (tema ayarı), lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
                   Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, mediaFocus, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
                   radio {id: wifi|bt, v}, winSettings {v: focus|night|ethernet|wifi|bt}, clip {v: metin}, clipPin {id} (sabitle ya da bırak), clipClear (sabitler kalır), audioOut {id}, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
@@ -114,6 +114,18 @@
   #pc.fresh > .art { animation: grow .5s var(--spring); }
   @keyframes swap { from { opacity: 0; translate: 0 9px; } }
   @keyframes grow { from { opacity: 0; scale: .3; } }
+  /* Ses simgesi: dalgalar düzeyi izler, ses yoksa yerine çarpı çizilir */
+  .vi .w1, .vi .w2 { transform-box: view-box; transform-origin: 12px 12px; transition: opacity .16s, transform .16s; }
+  .vi .no { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .18s, opacity .05s; }
+  .vi.low .w2, .vi.mute .w1 { opacity: 0; transform: scale(.4); }
+  .vi.mute .no { stroke-dashoffset: 0; opacity: 1; }
+  /* Biten sayaç: halka dolar, tik çizilir, adadan üç dalga yayılır */
+  .fin circle, .fin path { stroke-dasharray: 1; animation: draw .4s both ease-out; }
+  .fin path { animation: draw .26s .38s both cubic-bezier(0, 0, 0, 1); }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  .ripple { position: fixed; top: 4px; left: 50%; width: var(--pw, 180px); height: 34px; margin-left: calc(var(--pw, 180px) / -2); border-radius: 17px; box-shadow: 0 0 0 1.5px var(--accent); pointer-events: none; opacity: 0; }
+  .gulp { position: fixed; z-index: 3; width: 30px; height: 30px; margin: -15px 0 0 -15px; display: grid; place-items: center; border-radius: 9px; background: #26302e; color: var(--accent); pointer-events: none; }
+  .gulp svg { width: 18px; height: 18px; }
   #pill .clk { display: inline-flex; }
   #pill .clk i { position: relative; font-style: normal; }
   #pill .clk .roll { animation: rollin .45s cubic-bezier(.3, .9, .35, 1); }
@@ -240,24 +252,18 @@
   .tag { flex: none; padding: 4px 10px; border-radius: 9px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); }
 
   #head { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px 0 22px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
-  #head.labels { height: 66px; gap: 0; padding: 0 12px; }
   #ttl { width: 84px; flex: none; margin: 0; font-size: 15.5px; font-weight: 600; }
-  #head.labels #ttl { display: none; }
   #nav { flex: 1; display: flex; justify-content: flex-end; gap: 2px; }
-  #nav button { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #a9b1ae; transition: color .15s, background-color .2s, translate .22s, scale .2s; }
-  #nav:not(.edit, .labels) button { scale: calc(1 + .3 * var(--m, 0)); translate: var(--dx, 0) 0; }
-  #nav:not(.edit, .labels) button:hover { z-index: 1; }
+  #nav button { position: relative; z-index: 1; width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #a9b1ae; transition: color .15s, background-color .2s, translate .22s, scale .2s; }
+  #nav:not(.edit) button { scale: calc(1 + .3 * var(--m, 0)); translate: var(--dx, 0) 0; }
+  #nav:not(.edit) button:hover { z-index: 2; }
   #navTip { font-style: normal; position: absolute; top: 57px; left: 0; z-index: 5; padding: 3px 9px; border-radius: 8px; background: #26302e; color: #fff; font-size: 12px; font-weight: 650; white-space: nowrap; translate: -50% 0; pointer-events: none; opacity: 0; transition: opacity .12s; }
   #navTip.on { opacity: 1; }
-  #nav .lbl { display: none; }
-  #nav.labels { justify-content: center; gap: 2px; }
-  #nav.labels button { flex: 1 1 0; width: 0; min-width: 0; height: 48px; padding: 4px 2px 3px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-  #nav.labels button svg { width: 17px; height: 17px; }
-  #nav.labels .lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 8.5px; line-height: 1.05; color: #8d9693; text-align: center; white-space: normal; word-break: keep-all; }
-  #nav.labels button[aria-current="true"] .lbl { color: #06110e; font-weight: 600; }
   #nav button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
   #nav button:focus-visible { outline-offset: -2px; }
-  #nav button[aria-current="true"], #nav button[aria-current="true"]:hover { background: var(--accent); color: #06110e; }
+  /* Vurgu düğmenin arkasında ayrı durur: bölüm değişince go() eski düğmeden yenisine kaydırır */
+  #nav button[aria-current="true"], #nav button[aria-current="true"]:hover { z-index: 0; isolation: isolate; overflow: visible; background: none; color: #06110e; }
+  #nav button[aria-current="true"]::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--accent); }
   #nav button[hidden] { display: none; }
   .nav-sep { transition: translate .2s; width: 1px; height: 20px; background: rgba(255, 255, 255, .14); margin: 0 2px; flex: none; align-self: center; }
   .nav-sep[hidden] { display: none; }
@@ -362,6 +368,7 @@
   .tile-split.on .tile:hover { background: rgba(0, 0, 0, .06); }
   #mod .tile-split.on small { color: inherit; opacity: .75; }
   .tile-split.on .ic { background: rgba(0, 0, 0, .12); }
+  .tile-split .led { flex: none; align-self: center; width: 8px; height: 8px; margin-right: 16px; border-radius: 50%; background: #5fd38a; box-shadow: 0 0 0 3px rgba(95, 211, 138, .18); }
   .tile-drop { width: 38px; flex: none; display: grid; place-items: center; border-left: 1px solid rgba(255, 255, 255, .08); transition: background-color .15s; }
   .tile-split.on .tile-drop { border-left-color: rgba(0, 0, 0, .12); }
   .tile-drop:hover { background: rgba(255, 255, 255, .1); }
@@ -460,7 +467,12 @@
   .pie { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 650; background: radial-gradient(closest-side, #171a19 72%, transparent 75%), conic-gradient(var(--accent) var(--v), rgba(255, 255, 255, .14) 0); }
   .wi { display: block; width: 26px; height: 26px; flex: none; }
   #pill .wi { width: 18px; height: 18px; }
-  .pin { columns: 3; column-gap: 10px; }
+  .pin { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+  .clip-ok { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: rgba(12, 17, 16, .72); color: var(--accent); pointer-events: none; }
+  #mod .clip-ok svg { width: 30px; height: 30px; stroke-width: 2.4; }
+  .clip-ok.new { animation: fade .12s; }
+  .clip-ok.new path { stroke-dasharray: 1; animation: draw .26s .04s both cubic-bezier(0, 0, 0, 1); }
+  @keyframes fade { from { opacity: 0; } }
   .clip-item { position: relative; padding: 0; overflow: hidden; break-inside: avoid; margin-bottom: 10px; transition: background-color .15s; }
   .clip-item:hover { background: rgba(255, 255, 255, .13); }
   .clip-btn { display: block; width: 100%; padding: 10px 12px; overflow: hidden; text-align: left; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -492,8 +504,17 @@
   .chip { height: 28px; padding: 0 11px; border-radius: 9px; background: rgba(255, 255, 255, .06); font-size: 12px; font-weight: 600; color: #8d9693; transition: background-color .15s, scale .12s; }
   .chip:hover { background: rgba(255, 255, 255, .12); }
   .chip[aria-pressed="true"] { background: rgba(255, 255, 255, .17); color: #fff; }
+  .chip:not([aria-pressed]) { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }   /* seçenek değil, düğme */
+  .chip:not([aria-pressed]):hover { background: rgba(255, 255, 255, .24); }
   .btn:active:enabled, .tile:active, .chip:active, .day:active { scale: .97; }
   .ctl button:active, .round:active, .pinbtn:active { scale: .92; }
+
+  /* Claude'un izin sorusu: düğmeler metnin altında durur, uzun komut görülmeden onaylanmaz */
+  .perm { margin-bottom: 12px; background: color-mix(in srgb, #ffc94d 13%, transparent); }
+  .perm pre { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, .38); font: 12.5px/1.45 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .perm .btn { min-height: 32px; padding: 0 15px; border-radius: 10px; font-size: 12.5px; }
+  #pill .cmd { font: 12px "Cascadia Mono", Consolas, monospace; white-space: pre; }
+  #pill .rb:disabled, .perm .btn.hot:disabled { cursor: default; opacity: .45; }
 
   /* Hayvanın cinsleri ve sağ tık menüsü: küçük pencere */
   .pop { position: absolute; z-index: 2; border-radius: 14px; background: rgba(20, 26, 24, var(--bg-a, .94)); backdrop-filter: blur(18px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 12px 32px rgba(0, 0, 0, .6); animation: pop .18s cubic-bezier(.3, .9, .35, 1); }
@@ -517,6 +538,10 @@
   .dim #grid { opacity: .35; transition: opacity .15s; }
 
   #scroll { max-height: 348px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }   /* alttan yarım görünen sıra kaydırılabildiğini gösterir */
+  /* Altta daha varsa kenar solar, sona gelince açılır */
+  @property --fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+  @keyframes more { from { --fade: 36px; } to { --fade: 0px; } }
+  #scroll { mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent); animation: more linear both; animation-timeline: scroll(self); animation-range: calc(100% - 36px) 100%; }
   #panel.full #scroll { max-height: calc(100vh - 120px); }
   #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 10px; padding: 14px 20px 18px; }
   .card { text-align: left; border-radius: 10px; min-width: 0; animation: pop .28s both cubic-bezier(.3, .9, .35, 1); }
@@ -602,6 +627,13 @@
   .sw[aria-checked="true"]::after { translate: 14px 0; }
   .sw:disabled { opacity: .4; cursor: default; }
   .face { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+  .outs { margin-top: 10px; padding-block: 3px; }
+  .outs .row { min-height: 36px; font-size: 12.5px; }
+  .outs .lb { flex: none; color: #a3aba8; }
+  .outs .row:first-child .txt { text-align: right; font-weight: 600; }
+  .outs .opt { color: #a3aba8; transition: color .15s; }
+  .outs .opt:hover, .outs .opt[aria-pressed="true"] { color: #fff; }
+  .outs .opt svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
   .chev { width: 16px; height: 16px; color: #9aa3a0; transition: rotate .2s; }
   [aria-expanded="true"] > .chev { rotate: 90deg; }
   #notes { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: #c3cac7; }
@@ -610,7 +642,7 @@
   #notes li.top::before { content: "★"; left: 1px; color: #ffc94d; }
   #notes .ver { padding: 6px 0 2px; font-weight: 600; color: #fff; }
   @media (max-width: 680px) { #panel { width: calc(100vw - 16px); } #ttl { display: none; } #head { padding: 0 10px; } #nav { justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; } #grid { grid-template-columns: repeat(3, 1fr); } #tabs span { display: none; } .mus { grid-template-columns: 96px 1fr; gap: 14px; } .ctl .v { margin-left: 0; } .two, .three, .cfg-grid { grid-template-columns: 1fr; } .pin { columns: 2; } .sl { grid-template-columns: 24px 74px 1fr 38px; } }
-  @media (prefers-reduced-motion: reduce) { *, #isle, #isle.open { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, #isle, #isle.open { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; } #scroll { animation: more linear both !important; animation-timeline: scroll(self) !important; animation-range: calc(100% - 36px) 100% !important; } }
 </style>
 </head>
 <body>
@@ -697,6 +729,7 @@ function size() {
   document.documentElement.style.setProperty('--pw', $('pill').offsetWidth + 'px');
   $('edge').style.setProperty('--iw', from.offsetWidth + 'px');
   if (!host) return;
+  trackBlur();
   // Büyürken alan önce, küçülürken animasyon bitince değişir: şekil yarıda kesilmez
   const up = $('isle').classList.contains('up'), line = $('edge'), ctxOpen = !open && !$('ctxMenu').hidden;
   const sL = up ? 0 : sideWidth($('budsL')), sR = up ? 0 : sideWidth($('budsR'));
@@ -712,6 +745,39 @@ function size() {
   clearTimeout(areaTimer);
   if (o.h > sent || sL > sentL || sR > sentR || o.h === sent && (open || wide >= sentW)) tell(); else areaTimer = setTimeout(tell, 500);
 }
+
+/* ---------- Adanın arkasındaki bulanıklık: sayfa pencerenin dışını göremez, onu ana program çizer; görünen şekillerin yeri buradan gider ---------- */
+let blurRun = 0, blurSent = '[]', blurStill = 0, blurPast = [];
+function blurShapes() {
+  if (islandAlpha === 100) return new Map();
+  const k = devicePixelRatio, isle = $('isle'), els = $('edge').classList.contains('on') ? [$('edge')] : [];
+  els.push(isle, ...(isle.classList.contains('open') ? [] : document.querySelectorAll('.bud:not(.off)')), ...($('ctxMenu').hidden ? [] : [$('ctxMenu')]));
+  return new Map(els.map(el => {
+    const b = el.getBoundingClientRect(), edge = el === $('edge'), side = edge ? 15 : .5;   // şeridin iki ucu içe kıvrılır
+    const top = edge ? -15 : b.top + .5, rad = edge ? 15 : parseFloat(getComputedStyle(el).borderTopLeftRadius) * b.width / el.offsetWidth;
+    return [el, [b.left + side, top, b.right - side, b.bottom - (edge ? 2 : .5), rad].map(v => Math.round(v * k * 10) / 10)];
+  }));
+}
+// Sayfanın çizimi ölçüden birkaç kare geç ekrana gelir: son karelerin ortak alanı gönderilir ki bulanıklık adanın dışına taşmasın
+function blurNow() {
+  const now = blurShapes();
+  blurPast = [...blurPast.slice(-3), now];
+  return [...now].filter(([el]) => blurPast.every(p => p.has(el))).map(([el, q]) => {
+    const all = blurPast.map(p => p.get(el)), at = i => all.map(x => x[i]);
+    return [Math.max(...at(0)), Math.max(...at(1)), Math.min(...at(2)), Math.min(...at(3)), q[4]];
+  }).filter(q => q[3] > 0 && q[2] > q[0] && q[3] > q[1]);
+}
+function trackBlur() {
+  blurStill = 0;
+  if (!host || blurRun) return;
+  const step = () => {
+    const v = JSON.stringify(blurNow());
+    if (v !== blurSent) { blurSent = v; blurStill = 0; send('blur', { v: JSON.parse(v) }); }
+    blurRun = ++blurStill < 30 ? requestAnimationFrame(step) : 0;   // geçiş gecikmeleri yarım saniyeyi aşmaz
+  };
+  blurRun = requestAnimationFrame(step);
+}
+for (const k of ['transitionrun', 'transitionend', 'animationstart', 'animationend']) document.addEventListener(k, e => { if (islandAlpha < 100 && !e.pseudoElement && e.target.matches?.('#isle, #edge, .buds, .bud, #ctxMenu')) trackBlur(); });
 
 /* ---------- Saklanma: covered ana programdan gelir, peek (indi) fareden, biten sayaçtan ya da kapanan menüden ---------- */
 let covered = false, peek = false, over = false, peekTimer, sentL = 0, sentR = 0;
@@ -799,6 +865,7 @@ function go(next) {                                   // bölüm: M'deki bir ana
   if (next !== 'clip' && next !== 'files') setPin(false);
   if (next !== 'ctrl') { ctrlOpen = ''; scAdd = false; }
   if (next !== sec) stopMirror();
+  const was = $('nav').querySelector('[aria-current="true"]'), from = sec !== next && open_() && was ? was.offsetLeft : null;
   sec = next; cfg = sec === 'gear'; closePops();
   wxEdit = calEdit = false;
   if (sec === 'ai' && host) { send('claudeSeen'); send('agySeen'); send('limitsRead'); }
@@ -812,6 +879,10 @@ function go(next) {                                   // bölüm: M'deki bir ana
   send('view', { v: sec });
   render(); size();
   $('scroll').scrollTop = 0;
+  const to = $('nav').querySelector('[aria-current="true"]');
+  if (from == null || !to || to === was) return;
+  play(to, [{ transform: `translateX(${from - to.offsetLeft}px)` }, { transform: 'none' }], { duration: 250, pseudoElement: '::before' });
+  play($('scroll'), [{ opacity: 0, transform: `translateX(${from < to.offsetLeft ? 16 : -16}px)` }, { opacity: 1, transform: 'none' }], { duration: 200 });
 }
 
 /* ---------- Hayvan resimleri: thumbs.png şeridinden ilk cinsin (seçili türde kullanıcının cinsinin) karesi ---------- */
@@ -994,13 +1065,13 @@ const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d
 const storedArr = k => { const v = stored(k, []); return Array.isArray(v) ? v : []; };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const migrate = list => [...new Set(list.map(k => k === 'claude' ? 'ai' : k))];
-let hide = migrate(storedArr('hide')), navLabels = !!stored('navLabels', false), autoAccent = stored('autoAccent', true) !== false, pinned = false;
+let hide = migrate(storedArr('hide')), autoAccent = stored('autoAccent', true) !== false, pinned = false;
 let islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100));
 const applyAlpha = () => document.documentElement.style.setProperty('--bg-a', (islandAlpha / 100).toFixed(2));
 applyAlpha();
 let ctrlOpen = '', wifiTry = '', wifiBad = '', brightHold = {}, brightTimer = {}, brightPending = {}, hudTimer = 0, localCal = storedArr('localCal');
 let shortcuts = storedArr('shortcuts'), scAdd = false, mirrorOn = false, mirrorStream = null, mirrorReq = 0, mirrorErr = '';
-let calOff = 0, calDay = '', calEvents = [], wx = stored('wx', null), wxEdit = false, wxNote = '', wxReq = 0, locating = false, copied = -1, copiedTimer = 0, cloudCopied = false, agyCloudCopied = false, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
+let calOff = 0, calDay = '', calEvents = [], wx = stored('wx', null), wxEdit = false, wxNote = '', wxReq = 0, locating = false, copied = '', copiedNew = false, copiedTimer = 0, cloudCopied = false, agyCloudCopied = false, calEdit = false, calBusy = false, soon = [];   // soon: takvimdeki yaklaşan etkinlikler
 let dialOn = false;                                     // kadran çevriliyor
 const TM = Object.assign({ total: 1500, left: 1500, end: 0, run: false, done: false }, stored('timer', {}));   // end: bitiş anı (ms); program kapanıp açılsa da sürer
 TM.total = Math.max(10, +TM.total || 1500);
@@ -1033,6 +1104,12 @@ function iconHue(src) {
 }
 const bars = n => `<span class="eq" aria-hidden="true">${'<i></i>'.repeat(n)}</span>`;
 const bgOf = uri => { const s = safeImg(uri); return s ? ` style="background-image:url(${esc(s)})"` : ''; };
+// Kısa hareketler. Windows'ta animasyonlar kapalıysa hiç oynamaz
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), OUT = 'cubic-bezier(0, 0, 0, 1)', SPRING = getComputedStyle(document.documentElement).getPropertyValue('--spring').trim();
+const play = (el, frames, o) => el && !calm.matches ? el.animate(frames, { easing: OUT, ...o }) : null;
+const volCls = v => 'i line vi' + (v < 1 ? ' mute' : '') + (v < 50 ? ' low' : '');
+const volIc = v => `<svg class="${volCls(v)}" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w1" d="M15.5 9a4 4 0 0 1 0 6"/><path class="w2" d="M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="no" pathLength="1" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
+const finIc = '<svg class="i line fin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" pathLength="1" transform="rotate(-90 12 12)"/><path pathLength="1" d="M8 12.3l2.8 2.8L16 9.6"/></svg>';
 const none = (title, note = '') => `<div class="none"><b>${esc(title)}</b><small>${esc(note)}</small></div>`;
 const btnA = (a, label, hot = '') => `<button type="button" class="btn ${esc(hot)}" data-a="${esc(a)}">${esc(label)}</button>`;
 const pinBtn = () => `<button type="button" class="pinbtn${pinned ? ' on' : ''}" data-a="pin" aria-pressed="${pinned}" title="${esc(t(pinned ? 'unpin' : 'pin'))}" aria-label="${esc(t(pinned ? 'unpin' : 'pin'))}">${ic('pin')}</button>`;
@@ -1243,7 +1320,7 @@ function todayRows() {
   const row = (icon, title, note, btn = '', color = '') => `<div><span class="tic"${color ? ` style="color:${color}"` : ''}>${icon}</span><span class="sp"><b class="ell">${esc(title)}</b><small class="ell num">${esc(note)}</small></span>${btn}</div>`;
   const rows = [], wet = nextWet(), m = D.media, day = eventsOn(dayKey(new Date())).filter(e => e.end > Date.now() && !hide.includes('cal'));
   for (const e of day.slice(0, 3)) rows.push(row(ic('cal'), e.title, e.allDay ? t('calAllDay') : `${hhmm(e.start)} – ${hhmm(e.end)}, ${e.start > Date.now() ? inMin(minutes(e)) : t('wxNow').toLocaleLowerCase(lang)}`, e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : '', evColor(e)));
-  for (const k of hide.includes('ai') ? [] : ['claude', 'agy']) for (const x of D[k].items.filter(x => x.state === 'ask').slice(0, 2)) rows.push(row(ic(k), t('todayAsk', { name: k === 'agy' ? 'Antigravity' : 'Claude' }), [x.name, ago(x.at)].filter(Boolean).join(', '), btnA('aiOpen:' + k + ':' + x.id, t('todayShow')), k === 'agy' ? '#4fb8ff' : '#e58a64'));
+  for (const k of hide.includes('ai') ? [] : ['claude', 'agy']) for (const x of D[k].items.filter(x => x.state === 'ask').slice(0, 2)) rows.push(row(ic(k), t('todayAsk', { name: k === 'agy' ? 'Antigravity' : 'Claude' }), [x.name, ago(x.at)].filter(Boolean).join(', '), btnA(x.ask ? 'permShow' : 'aiOpen:' + k + ':' + x.id, t('todayShow')), k === 'agy' ? '#4fb8ff' : '#e58a64'));
   if (wet) rows.push(row(wi(wet.icon), wetText(wet), t('todayWet')));
   for (const r of remToday().slice(0, 2)) rows.push(row(ic('bell'), remName(r), remClock(r)));
   if (m.title && !hide.includes('music')) rows.push(row(ic('music'), m.title, [m.artist, m.app].filter(Boolean).join(', '), btnA('media:play', t(m.playing ? 'musicPause' : 'musicPlay'))));
@@ -1273,7 +1350,7 @@ const remParse = v => { const x = parseLine(v); return x?.k === 'rem' || x?.k ==
 const hitText = x => x.k === 'timer' ? x.min % 1 ? t('lineTimerSec', { n: Math.round(x.min * 60) }) : t('lineTimer', { n: x.min }) : remWhen(x) + ' · ' + x.text + (x.want ? ' (' + t('remNear') + ')' : '');
 const remHint = () => { if (!remText.trim()) return ''; const x = remParse(remText); return x ? hitText(x) : t('lineHelp') + ': ' + t('remHow'); };
 function remRow(r) {
-  const own = r.kind === 'custom', open = remEdit === r.id, name = remName(r), chip = (a, label, on) => `<button type="button" class="chip" data-a="${a}" aria-pressed="${!!on}">${esc(label)}</button>`;
+  const own = r.kind === 'custom', open = remEdit === r.id, name = remName(r), chip = (a, label, on) => `<button type="button" class="chip" data-a="${a}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}>${esc(label)}</button>`;
   return `<div><span class="sp"><b class="ell" title="${esc(name)}">${esc(name)}</b><small class="num">${esc(r.every ? [remEvery(r.every), r.on && r.left >= 0 && remLeft(r.left)].filter(Boolean).join(', ') : remWhen(r))}</small></span>`
     + `<button type="button" class="round" data-a="remEdit:${esc(r.id)}" aria-expanded="${open}" title="${esc(alt('remEdit'))}" aria-label="${esc(name + ': ' + alt('remEdit'))}">${ic('gear')}</button><button type="button" class="sw" role="switch" data-a="remOn:${esc(r.id)}" aria-checked="${!!r.on}" aria-label="${esc(name)}"></button></div>`
     + (!open ? '' : `<div class="rem-ed" style="border-top:0"><div class="chips">${REM_EVERY.map(n => chip(`remEvery:${r.id}:${n}`, remEvery(n), r.every === n)).join('')}${own ? chip(`remEvery:${r.id}:0`, alt('remAt'), !r.every) : ''}</div>`
@@ -1307,11 +1384,11 @@ function homeForm() {
 const VAC_RUN = new Set(['cleaning', 'returning']);
 const homeOn = d => d.type === 'vacuum' ? d.state === 'cleaning' : !!d.on;
 function homeTile(d) {
-  const on = homeOn(d), gone = d.online === false, id = esc(d.id), chip = (cmd, v, label, hot) => `<button type="button" class="chip" data-a="homeCmd:${esc(cmd)}:${esc(v)}:${id}" aria-pressed="${!!hot}">${esc(label)}</button>`;
+  const on = homeOn(d), gone = d.online === false, id = esc(d.id), chip = (cmd, v, label, hot) => `<button type="button" class="chip" data-a="homeCmd:${esc(cmd)}:${esc(v)}:${id}"${hot === undefined ? '' : ` aria-pressed="${!!hot}"`}>${esc(label)}</button>`;
   const head = (icon, note, sw = true) => `<div class="r"><span class="hi">${ic(icon)}</span><span class="sp"><b class="ell" title="${esc(d.name)}">${esc(d.name)}</b><small class="ell">${esc(gone ? t('homeGone') : note)}</small></span>${sw ? `<button type="button" class="sw" role="switch" data-a="homeSw:${id}" aria-checked="${on}" aria-label="${esc(d.name)}"${gone ? ' disabled' : ''}></button>` : ''}</div>`;
   const tone = d.type === 'light' ? '#ffc94d' : d.type === 'fan' ? '#6fd3ff' : '#5fd38a';
   const body = d.type === 'light' ? head('lamp', d.room || '') + `<div class="r">${slider('hl:' + d.id, Math.max(1, Math.round(d.brightness || 0)), d.name + ' ' + t('ctrlBright'))}<span class="num" style="flex:none;width:36px;text-align:right;font-size:11.5px;color:#a3aba8">${t('pct', { n: Math.round(d.brightness || 0) })}</span></div>`
-    : d.type === 'fan' ? head('fan', d.room || '') + `<div class="chips">${[1, 2, 3, 4].map(n => chip('level', n, n, on && d.level === n)).join('')}${chip('swing', +!d.swing, t('homeSwing'), d.swing)}</div>`
+    : d.type === 'fan' ? head('fan', d.room || '') + `<div class="chips">${[1, 2, 3, 4].map(n => chip('level', n, n, on && d.level === n)).join('')}${chip('swing', +!d.swing, t('homeSwing'), !!d.swing)}</div>`
     : head('vac', [d.statusText, d.battery != null && t('pct', { n: d.battery })].filter(Boolean).join(', '), false) + `<div class="chips">${d.state === 'cleaning' ? chip('pause', '', t('musicPause')) : chip('start', '', t('homeClean'))}${chip('dock', '', t('homeDock'))}</div>`;
   return `<div class="c${on ? ' on' : ''}${gone ? ' gone' : ''}" style="--hc:${tone}">${body}</div>`;
 }
@@ -1378,12 +1455,12 @@ const M = {
       + (shortcuts.length ? `<div class="sc-list">${shortcuts.map(x => `<span class="sc-item"><button type="button" class="sc-open" data-a="scOpen:${esc(x.id)}" title="${esc(x.url)}">${esc(x.name)}</button><button type="button" class="sc-del" data-a="scDel:${esc(x.id)}" title="${esc(t('shortcutDel'))}" aria-label="${esc(t('shortcutDel'))}">${ic('x')}</button></span>`).join('')}</div>` : '')
       + (scAdd ? `<form id="scForm" class="sc-form"><input class="field" id="scName" maxlength="24" autocomplete="off" placeholder="${esc(t('shortcutName'))}" aria-label="${esc(t('shortcutName'))}" style="flex:0 0 120px"><input class="field" id="scUrl" maxlength="300" autocomplete="off" placeholder="${esc(t('shortcutUrl'))}" aria-label="${esc(t('shortcutUrl'))}"><button class="btn hot" style="height:30px">${esc(t('calAddBtn'))}</button></form>` : '')
       + '</div>';
-    return `<div class="g two">${c.eth ? `<div class="tile-split on"${c.wifi != null && c.bt != null ? ' style="grid-column:span 2"' : ''}>${tile('win:ethernet', 'eth', 'Ethernet', t('ctrlConnected') + ', ' + speed)}</div>` : ''}${radio('wifi', 'Wi-Fi')}${radio('bt', 'Bluetooth')}</div>`
+    return `<div class="g two">${c.eth ? `<div class="tile-split"${c.wifi != null && c.bt != null ? ' style="grid-column:span 2"' : ''}>${tile('win:ethernet', 'eth', 'Ethernet', t('ctrlConnected') + ', ' + speed)}<i class="led"></i></div>` : ''}${radio('wifi', 'Wi-Fi')}${radio('bt', 'Bluetooth')}</div>`
       + `<div class="g three" style="margin-top:10px">${tile('win:focus', 'bell', t('ctrlFocus'), t('ctrlOpen'))}${tile('win:night', 'moon', t('ctrlNight'), t('ctrlOpen'))}${tile('mirror', 'cam', t('ctrlMirror'), t('ctrlMirrorNote'), mirrorOn)}</div>`
       + dropCard + mirrorBox() + (brightSl && `<div class="c g" style="margin-top:10px">${brightSl}</div>`) + battCard + gearCard + scCard;
   }],
   vol: [() => t('sideSound'), () => (D.vol ? fillBar(ic('vol'), t('volMaster'), 'master', D.vol.master, ' big') : '')
-    + (D.vol?.outs?.length > 1 ? `<h3 style="margin:12px 2px 8px">${esc(t('volOut'))}</h3><div class="chips" style="padding:0">${D.vol.outs.map(o => `<button type="button" class="chip ell" style="max-width:100%" data-a="audioOut:${esc(o.id)}" aria-pressed="${o.id === D.vol.out}" title="${esc(o.name)}">${esc(o.name)}</button>`).join('')}</div>` : '')
+    + (D.vol?.outs?.length > 1 ? `<div class="c outs"><button type="button" class="row" data-a="outs" aria-expanded="${outsOpen}"><span class="lb">${esc(t('volOut'))}</span><span class="txt ell">${esc((D.vol.outs.find(o => o.id === D.vol.out) || { name: '' }).name)}</span><svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${outsOpen ? D.vol.outs.map(o => `<button type="button" class="row opt" data-a="audioOut:${esc(o.id)}" aria-pressed="${o.id === D.vol.out}" title="${esc(o.name)}"><span class="txt ell">${esc(o.name)}</span>${o.id === D.vol.out ? '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</button>`).join('') : ''}</div>` : '')
     + `<div class="g two" style="margin-top:10px">${(D.vol?.apps || []).map(a => { const ai = safeImg(a.icon); return fillBar(ai ? `<img src="${esc(ai)}" alt="">` : ic('vol'), a.name, 'app:' + a.id, a.vol, '', iconHue(ai)); }).join('')}${fillBar(ic('theme'), t('volTheme'), 'vol', S.vol)}</div>`
     + (D.vol && !D.vol.apps.length ? `<small style="margin:10px 2px 0">${esc(t('volNone'))}</small>` : '')],
   cal: [() => t('secCal'), () => {
@@ -1421,16 +1498,19 @@ const M = {
   home: [() => t('secHome'), homeBox],
   clip: [() => t('secClip'), () => {
     const has = !!D.clip?.items.length;
-    const head = `<div class="r" style="margin-bottom:10px;gap:8px"><small class="sp ell" role="status">${esc(copied >= 0 ? t('clipDone') : has ? t('clipNote') : '')}</small>${D.clip?.items.some(x => !x.pin) ? btnA('clipClear', t('clipClear')) : ''}${pinBtn()}</div>`;
+    const head = `<div class="r" style="margin-bottom:10px;gap:8px"><small class="sp ell" role="status">${esc(copied ? t('clipDone') : has ? t('clipNote') : '')}</small>${D.clip?.items.some(x => !x.pin) ? btnA('clipClear', t('clipClear')) : ''}${pinBtn()}</div>`;
     if (!has) return head + none(t('clipNone'));
-    return head + `<div class="pin">${D.clip.items.map((x, i) => {
+    const cols = Array.from({ length: Math.min(3, D.clip.items.length) }, () => '');   // az öğe varsa sütunlar genişler, sağda boşluk kalmaz
+    D.clip.items.forEach((x, i) => {
       const o = typeof x === 'string' ? { id: String(i), kind: 'text', text: x } : x;
       const th = o.kind === 'img' ? safeImg(o.thumb) : '';
       const main = th
         ? `<button type="button" class="clip-btn img" data-a="clip:${i}" data-clip="${esc(o.id)}" title="${esc(t('clipImgTip'))}"><img src="${esc(th)}" alt=""></button>`
         : `<button type="button" class="clip-btn" data-a="clip:${i}"><span>${esc((o.text || '').trim().slice(0, 300))}</span></button>`;
-      return `<div class="c clip-item">${main}${o.id !== String(i) ? `<button type="button" class="clip-del clip-pin" data-a="clipPin:${esc(o.id)}" aria-pressed="${!!o.pin}" title="${esc(t(o.pin ? 'clipUnpin' : 'clipPin'))}" aria-label="${esc(t(o.pin ? 'clipUnpin' : 'clipPin'))}">${ic('pin')}</button>` : ''}<button type="button" class="clip-del" data-a="clipDel:${esc(o.id)}" title="${esc(t('clipDel'))}" aria-label="${esc(t('clipDel'))}">${ic('x')}</button></div>`;
-    }).join('')}</div>`;
+      const ok = String(o.id) === copied ? `<span class="clip-ok${copiedNew ? ' new' : ''}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>` : '';
+      cols[i % cols.length] += `<div class="c clip-item">${main}${o.id !== String(i) ? `<button type="button" class="clip-del clip-pin" data-a="clipPin:${esc(o.id)}" aria-pressed="${!!o.pin}" title="${esc(t(o.pin ? 'clipUnpin' : 'clipPin'))}" aria-label="${esc(t(o.pin ? 'clipUnpin' : 'clipPin'))}">${ic('pin')}</button>` : ''}<button type="button" class="clip-del" data-a="clipDel:${esc(o.id)}" title="${esc(t('clipDel'))}" aria-label="${esc(t('clipDel'))}">${ic('x')}</button>${ok}</div>`;
+    });
+    return head + `<div class="pin">${cols.map(c => `<div>${c}</div>`).join('')}</div>`;
   }],
   files: [() => t('secFiles'), () => {
     const list = D.shelf.items, go = D.dl.items.map(d => `<div><span style="color:var(--accent)">${ic('down')}</span><span class="sp"><b class="ell">${esc(d.name || t('dlNow'))}</b></span><small class="num">${esc(t('dlSize', { n: d.mb.toLocaleString(lang) }))}</small></div>`).join('');
@@ -1457,7 +1537,7 @@ const M = {
       const list = off ? none(t(agy ? 'agyOff' : 'clOff'), t(agy ? 'agyOffNote' : 'clOffNote')) : c.items.length ? `<div class="rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t(agy ? 'agyNoneNote' : 'clNoneNote'));
       return `<div class="c aicard">${head}<div>${limBox(k)}</div><div class="g" style="align-content:start">${err}${list}${wait}</div><div class="aiact">${wait || c.cloud === 'ok' ? btnA(copyAct, t(isCopied ? 'clipDone' : 'clCloudCopy'), wait ? 'wide hot' : 'wide') : ''}${btnA(linkAct + (c.on ? ':0' : ':1'), t(c.on ? 'clLocalOff' : 'clLink'), off ? 'hot' : '')}${btnA(cloudAct + (c.cloud ? ':0' : ':1'), t(c.cloud ? 'clCloudOff' : 'clCloud'))}</div></div>`;
     };
-    return `<div class="aigrid">${panel(false)}${panel(true)}</div>`;
+    return permCard() + `<div class="aigrid">${panel(false)}${panel(true)}</div>`;
   }],
   sys: [() => t('secSys'), () => {
     const s = D.sys, warn = on => on ? ';--accent:#ff9b5e' : '';
@@ -1509,15 +1589,17 @@ function drawPill() {
   const m = D.media, sep = '<i class="sep"></i>';
   const now = Date.now(), dot = (list, c, k) => list?.length ? `<i class="dot ${c}" title="${esc(t(k, { app: list.join(', ') }))}"></i>` : '';
   const pcBatt = D.batt.items.find(d => d.kind === 'pc') || (D.ctrl.battery != null ? { pct: D.ctrl.battery, charging: D.ctrl.charging } : null);
-  const ask = D.rem.ask, e = hide.includes('cal') ? null : soon.find(x => !x.allDay && minutes(x) > 10 && minutes(x) <= 60);
+  const ask = D.rem.ask, perm = permOf(), short = perm?.ask.plain && /^[ -~]{1,40}$/.test(perm.ask.text), e = hide.includes('cal') ? null : soon.find(x => !x.allDay && minutes(x) > 10 && minutes(x) <= 60);
   const battPill = pcBatt && !pcBatt.charging && !hide.includes('ctrl') ? `${sep}<span class="bpill${pcBatt.pct <= 20 ? ' low' : ''}">${ic('batt')}<span>${t('pct', { n: pcBatt.pct })}</span></span>` : '';
   const pCtl = `<span class="pill-ctl"><button type="button" data-pm="prev" title="${esc(t('musicPrev'))}" aria-label="${esc(t('musicPrev'))}">${solid('M6 5h2.2v14H6zM19 5v14L9 12z')}</button><button type="button" data-pm="play" title="${esc(t('musicPause'))}" aria-label="${esc(t('musicPause'))}">${solid('M6.5 5h4v14h-4zM13.5 5h4v14h-4z')}</button><button type="button" data-pm="next" title="${esc(t('musicNext'))}" aria-label="${esc(t('musicNext'))}">${solid('M15.8 5H18v14h-2.2zM5 5v14l10-7z')}</button></span>`;
-  const face = dropping ? 'drop' : hud.until > now ? 'hud' : ask ? 'ask' + ask.id : note.top && note.until > now ? 'away' : TM.done && !hide.includes('time') ? 'done' : note.until > now ? 'note' + note.html : TM.run && !hide.includes('time') ? 'run' : m.title && m.playing && !hide.includes('music') ? 'm' + m.title : 'wx';
+  const face = dropping ? 'drop' : hud.until > now ? 'hud' : ask ? 'ask' + ask.id : perm ? 'perm' + perm.ask.id : note.top && note.until > now ? 'away' : TM.done && !hide.includes('time') ? 'done' : note.until > now ? 'note' + note.html : TM.run && !hide.includes('time') ? 'run' : m.title && m.playing && !hide.includes('music') ? 'm' + m.title : 'wx';
+  if (!face.startsWith('perm')) permSeen.pill = null;   // soru yeniden öne gelince düğmeler yine kısa süre kilitli
   const html = (dropping ? `<span class="hot">${ic('files')}</span><span>${esc(t('filesDrop'))}</span>`
-    : hud.until > now ? `${ic(hud.k === 'vol' ? 'vol' : 'sun')}<span class="hud" style="--v:${hud.v}%${hud.k === 'vol' ? '' : ';--accent:#ffc94d'}"></span><span style="min-width:34px;text-align:right">${t('pct', { n: hud.v })}</span>`
+    : hud.until > now ? `${hud.k === 'vol' ? volIc(hud.v) : ic('sun')}<span class="hud" style="--v:${hud.v}%${hud.k === 'vol' ? '' : ';--accent:#ffc94d'}"></span><span class="hudn" style="min-width:34px;text-align:right">${t('pct', { n: hud.v })}</span>`
     : ask ? `<span class="hot">${ic('bell')}</span><span class="cut">${esc(ask.text)}</span><button type="button" class="rb hot" data-rem="1">${esc(t('remOk'))}</button><button type="button" class="rb" data-rem="0">${esc(t('remLater'))}</button>`
+    : perm ? `<span style="color:#e58a64">${ic('claude')}</span>` + (short ? `<span class="cmd">${esc(perm.ask.text)}</span>${permBtns('pill', perm.ask.id, 'rb')}` : `<span>${esc(t('permTitle'))}</span><button type="button" class="rb hot">${esc(t('todayShow'))}</button>`)   // sığmayan komut panelde tam okunur
     : note.top && note.until > now ? note.html
-    : TM.done && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
+    : TM.done && !hide.includes('time') ? `<span class="hot">${finIc}</span><span>${esc(t('timeDone'))}</span>`
     : note.until > now ? note.html
     : TM.run && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeFocus'))}</span><span class="hot">${mmss(TM.left)}</span>`
     : m.title && m.playing && !hide.includes('music') ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl"><span>${esc(m.title)}</span>${m.artist ? ` <span class="dim">${esc(m.artist)}</span>` : ''}</span>${bars(7)}${pCtl}`
@@ -1525,6 +1607,14 @@ function drawPill() {
   if ($('isle').classList.contains('up') && drawEdge()) size();
   drawLine();
   if (drawPill.last === html) return;
+  const vi = face === 'hud' && hud.k === 'vol' && drawPill.face === face && $('pc').querySelector('.vi');
+  if (vi) {                                             // ses değişirken simge yeniden kurulmaz ki dalgalar yumuşak geçsin
+    drawPill.last = html;
+    vi.setAttribute('class', volCls(hud.v));
+    $('pc').querySelector('.hud').style.setProperty('--v', hud.v + '%');
+    $('pc').querySelector('.hudn').textContent = t('pct', { n: hud.v });
+    return;
+  }
   const old = [...$('pc').querySelectorAll('.clk i')].map(i => i.textContent);
   drawPill.last = html;
   $('pc').className = drawPill.face !== undefined && drawPill.face !== face ? 'fresh' : '';   // yalnız başka bir şey gösterilince canlanır
@@ -1588,6 +1678,29 @@ function summary(day) {
     setTimeout(() => { save('sumDay', day); sumTimer = 0; }, 3000);
   }, 6000);
 }
+// Claude'un beklettiği izin sorusu (en çok biri gösterilir). Yeni görünen düğme kısa süre kilitlidir: altına kayan fare yanlışlıkla onaylamasın
+const permSeen = {}, permAll = () => hide.includes('ai') ? [] : D.claude.items.filter(x => x.ask), permOf = () => permAll()[0];
+function permLock(where, id) {
+  if (permSeen[where]?.id !== id) {
+    permSeen[where] = { id, until: Date.now() + 800 };
+    setTimeout(() => { drawPill(); if (open_() && sec === 'ai') renderMod(); }, 830);
+  }
+  return Date.now() < permSeen[where].until;
+}
+function permSay(where, id, ok) {
+  const x = permAll().find(x => x.ask.id === id);
+  if (!x || permLock(where, id)) return;
+  send('claudeAnswer', { id, v: +ok });
+  x.ask = null; x.state = 'run';
+  $('edge').classList.toggle('hot', hot());
+  drawPill(); drawBuds();
+}
+const permBtns = (where, id, cls) => { const off = permLock(where, id) ? ' disabled' : ''; return `<button type="button" class="${cls} hot" data-${where}="1:${esc(id)}" data-r="p1"${off}>${esc(t('permAllow'))}</button><button type="button" class="${cls}" data-${where}="0:${esc(id)}" data-r="p0"${off}>${esc(t('permDeny'))}</button>`; };
+function permCard() {
+  const x = permOf(), n = permAll().length - 1;
+  if (!x) return '';
+  return `<div class="c perm" role="group" aria-label="${esc(t('permTitle'))}"><div class="r"><span style="color:#e58a64">${ic('claude')}</span><span class="sp" style="min-width:0"><b>${esc(t('permTitle'))}</b><small class="ell">${esc([x.name, x.ask.tool].filter(Boolean).join(' · '))}</small></span>${n > 0 ? `<small>${esc(t('permMore', { n }))}</small>` : ''}</div><pre>${esc(x.ask.text)}</pre><div class="r" style="gap:8px">${permBtns('panel', x.ask.id, 'btn')}<span class="sp"></span>${btnA('aiOpen:claude:' + x.id, t('permOpen'))}</div></div>`;
+}
 // Dikkat isteyen: şerit de aynı yazıyı gösterir. Gizlenen bölüm dikkat çekmez
 const why = () => D.rem.ask ? [ic('bell'), D.rem.ask.text] : TM.done && !hide.includes('time') ? [ic('time'), t('timeDone')] : !hide.includes('ai') && (claudeIs('ask') || agyIs('ask')) ? ['', t('clAsk')] : null;
 const hot = () => !!why();
@@ -1604,7 +1717,7 @@ const announce = (k, ms) => { flash[k] = Date.now() + ms; if (covered && !open_(
 function budList() {
   const L = [], R = [], e = nextUp(), files = D.shelf.items.filter(f => f.kind === 'drop'), f = fresh?.until > Date.now() && D.shelf.items.find(f => f.id === fresh.id);
   const addAi = (k, color, state) => {
-    const items = D[k].items, ask = items.filter(x => x.state === 'ask'), run = items.filter(x => x.state === 'run'), done = items.filter(x => x.state === 'done' && !x.seen);
+    const items = D[k].items, ask = items.filter(x => x.state === 'ask' && !x.ask), run = items.filter(x => x.state === 'run'), done = items.filter(x => x.state === 'done' && !x.seen);
     const mark = `<span style="color:${color}">${ic(k)}</span>`;
     if (state === 'ask' && ask.length) R.push({ k, o: mark, c: '#ffc94d', p: 100, text: t('clAsk'), hot: '#ffc94d', wide: true, n: ask.length > 1 ? ask.length : 0, sec: 'ai', cls: 'ask', title: ask.map(x => x.name).join(', '), run: () => act.aiOpen(k + ':' + ask[0].id) });
     if (state === 'run' && !ask.length && run.length) R.push({ k, o: mark, c: color, p: 28, spin: true, text: t('clRun'), n: run.length > 1 ? run.length : 0, sec: 'ai', title: run.map(x => x.name).join(', '), run: () => act.aiOpen(k + ':' + run[0].id) });
@@ -1659,8 +1772,10 @@ function paintBudBox(box, list, room) {
     if (fg && fg.getAttribute('stroke-dasharray') !== dash) fg.setAttribute('stroke-dasharray', dash);
     const em = el.querySelector('.o em'), nStr = String(b.n || '');
     if (em) {
+      const grew = b.k === 'files' && b.n > (+em.textContent || 0);
       if (em.textContent !== nStr) em.textContent = nStr;
       if (em.hidden !== !b.n) em.hidden = !b.n;
+      if (grew) play(em, [{ scale: .5 }, { scale: 1 }], { duration: 480, easing: SPRING });
     }
     const tx = el.querySelector('.tx');
     if (tx) {
@@ -1747,7 +1862,7 @@ function agenda() {
   const itemRow = e => {
     const on = !e.allDay && e.start <= Date.now() && e.end > Date.now(), near = !e.allDay && !on && e.start > Date.now() && minutes(e) <= 60;
     const sub = e.allDay ? t('calAllDay') : on ? t('wxNow') : near ? inMin(minutes(e)) : long(e);
-    return `<div class="evr${on || near ? ' now' : ''}" style="--c:${evColor(e)}"><span class="sp"><b class="ell" title="${esc(e.title)}">${esc(e.title)}</b>${sub ? `<small class="num">${esc(sub)}</small>` : ''}</span>${e.link || (!calDay && !e.allDay) ? `<button type="button" class="round" data-a="mirror" title="${esc(t('ctrlMirror'))}" aria-label="${esc(t('ctrlMirror'))}">${ic('cam')}</button>` : ''}${e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : ''}${e.allDay ? '' : `<b class="num">${esc(hhmm(e.start))}</b>`}${e.local ? `<button type="button" class="cal-x" data-a="calDelLocal:${esc(e.id)}" title="${esc(t('calDelEvent'))}" aria-label="${esc(t('calDelEvent'))}">${ic('x')}</button>` : ''}</div>`;
+    return `<div class="evr${on || near ? ' now' : ''}" style="--c:${evColor(e)}"><span class="sp"><b class="ell" title="${esc(e.title)}">${esc(e.title)}</b>${sub ? `<small class="num">${esc(sub)}</small>` : ''}</span>${e.link ? `<button type="button" class="round" data-a="mirror" title="${esc(t('ctrlMirror'))}" aria-label="${esc(t('ctrlMirror'))}">${ic('cam')}</button>` : ''}${e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : ''}${e.allDay ? '' : `<b class="num">${esc(hhmm(e.start))}</b>`}${e.local ? `<button type="button" class="cal-x" data-a="calDelLocal:${esc(e.id)}" title="${esc(t('calDelEvent'))}" aria-label="${esc(t('calDelEvent'))}">${ic('x')}</button>` : ''}</div>`;
   };
   const foot = !host ? '' : D.ics.state === 'ok' ? btnA('calDrop', t('calUnlink')) : `<small style="margin:10px 0 8px">${esc(t('calOff'))}</small>${btnA('calEdit', t('calLink'))}`;
   if (calDay) {
@@ -1780,8 +1895,20 @@ document.addEventListener('dragleave', e => { if (!e.relatedTarget) setDrop(fals
 document.addEventListener('drop', e => {
   e.preventDefault();
   setDrop(false);
+  if (!dragging && e.dataTransfer.files.length) gulp(e.clientX, e.clientY);
   if (!dragging && e.dataTransfer.files.length) host?.postMessageWithAdditionalObjects?.(JSON.stringify({ t: 'drop' }), e.dataTransfer.files);
 });
+// Bırakılan dosya hapın içine çekilir, ada bir kez esner
+function gulp(x, y) {
+  if (open_() || calm.matches) return;
+  const el = document.createElement('i'), r = $('pill').getBoundingClientRect();
+  el.className = 'gulp'; el.innerHTML = ic('file'); el.style.left = x + 'px'; el.style.top = y + 'px';
+  document.body.append(el);
+  play(el, [{ transform: 'none', opacity: 1 }, { transform: `translate(${r.left + r.width / 2 - x}px, ${r.top + r.height / 2 - y}px) scale(.18)`, opacity: .6 }], { duration: 260, easing: 'cubic-bezier(.5, 0, .9, .5)' }).onfinish = () => {
+    el.remove();
+    play($('isle'), [{ transform: 'none' }, { transform: 'scale(1.08, 1.14)', offset: .25 }, { transform: 'scale(.98, .96)', offset: .6 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
+  };
+}
 let grab = null;
 $('mod').addEventListener('pointerdown', e => {
   const f = e.target.closest('[data-file]'), cl = e.target.closest('[data-clip]');
@@ -1830,6 +1957,15 @@ $('mod').addEventListener('keydown', e => {
   e.preventDefault(); setDial(Math.round(TM.left / 60) + by); keepTimer(); renderMod(true); $('ring').focus({ preventScroll: true });
 });
 
+function ripple() {
+  if (open_() || calm.matches) return;
+  setTimeout(() => { for (let i = 0; i < 3; i++) {      // hap yeni yazısına göre boyutlansın
+    const el = document.createElement('i');
+    el.className = 'ripple'; document.body.prepend(el);
+    // pencerenin görünen alanı adadan 15 px taşar, dalga onu aşmaz
+    play(el, [{ opacity: .8, transform: 'none' }, { opacity: 0, transform: `scale(${1 + 24 / $('pill').offsetWidth}, 1.65)` }], { duration: 800, delay: i * 260 }).onfinish = () => el.remove();
+  } }, 400);
+}
 function tick() {
   if (TM.run) {
     TM.left = Math.max(0, Math.ceil((TM.end - Date.now()) / 1000));
@@ -1843,6 +1979,7 @@ function tick() {
       if (ring) chime();
       if (!hide.includes('time')) awayLog?.set('time', t('timeDone'));
       if (TM.done && covered) setPeek(true, 0);
+      if (TM.done && !hide.includes('time')) ripple();
       if (sec === 'time' && !TM.done) { const rb = $('mod').querySelector('[data-a="run"]'); if (rb) rb.textContent = t('timeStart'); renderMod(); }
     }
     if ($('ring') && !$('mod').hidden) drawDial();
@@ -1983,6 +2120,7 @@ $('mod').addEventListener('submit', async e => {
 });
 
 const remBy = v => { const [id, x] = v.split(':'); return [D.rem.items.find(r => r.id === id) || {}, x]; };
+let outsOpen = false;                                   // Ses bölümündeki çıkış listesi
 const act = {
   remEdit: id => { remEdit = remEdit === id ? '' : id; },
   remOn: id => { const [r] = remBy(id); r.on = !r.on; r.left = r.every; remSave(false); },
@@ -1998,7 +2136,8 @@ const act = {
   ctrlDrop: k => { wifiTry = wifiBad = ''; ctrlOpen = ctrlOpen === k ? '' : k; if (ctrlOpen === 'wifi') { D.wifiList = null; send('wifiScan'); } if (ctrlOpen === 'bt') { D.btList = null; send('btScan'); } },
   ctrlScan: k => { if (k === 'wifi') { D.wifiList = null; send('wifiScan'); } if (k === 'bt') { D.btList = null; send('btScan'); } },
   wifiConnect: ssid => { wifiTry = ssid; wifiBad = ''; send('wifiConnect', { v: ssid }); },
-  audioOut: id => { if (D.vol) D.vol.out = id; send('audioOut', { id }); },
+  outs: () => { outsOpen = !outsOpen; },
+  audioOut: id => { outsOpen = false; if (D.vol) D.vol.out = id; send('audioOut', { id }); },
   mirror: v => {
     const next = v === '0' ? false : !mirrorOn;
     if (next) { mirrorOn = true; mirrorErr = ''; startMirror(); }
@@ -2044,11 +2183,12 @@ const act = {
     if (dragging) return;
     const raw = D.clip?.items[i];
     if (raw == null) return;
-    copied = +i;
+    copied = typeof raw === 'string' ? String(i) : String(raw.id); copiedNew = true;
+    setTimeout(() => { copiedNew = false; });           // tik yalnız basınca çizilir, sonraki çizimlerde hazır durur
     if (typeof raw === 'string') send('clip', { v: raw });
     else send('clip', { id: raw.id, v: raw.text || '' });
     clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => { copied = -1; if (open_() && sec === 'clip') renderMod(); }, 1500);
+    copiedTimer = setTimeout(() => { copied = ''; if (open_() && sec === 'clip') renderMod(); }, 1500);
   },
   clipDel: id => {
     if (!D.clip?.items) return;
@@ -2070,6 +2210,7 @@ const act = {
     drawBuds();
     $('edge').classList.toggle('hot', hot());
   },
+  permShow: () => go('ai'),
   shelfOpen: id => { if (!dragging) send('shelfOpen', { id }); },
   shelfShow: id => send('shelfShow', { id }),
   shelfDel: id => { D.shelf.items = D.shelf.items.filter(f => f.id !== id); send('shelfDel', { id }); drawBuds(); },
@@ -2088,15 +2229,20 @@ const act = {
   clipClear: () => { D.clip.items = D.clip.items.filter(x => x.pin); send('clipClear'); },
 };
 $('mod').addEventListener('click', e => {
+  const perm = e.target.closest('[data-panel]');
+  if (perm) { permSay('panel', perm.dataset.panel.slice(2), perm.dataset.panel[0] === '1'); return renderMod(true); }
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (!a) {
     if (sec === 'cal' && calDay && !e.target.closest('button, input, form, a')) { calDay = ''; renderMod(true); }
     return;
   }
   const i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? undefined : a.slice(i + 1);
+  const off = calOff;
   act[k](v);
   if (!open_()) return;
   renderMod(true); drawPill();
+  if (calOff !== off) play($('mod').querySelector('.cal'), [{ opacity: 0, transform: `translateX(${calOff > off ? 24 : -24}px)` }, { opacity: 1, transform: 'none' }], { duration: 220 });
+  if (k === 'audioOut') $('mod').querySelector('[data-a="outs"]')?.focus({ preventScroll: true });
   if (k === 'wxEdit') $('wxCity').focus();
   if (k === 'calEdit') $('calUrl').focus();
   if (k === 'scToggle' && scAdd) $('scName')?.focus();
@@ -2167,10 +2313,6 @@ const FLAGS = {
   tr: ['Türkçe', '<svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#e30a17" d="M0 0h30v20H0z"/><circle cx="10" cy="10" r="5" fill="#fff"/><circle cx="11.25" cy="10" r="4" fill="#e30a17"/><path fill="#fff" d="M13.9 10l4.52-1.47-2.79 3.85V7.62l2.79 3.85z"/></svg>'],
   en: ['English', '<svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="m0 0 60 30m0-30L0 30"/><path stroke="#c8102e" stroke-width="2.4" d="m0 0 60 30m0-30L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg>'],
 };
-function applyNavLabels() {
-  $('nav').classList.toggle('labels', navLabels);
-  $('head').classList.toggle('labels', navLabels);
-}
 function renderCfg() {
   if ($('hideAppsIn') && document.activeElement === $('hideAppsIn')) return;
   const u = S.update, y = S.sync, busy = u.status === 'installing', checking = u.status === 'checking', failed = u.status === 'error' && !!u.version, offer = u.status === 'available';
@@ -2183,23 +2325,21 @@ function renderCfg() {
   const syncing = y.status === 'syncing' || y.status === 'signing_in', state = syncing ? t('syncWorking') : y.status === 'error' ? (y.error === 'limit' ? t('syncLimit') : t('syncError')) : y.lastSync ? t('syncSyncedAt', { time: y.lastSync }) : t('syncSynced');
   const icon = failed || u.status === 'error' ? '<path d="M12 6v7M12 17.5v.1"/>' : busy || offer ? '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>' : checking ? '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/>' : u.status === 'latest' ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/>';
   const alphaRow = `<div class="cfg-sl" title="${esc(t('islandAlphaNote'))}"><span class="txt">${esc(t('islandAlpha'))}</span><input type="range" id="alphaRange" min="45" max="100" value="${islandAlpha}" aria-label="${esc(t('islandAlpha'))}" style="--v:${((islandAlpha - 45) / 55 * 100).toFixed(1)}%"><span class="num" id="alphaVal">${t('pct', { n: islandAlpha })}</span></div>`;
-  const appearanceCard = card_(t('cfgAppearance'), alphaRow
-    + row(t('navLabels'), t('navLabelsNote'), sw('navLabels', navLabels))
-    + row(t('autoAccent'), t('autoAccentNote'), sw('autoAccent', autoAccent)));
   const syncRow = y.signedIn
     ? `<div class="row" title="${esc(state)}">${y.photo ? `<img class="face" src="${esc(y.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="txt ell">${esc(y.name || y.email)}</span>${btn('syncNow', t('syncNow'), '', syncing)}${btn('syncSignOut', t('syncSignOut'))}</div>`
     : row(t('syncTitle'), y.status === 'error' || y.error ? t('syncSignInFail') : '', btn('syncSignIn', t(y.status === 'signing_in' ? 'syncWaiting' : 'syncSignIn'), '', y.status === 'signing_in'));
   const monRow = S.monitors.length > 1 ? `<div class="row" title="${esc(t('islandMonitorNote'))}"><span class="txt ell">${esc(t('islandMonitor'))}</span><div class="chips" style="padding:0">${monChips(S.islandMonitor, 'imon')}</div></div>` : '';
+  const appearanceCard = card_(t('cfgAppearance'), alphaRow + row(t('autoAccent'), t('autoAccentNote'), sw('autoAccent', autoAccent)) + monRow);
   const hideAppsRow = `<div class="row" title="${esc(t('hideAppsNote'))}"><span class="txt ell">${esc(t('hideApps'))}</span><input class="cfg-in" id="hideAppsIn" value="${esc(S.hideApps || '')}" placeholder="${esc(t('hideAppsPh'))}" aria-label="${esc(t('hideApps'))}"></div>`;
-  const generalCard = card_(S.monitors.length > 1 ? `${t('cfgGeneral')} · ${t('cfgDisplays')}` : t('cfgGeneral'),
+  const generalCard = card_(t('cfgGeneral'),
     row(t('language'), '', Object.entries(FLAGS).map(([k, [n, svg]]) => `<button type="button" class="flag" id="lang-${k}" data-lang="${k}" lang="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === lang}">${svg}</button>`).join(''))
     + row(t('autostart'), '', sw('auto', S.autostart, S.isolated))
-    + syncRow + monRow + hideAppsRow);
+    + hideAppsRow);
   const sectionsCard = card_(t('cfgSections'), `<div class="chips">${order.filter(k => k !== 'gear').map(k => `<button type="button" class="chip" id="sec-${k}" data-hide="${k}" aria-pressed="${!hide.includes(k)}">${esc(M[k][0]())}</button>`).join('')}</div>`, `${t('islandSections')} — ${t('islandSectionsNote')}`);
   const updateCard = `<div id="up" class="${offer || busy ? 'new' : u.status === 'error' ? 'bad' : ''}"><div class="main"><span class="orb${checking ? ' spin' : ''}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span class="txt ell" role="status">${esc(upTitle)}${upNote && `<small class="ell" title="${esc(upNote)}">${esc(upNote)}</small>`}</span><button type="button" id="hist" aria-expanded="${!!notes}">${esc(t('whatsNewHistoryTitle'))}<svg class="chev line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${btn('upd', upText, 'hot', busy || checking)}</div>`
     + (busy ? '<div class="bar"></div>' : '')
     + `${notes}</div>`;
-  const html = `<div class="cfg-grid">${appearanceCard}${generalCard}</div>${sectionsCard}${updateCard}`;
+  const html = `<div class="cfg-grid">${appearanceCard}${generalCard}</div>${sectionsCard}<div class="cfg-card">${syncRow}</div>${updateCard}`;
   if (renderCfg.last === html) return;
   renderCfg.last = html;
   const focus = document.activeElement?.id;
@@ -2223,7 +2363,7 @@ $('cfg').addEventListener('input', e => {
   islandAlpha = +e.target.value;
   e.target.style.setProperty('--v', ((islandAlpha - 45) / 55 * 100).toFixed(1) + '%');
   if ($('alphaVal')) $('alphaVal').textContent = t('pct', { n: islandAlpha });
-  applyAlpha();
+  applyAlpha(); trackBlur();
   save('islandAlpha', islandAlpha);
 });
 $('cfg').addEventListener('change', e => { if (e.target.id === 'hideAppsIn') saveHideApps(e.target); });
@@ -2245,7 +2385,6 @@ $('cfg').addEventListener('click', e => {
   }
   else if (b.id === 'hist') toggleNotes();
   else if (b.id === 'auto') { S.autostart = !S.autostart; renderCfg(); send('pref', { key: 'autostart', v: +S.autostart }); }
-  else if (b.id === 'navLabels') { navLabels = !navLabels; save('navLabels', navLabels); applyNavLabels(); renderCfg(); size(); }
   else if (b.id === 'autoAccent') { autoAccent = !autoAccent; save('autoAccent', autoAccent); syncAccent(); renderCfg(); }
   else if (b.id === 'upd') send(S.update.version && ['available', 'error'].includes(S.update.status) ? 'updateProgram' : 'updateCheck');
   else send(b.id);
@@ -2258,19 +2397,28 @@ $('monBar').addEventListener('click', e => {
   send('monitor', { v: S.monitor });
 });
 
+// Hapdaki kapak ve şarkı adı paneldeki yerlerine büyüyerek gider
+function growFrom(el, a) {
+  if (!el || !a?.height) return;
+  const b = el.getBoundingClientRect(), k = a.height / Math.min(b.height, parseFloat(getComputedStyle(el).lineHeight) || b.height);
+  play(el, [{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${k})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 480, easing: SPRING });
+}
 function setOpen(on) {
   if (!ui || on === $('isle').classList.contains('open')) return;
+  const box = q => $('pc').querySelector(q)?.getBoundingClientRect(), art = on && box('.art'), name = on && box('.ttl span');
   closePops(); endEdit(); lineClose();
   if (on) {
     tab ??= isPixel(theme) ? 'pixel' : 'interactive';
     const rawLast = localStorage.getItem('sec'), last = rawLast === 'claude' ? 'ai' : rawLast;
     const first = (TM.run || TM.done) && !hide.includes('time') ? 'time' : D.media.title && D.media.playing && !hide.includes('music') ? 'music' : M[last] && !hide.includes(last) ? last : ['theme', ...Object.keys(M)].find(k => !hide.includes(k));
     if (TM.done) act.reset();
-    go(first);
+    permSeen.panel = null;
+    go(permOf() ? 'ai' : first);
   } else { if ($('hideAppsIn')) saveHideApps($('hideAppsIn')); stopMirror(); cfg = false; setPin(false); $('panel').classList.remove('full'); send('view', { v: '' }); }
   $('isle').classList.toggle('open', on);
   $('pill').setAttribute('aria-expanded', on);
   $('panel').inert = !on;
+  if (on && sec === 'music') { growFrom($('mod').querySelector('.cov'), art); growFrom($('mod').querySelector('.mtitle h2'), name); }
   peek = covered;                                       // kapanan menü önce ada olur, sonra çekilir
   settle();
   if (!on && covered) { over = false; setPeek(false, 600); }
@@ -2362,6 +2510,8 @@ $('pill').addEventListener('click', e => {
   if (pm) { e.stopPropagation(); act.media(pm.dataset.pm); return; }
   const mic = e.target.closest('[data-mic]');
   if (mic) { D.inUse.micOff = mic.dataset.mic === '1'; send('micMute', { v: +mic.dataset.mic }); return drawPill(); }
+  const perm = e.target.closest('[data-pill]');
+  if (perm) return permSay('pill', perm.dataset.pill.slice(2), perm.dataset.pill[0] === '1');
   const rem = e.target.closest('[data-rem]');
   if (rem) { send('remAnswer', { id: D.rem.ask.id, ok: +rem.dataset.rem }); D.rem.ask = null; $('edge').classList.toggle('hot', hot()); return drawPill(); }
   setOpen(true);
@@ -2452,12 +2602,12 @@ function dock(x) {                                     // x: farenin yeri (nav'�
 }
 const navFlat = () => { dock(); navTip(); };
 $('nav').addEventListener('pointermove', e => {
-  if (e.pointerType !== 'mouse' || editing() || navLabels || $('nav').scrollWidth > $('nav').clientWidth + 20) return;
+  if (e.pointerType !== 'mouse' || editing() || $('nav').scrollWidth > $('nav').clientWidth + 20) return;
   dock(e.clientX - $('nav').getBoundingClientRect().left + $('nav').offsetLeft);
   navTip(e.target.closest('button'));
 });
 $('nav').addEventListener('pointerleave', navFlat);
-$('nav').addEventListener('focusin', e => { if (!navLabels && !editing() && e.target.matches('button:focus-visible')) navTip(e.target); });
+$('nav').addEventListener('focusin', e => { if (!editing() && e.target.matches('button:focus-visible')) navTip(e.target); });
 $('nav').addEventListener('focusout', () => navTip());
 function endEdit() { endDrag(false); $('nav').classList.remove('edit'); }
 $('nav').addEventListener('pointerdown', e => {
@@ -2548,8 +2698,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
   pets = listOf(pet, /^pet_[a-z]+$/); effects = listOf(au, /^effect_[a-z]+$/);
   document.querySelector('[data-tab="interactive"] span').textContent = t('tabInteractive');
   document.querySelector('[data-tab="pixel"] span').textContent = t('tabPixel');
-  $('nav').innerHTML = order.map(k => `<button type="button" data-sec="${k}" aria-label="${esc(M[k][0]())}">${ic(k === 'weather' ? 'sun' : k)}<span class="lbl">${esc(M[k][0]())}</span></button>`).join('');
-  applyNavLabels();
+  $('nav').innerHTML = order.map(k => `<button type="button" data-sec="${k}" aria-label="${esc(M[k][0]())}">${ic(k === 'weather' ? 'sun' : k)}</button>`).join('');
   syncNavSep();
   drawPill();
   setInterval(tick, 1000); loadWeather();
@@ -2569,11 +2718,14 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
       if (m.t === 'hud') {
         if (m.k === 'vol') { if (D.vol) D.vol.master = m.v; D.ctrl.vol = m.v; }
         if (open_() || hide.includes(m.k === 'vol' ? 'vol' : 'ctrl')) return;
+        const top = m.k === 'vol' && m.v >= 100;
         hud = { k: m.k, v: m.v, until: Date.now() + 2000 };
         if (covered) setPeek(true, 0, 2000);
         clearTimeout(hudTimer);
         hudTimer = setTimeout(drawPill, 2050);
-        return drawPill();
+        drawPill();
+        if (top) play($('pc'), [{ transform: 'none' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });   // sınıra dayandı
+        return;
       }
       if (m.t === 'wifiFail') { wifiBad = m.v; return; }   // ardından liste gelir
       if (m.t === 'wake') { if (wx && Date.now() - (wx.good || 0) > 6e5) loadWeather(); return; }
@@ -2601,6 +2753,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         news(m.t, old);
         if (m.t === 'inUse' || m.t === 'batt' || m.t === 'ctrl') drawPill();
         if (m.t === 'claude' || m.t === 'agy' || m.t === 'rem') { $('edge').classList.toggle('hot', hot()); if ($('isle').classList.contains('up') && drawEdge()) size(); }
+        if (m.t === 'claude') drawPill();
         drawBuds();
         if (m.t === 'media') { m.got = Date.now(); document.documentElement.classList.toggle('playing', !!m.playing); syncAccent(); drawPill(); }
         if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'ctrl', ics: 'cal', claude: 'ai', agy: 'ai', limits: 'ai', agyLimits: 'ai', rem: 'time', wifiList: 'ctrl', btList: 'ctrl' }[m.t] || sec === 'today')) renderMod();
@@ -2628,9 +2781,8 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         syncNavSep();
         if (open_()) size();
       }
-      else if (k === 'navLabels') { navLabels = !!stored('navLabels', false); applyNavLabels(); if (cfg) renderCfg(); size(); }
       else if (k === 'autoAccent') { autoAccent = stored('autoAccent', true) !== false; syncAccent(); if (cfg) renderCfg(); }
-      else if (k === 'islandAlpha') { islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100)); applyAlpha(); if (cfg) renderCfg(); }
+      else if (k === 'islandAlpha') { islandAlpha = Math.max(45, Math.min(100, Number(stored('islandAlpha', 100)) || 100)); applyAlpha(); trackBlur(); if (cfg) renderCfg(); }
       else if (k === 'shortcuts') { shortcuts = storedArr('shortcuts'); if (open_() && sec === 'ctrl') renderMod(); }
       else if (k === 'localCal') { localCal = storedArr('localCal'); readCal(); if (open_() && sec === 'cal') renderMod(); }
       else if (k === 'wx') { wx = stored('wx', null); drawPill(); if (open_() && sec === 'weather') renderMod(); }

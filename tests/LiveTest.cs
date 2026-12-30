@@ -87,6 +87,16 @@ static class LiveTest
                 Is("yanıt boş", Post("UserPromptSubmit", ",\"prompt\":\"ilk satır\\nikinci\",\"transcript_path\":\"" + log + "\"", null), "");
                 Is("çalışıyor", State(last), "run proje ilk satır");
                 Post("PermissionRequest", "", null); Is("onay", State(last), "ask proje ilk satır");
+                // İzin sorusu bekletilir, cevap yalnız kendi isteğine gider
+                Asked("izin ver", ref last, delegate(string id) { link.Answer("yok", false); link.Answer(id, true); }, "{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"allow\"}}}");
+                Is("izinden sonra sürer", State(last), "run proje ilk satır");
+                Asked("reddet", ref last, delegate(string id) { link.Answer(id, false); }, "\"behavior\":\"deny\"");
+                Asked("Claude'da yanıtlandı", ref last, delegate { Post("PostToolUse", "", null); }, "");
+                Asked("satır silindi", ref last, delegate { link.Remove("a"); }, "");
+                Is("dontAsk bekletilmez", Post("PermissionRequest", Tool + ",\"permission_mode\":\"dontAsk\"", null), "");
+                Is("soru aracı bekletilmez", Post("PermissionRequest", Tool.Replace("Bash", "AskUserQuestion"), null), "");
+                Post("UserPromptSubmit", ",\"prompt\":\"ilk satır\\nikinci\",\"transcript_path\":\"" + log + "\"", null);
+                Post("PermissionRequest", "", null);
                 Post("Stop", "", "https://kotu.example"); Is("web sayfasının isteği sayılmaz", State(last), "ask proje ilk satır");
                 Post("Stop", "", null); Is("bitti", State(last), "done proje ilk satır");
                 File.WriteAllText(log, "{\"type\":\"custom-title\",\"customTitle\":\"Eski\"}\n{\"type\":\"custom-title\",\"customTitle\":\"Yaz planı\"}\n{}\n");
@@ -185,6 +195,14 @@ static class LiveTest
         Is("hideApps eşleşmez", Settings.IsExcludedApp("chrome", "obs64, valorant"), false);
         Is("hideApps boş", Settings.IsExcludedApp("obs64", " , "), false);
 
+        // İzin metni: hiçbir şey gizlenmez
+        Is("izin çok satır", Ask("{\"command\":\"a\\r\\nb\"}"), "a\nb|False");
+        Is("izin fazla alan", Ask("{\"command\":\"a\",\"timeout\":5,\"run_in_background\":true}"), "a\ntimeout: 5\nrun_in_background: true|False");
+        Is("izin yön çeviren harf", Ask("{\"command\":\"a\\u202eb\\u200b\"}"), "a\uFFFDb\uFFFD|True");
+        Is("izin sekmeli komut hapta onaylanmaz", Ask("{\"command\":\"a\\tb\"}"), "a\tb|False");
+        Is("izin metin olmayan komut", Ask("{\"command\":[\"rm\"],\"x\":\"y\"}"), "command: [\"rm\"]\nx: y|False");
+        Is("izin komutsuz", Ask("{\"file_path\":\"C:/x\"}"), "file_path: C:/x|False");
+
         // Hızlı kısayollar (openShortcut)
         Is("kısayol https", IslandLive.AllowedShortcut("https://example.com"), true);
         Is("kısayol http", IslandLive.AllowedShortcut("http://localhost:5178"), true);
@@ -201,6 +219,33 @@ static class LiveTest
         if (items.Count == 0) return "";
         var s = (Dictionary<string, object>)items[0];
         return s["state"] + " " + s["name"] + " " + s["note"];
+    }
+
+    const string Tool = ",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"npm test\",\"description\":\"d\"}";
+
+    static void Asked(string what, ref Dictionary<string, object> last, Action<string> then, string want)
+    {
+        string got = null;
+        var t = new System.Threading.Thread(delegate() { try { got = Post("PermissionRequest", Tool, null); } catch (Exception ex) { got = ex.Message; } });
+        t.Start();
+        Dictionary<string, object> ask = null;
+        for (int i = 0; i < 100 && ask == null; i++)
+        {
+            System.Threading.Thread.Sleep(20);
+            var items = (List<object>)last["items"];
+            if (items.Count > 0) ask = ((Dictionary<string, object>)items[0])["ask"] as Dictionary<string, object>;
+        }
+        Is(what + ": soru", ask == null ? "yok" : ask["tool"] + " " + ask["text"] + " " + ask["plain"] + " " + (got == null), "Bash npm test True True");
+        if (ask == null) return;
+        then((string)ask["id"]);
+        if (!t.Join(3000)) got = "yanıt gelmedi";
+        Is(what + ": yanıt", want == "" ? got == "" : got != null && got.Contains(want), true);
+    }
+
+    static string Ask(string json)
+    {
+        bool plain;
+        return ClaudeLink.AskText("Bash", (Dictionary<string, object>)Json.Parse(json), out plain) + "|" + plain;
     }
 
     static string Post(string ev, string more, string origin)

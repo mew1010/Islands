@@ -294,5 +294,29 @@
       "Fireflies drift behind the island and move away from the mouse",
       "Fixed overlapping alerts, a skipped song, a frozen progress bar, missed reminders and rain after midnight"
     ]
+  },
+  "1.11.0": {
+    "tr": [
+      "Claude izin isteyince komut adada görünür: “İzin ver” ya da “Reddet” yeter, sohbeti açman gerekmez",
+      "Bölüm değişince vurgu düğmeden düğmeye kayar; müzik açılırken kapak ve şarkı adı haptan büyür",
+      "Ses göstergesinin simgesi düzeyi izler, ses kapanınca çarpı olur",
+      "Sayaç bitince tik çizilir ve adadan dalga yayılır; bırakılan dosyayı ada yutar",
+      "Panoda kopyalanan öğede tik çıkar, takvimde ay kayarak değişir",
+      "Uzun bölümlerin alt kenarı solar, düğmeler daha belirgin, Ethernet kutucuğu daha sakin",
+      "Takvimdeki kamera düğmesi yalnız çevrim içi toplantılarda çıkar",
+      "Ada saydamken arkasındakiler bulanık görünür",
+      "Ses çıkışı açılır listeden seçilir; ayarlar sadeleşti, hesap güncellemenin üstüne geldi"
+    ],
+    "en": [
+      "When Claude asks for permission the command shows on the island: “Allow” or “Deny” is enough, no need to open the chat",
+      "The highlight slides between section buttons; cover and song title grow out of the pill when Music opens",
+      "The volume icon follows the level and turns into a cross when muted",
+      "A tick is drawn and waves spread when the timer ends; the island swallows files you drop",
+      "A tick marks the copied Clipboard item, and calendar months slide",
+      "Long sections fade at the bottom, buttons stand out more, and the Ethernet tile is calmer",
+      "The camera button in the calendar only appears for online meetings",
+      "What is behind the island blurs when it is transparent",
+      "Pick the sound output from a drop-down list; settings are simpler, with the account above updates"
+    ]
   }
 }
