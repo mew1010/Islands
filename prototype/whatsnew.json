@@ -206,5 +206,26 @@
       "Made timer ring, context menu, coat popover, and mini music controls respect island transparency; added tactile active press feedback on buttons",
       "Fixed 20+ edge cases across Control, Calendar, Timer, Weather, multi-monitor islands, and Alive settings (display numbering, protocol-less shortcuts, iCal HTTPS redirect guard, live-stream NaN guard, GPU counter cleanup)"
     ]
+  },
+  "1.8.0": {
+    "major": true,
+    "tr": [
+      "Kapalı adada günün şeridi ve gerçek hava var: yağmur yağıyorsa adada da yağar; yağmur yaklaşınca ada haber verir, sabah günü özetler",
+      "Yeni Bugün bölümü: hava, etkinlikler, hatırlatmalar ve onay bekleyen Claude tek sayfada",
+      "Tek satıra yaz, ada yapsın: \"15:00 ilaç\", \"25 dk\", \"salon ışığı\" ya da \"17*3\"",
+      "Yeni Ev bölümü: ev panelini bağla, ışıkları, vantilatörleri ve süpürgeyi adadan yönet",
+      "Hatırlatmalar sayacın altında; hayvan gizliyken ada sorar",
+      "Claude'un 5 saatlik ve haftalık kullanımı iki halkada görünür, %90'ı geçince ada uyarır",
+      "Tema ayarları kartın çarkında açılır, yıldızlı temalar başta durur"
+    ],
+    "en": [
+      "The closed island shows your day as a strip and the real weather: when it rains outside, it rains in the island. It warns you before rain and sums up the day each morning",
+      "New Today section: weather, events, reminders and Claude waiting for approval on one page",
+      "Type one line and the island does it: \"15:00 medicine\", \"25 min\", a light's name or \"17*3\"",
+      "New Home section: connect your home panel and run lights, fans and the vacuum from the island",
+      "Reminders sit under the timer; when the pet is hidden, the island asks instead",
+      "Claude's 5-hour and weekly usage appear as two rings, and the island warns you past 90%",
+      "Theme settings open from the gear on the card, and starred themes come first"
+    ]
   }
 }

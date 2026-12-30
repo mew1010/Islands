@@ -13,7 +13,7 @@
   - Canlı önizleme: iframe tema sayfasını ?preview=1 ile açar ve masaüstündeki gerçek simge yerlerini verir
   - Ana programla iletiler (JSON metni):
       gönderilen: hello / set {theme,key,value} / reset {theme} / theme {id,screen} (screen yalnız "Tüm ekranlar" seçiliyken: "*" hepsi, "" birincil, ekran kimliği) / pref {key,v} / favs {v} / pause {v} / autostartWarnSeen / lang {v}
-      alınan: init {theme,themeOf {ekran: tema},params,screen,monitors,monitor,autostartWarn,autostartSw,fps,res,vol,mute,sun,shade,duck,interact,favs,autostart,isolated,paused,version,langEff,langSys} / themeChanged {id,themeOf} (istek reddedildi) / lang {eff} / sound {vol,mute} / paused {v} / refit (pencere başka ölçekli ekrana geçti)
+      alınan: init {theme,themeOf {ekran: tema},params,screen,monitors,monitor,autostartWarn,autostartSw,fps,res,vol,mute,sun,shade,duck,interact,favs,autostart,isolated,paused,version,langEff,langSys} / themeChanged {id,themeOf} (istek reddedildi) / lang {eff} / sound {vol,mute} / favs {v} (adada yıldızlandı) / paused {v} / refit (pencere başka ölçekli ekrana geçti)
               / icons {vis,r}
               (updateState, stats ve whatsNew iletilerini kabuk (app.html) alır; üst çubuk, ortak genel ayarlar, güncelleme ve yenilikler kabukta)
 -->
@@ -1052,6 +1052,11 @@ function onHost(m) {
       showTheme();
       document.documentElement.classList.add('ready');
     });
+  } else if (m.t === 'favs') {                   // adada yıldızlandı
+    state.favs = m.v.filter(x => typeof x === 'string');
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(state.favs)); } catch { }
+    renderThemes();
+    if (!$('gallery').hidden) renderGallery();
   } else if (m.t === 'screen') {                 // duvar kâğıdının ekranı değişti: önizleme yeni oranda çizilir
     state.screen = { w: m.w, h: m.h };
     if (Array.isArray(m.monitors)) { state.monitors = m.monitors; if (typeof m.monitor === 'string') state.monitor = m.monitor; fillMonitors(); followScreen(); }

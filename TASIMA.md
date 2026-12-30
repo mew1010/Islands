@@ -14,8 +14,8 @@ Biten işler adada çalışıyor. Kalanlar şimdilik yalnız eski ayar penceresi
 
 ## Tema
 
-- [ ] Temanın kendi ayarları (gün saati, mevsim, canlılık, hava gibi)
-- [ ] Favori temalar
+- [x] Temanın kendi ayarları (gün saati, mevsim, canlılık, hava gibi)
+- [x] Favori temalar
 - [ ] Ekran seçimi ve ekran başına ayrı tema
 - [ ] Başka ses çalarken kısma, gölge, masaüstüyle etkileşim
 - [ ] FPS ve kalite
@@ -25,7 +25,7 @@ Biten işler adada çalışıyor. Kalanlar şimdilik yalnız eski ayar penceresi
 - [ ] Yavru hâli, ad
 - [ ] Boy, hareketlilik, pencerelere çıkma, ekranla oynama, yazarken çekilme
 - [ ] İkinci hayvan
-- [ ] Hatırlatıcılar
+- [x] Hatırlatıcılar
 - [ ] Hayvanın ekranı
 
 ## Aura

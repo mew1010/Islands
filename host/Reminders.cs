@@ -1,7 +1,7 @@
 // Hatırlatmalar: su iç, ayağa kalk ve kullanıcının kendi yazdıkları. Windows'a bağlı değildir (tests/BrainTest.cs).
 // Aralıklı olanlar yalnız kullanıcı bilgisayar başındayken sayar; 10 dakika boşta kalınca sayaç sıfırlanır.
 // Saatli olanlar o saatte bir kez söyler; bilgisayar kapalıyken kaçtıysa açıldıktan sonraki bir saat içinde söyler.
-// Ekranda balon varken ya da kedi gizliyken (tam ekran, kilit) söylenecek olan bekler.
+// Ekranda balon varken ya da kedi gizliyken (tam ekran, kilit) söylenecek olan bekler; kedi kapalıysa ada sorar.
 
 using System;
 using System.Collections.Generic;

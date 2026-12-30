@@ -1,4 +1,4 @@
-// Claude ayarına kanca ekleme ve silme, oturum durumları, Bluetooth türü ve toplantı bağlantısı. AudioTest çağırır
+// Claude ayarına kanca ekleme ve silme, oturum durumları, kullanım limitleri, Bluetooth türü ve toplantı bağlantısı. AudioTest çağırır
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,8 +10,38 @@ static class LiveTest
     static int fails;
     static void Is(string what, object got, object want) { if (!Equals(got, want)) { fails++; Console.WriteLine("BAŞARISIZ: " + what + "\n  gelen: " + got + "\n  beklenen: " + want); } }
 
+    static long At(int year, int month, int day, int hour, int minute)
+    {
+        return (long)(new DateTime(year, month, day, hour, minute, 0).ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+    }
+
+    // "yüzde sıfırlanma" ya da "yok"
+    static string Limit(string text, string key)
+    {
+        var o = ClaudeLimits.Parse(text, new DateTime(2026, 12, 30, 14, 0, 0));
+        var l = o == null ? null : (Dictionary<string, object>)o[key];
+        return l == null ? "yok" : Json.Stringify(l["pct"]) + " " + l["reset"];
+    }
+
+    internal static int Limits()
+    {
+        string all = "Plan\r\n\r\nCurrent session: 23% used · resets 8pm (Europe/Istanbul)\r\nCurrent week (Opus only): 90% used · resets Jan 3, 9am\r\nCurrent week (all models): 41.5% used · resets Jan 2, 12pm (Europe/Istanbul)\r\n";
+        Is("limit oturum", Limit(all, "five"), "23 " + At(2026, 12, 30, 20, 0));
+        Is("limit hafta, yıl dönümü, modele ait hafta sayılmaz", Limit(all, "week"), "41.5 " + At(2027, 1, 2, 12, 0));
+        Is("limit gün dönümü", Limit("Current session: 5% used · resets 1:30am", "five"), "5 " + At(2026, 12, 31, 1, 30));
+        Is("limit az önce sıfırlandı", Limit("Current session: 5% used · resets 1:57pm", "five"), "5 " + At(2026, 12, 30, 13, 57));
+        Is("limit yıl yazılı, gece yarısı", Limit("Current week: 100% used · resets January 2, 2027 at 12am", "week"), "100 " + At(2027, 1, 2, 0, 0));
+        Is("limit sıfırlanma yok", Limit("Current session: 0% used", "five"), "0 0");
+        Is("limit sıfırlanma okunamadı", Limit("Current session: 7% used · resets Foo 3, 9am", "five"), "7 0");
+        Is("limit hafta yok", Limit("Current session: 5% used", "week"), "yok");
+        Is("limit yalnız modele ait hafta", Limit("Current week (Sonnet only): 5% used", "week"), "yok");
+        foreach (string s in new[] { "", "Total cost: $0.00", "Current session: çok% used" }) Is("limit bozuk metin " + s, ClaudeLimits.Parse(s, DateTime.Now), null);
+        return fails;
+    }
+
     public static int Run()
     {
+        Limits();
         string dir = Path.Combine(Path.GetTempPath(), "islands-live-" + Guid.NewGuid().ToString("N")), file = Path.Combine(dir, "settings.json");
         Directory.CreateDirectory(dir);
         Environment.SetEnvironmentVariable("ISLANDS_PROFILE_DIR", Path.Combine(dir, "profil"));

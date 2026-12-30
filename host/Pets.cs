@@ -479,19 +479,49 @@ class PetHost : IDisposable
         lastRemind = now;
         if (dt < 0 || dt > 60) dt = 0;                  // uyku ya da saat değişikliği sayılmaz
         Reminder r = PetSettings.Reminders.Tick(now, dt, Native.IdleMs() / 1000.0);
-        if (r == null || Asking) return;
+        islandAsk = PetSettings.Hidden && !hostHidden() ? r : null;   // canlı kapalıyken ada sorar
+        if (now.Hour >= 5 && Native.IdleMs() < 60000 && !hostHidden()) activeDay = now.ToString("yyyy-MM-dd");
+        if (r == null || islandAsk != null || Asking) return;
         PetWindow win = Speaker();
         if (win == null) return;
-        string text = r.Kind == "water" ? I18n.T("remindWater") : r.Kind == "stand" ? I18n.T("remindStand") : r.Text;
         Log.Write("Hatırlatma: " + r.Kind);
-        win.Ask(text, I18n.T("remindOk"), I18n.T("remindLater"), delegate(bool ok)
-        {
-            DateTime doneAt = DateTime.Now;
-            if (ok) PetSettings.Reminders.Done(r, doneAt); else PetSettings.Reminders.Later(r, doneAt);
-            lastRemLeft = "";
-            SaveSoon();
-            Post("t", "reminders", "list", PetSettings.Reminders.Data(false, doneAt));   // bir kezlik olan kapanmış olabilir
-        }, r.Kind == "water");   // su hatırlatmasında kabın başında su içer
+        win.Ask(TextOf(r), I18n.T("remindOk"), I18n.T("remindLater"), delegate(bool ok) { Answer(r, ok); }, r.Kind == "water");   // su hatırlatmasında kabın başında su içer
+    }
+
+    static string TextOf(Reminder r) { return r.Kind == "water" ? I18n.T("remindWater") : r.Kind == "stand" ? I18n.T("remindStand") : r.Text; }
+
+    void Answer(Reminder r, bool ok)
+    {
+        DateTime now = DateTime.Now;
+        if (ok) PetSettings.Reminders.Done(r, now); else PetSettings.Reminders.Later(r, now);
+        RemindersChanged();
+    }
+
+    void RemindersChanged()
+    {
+        lastRemLeft = "";
+        SaveSoon();
+        Post("t", "reminders", "list", PetSettings.Reminders.Data(false, DateTime.Now));   // bir kezlik olan kapanmış olabilir
+    }
+
+    // Adanın Sayaç bölümü: liste, sorulacak hatırlatma ve bilgisayar başında olunan son gün (sabah özeti)
+    Reminder islandAsk;
+    string activeDay = "";
+    public string IslandState()
+    {
+        return Json.Stringify(Json.Obj("t", "rem", "items", PetSettings.Reminders.Data(false, DateTime.Now),
+            "ask", islandAsk == null ? null : Json.Obj("id", islandAsk.Id, "text", TextOf(islandAsk)), "day", activeDay));
+    }
+
+    // Adadan: reminders {list} ya da remAnswer {id, ok}
+    public void OnIsland(Dictionary<string, object> m)
+    {
+        object v;
+        if (m.TryGetValue("list", out v)) { Handle(m, null); RemindersChanged(); return; }
+        Reminder r = m.TryGetValue("id", out v) && v is string ? PetSettings.Reminders.Find((string)v) : null;
+        if (r == null || r != islandAsk) return;        // iki ekranda aynı anda yanıtlanmış olabilir
+        islandAsk = null;
+        Answer(r, m.TryGetValue("ok", out v) && v is int && (int)v == 1);
     }
 
     // Sabah günaydın, gece geç saatte dinlenme önerisi (tıklamadan kendiliğinden kapanır)

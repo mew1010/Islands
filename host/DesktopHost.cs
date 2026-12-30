@@ -193,6 +193,7 @@ class HostContext : ApplicationContext
     readonly List<WallpaperForm> deadForms = new List<WallpaperForm>();
     SettingsForm settingsWin;
     readonly List<IslandWindow> islands = new List<IslandWindow>();   // adalar; WebView2 kapanırsa Watch yeniden açar
+    readonly HomeLink home;                                 // Ev bölümü: kullanıcının ev paneli
     readonly IslandLive live;                               // yan adalar (piller, indirmeler, raf, Claude)
     readonly IslandFeeds feeds;                             // adanın canlı verileri (müzik, sesler, sistem, pano)
     DateTime nextIsland = DateTime.MinValue;
@@ -315,6 +316,7 @@ class HostContext : ApplicationContext
         CloudSync.Load();
         feeds = new IslandFeeds(PostIsland);
         live = new IslandLive(PostIsland);
+        home = new HomeLink(delegate(object o) { PostIsland(Json.Stringify(o)); });
         TickIsland();
     }
 
@@ -449,6 +451,16 @@ class HostContext : ApplicationContext
         settingsWin.Activate();
     }
 
+    void OnHome(string t, Dictionary<string, object> m)
+    {
+        object v, a, b;
+        if (t == "homeOpen") home.Open(m.TryGetValue("v", out v) && v is int && (int)v == 1);
+        else if (t == "homeOut") home.Logout();
+        else if (t == "homeLogin" && m.TryGetValue("url", out a) && m.TryGetValue("password", out b)) home.Login(a as string, b as string);
+        else if (t == "homeCmd" && m.TryGetValue("id", out a) && m.TryGetValue("command", out b)) { m.TryGetValue("value", out v); home.Command(a as string, b as string, v); }
+    }
+
+    string lastRem = "";                                // adaya giden son hatırlatma durumu
     void PostIsland(string json)
     {
         IslandWindow[] snap;
@@ -544,6 +556,7 @@ class HostContext : ApplicationContext
             "pet", PetSettings.Pet, "coat", PetSettings.Coat, "kitten", PetSettings.Kitten, "effect", AuraSettings.Effect,
             "tuck", Settings.Tuck, "autostart", autoStartItem.Checked, "isolated", InstallProfile.Isolated, "version", CurrentVersion(),
             "monitors", Settings.MonitorList(), "monitor", Settings.Monitor, "islandMonitor", Settings.IslandMonitor, "hideApps", Settings.HideApps,
+            "favs", Settings.Favs, "params", Settings.Params,
             "update", Json.Obj("version", updateVersion, "status", updateStatus, "error", updateError,
                 "percent", updateStatus == "installing" && updatePercent >= 0 ? (object)updatePercent : null),
             "sync", CloudSync.StateObj()));
@@ -554,6 +567,9 @@ class HostContext : ApplicationContext
     {
         object v;
         string t = m["t"] as string;
+        if (t == "hello") { lastRem = ""; home.Resend(); }   // sayfa yeni açıldı: aşağıdakiler gibi yeniden gider
+        if (t == "reminders" || t == "remAnswer") { if (pet != null) pet.OnIsland(m); return; }
+        if (t.StartsWith("home")) { OnHome(t, m); return; }
         if (live.OnPage(t, m) || feeds.OnPage(t, m)) return;
         if (t == "dragOut") { string path = live.PathOf(m["id"] as string); if (sender != null) sender.DragOut(path); return; }
         if (t == "clipDrag") { object cid; m.TryGetValue("id", out cid); string path = feeds.ClipPathOf(cid as string); if (sender != null) sender.DragOut(path); return; }
@@ -565,6 +581,15 @@ class HostContext : ApplicationContext
             case "lang": case "pref": case "updateCheck": case "updateProgram": case "syncSignIn": case "syncNow": case "syncSignOut":
                 OnSettingsMessage(Json.Stringify(m));      // çark menüsü: ayar penceresinin iletileriyle aynı
                 return;
+            case "favs":
+                OnSettingsMessage(Json.Stringify(m));
+                PostSettings(Json.Stringify(Json.Obj("t", "favs", "v", Settings.Favs)));   // açık ayar penceresi eski listeyi geri yazmasın
+                break;
+            case "set":                                    // tema ayarı {theme, key, value}
+                object val;
+                if (Themes.PageFor(pageDir, m["theme"] as string ?? "") == null || !(m["key"] is string) || !m.TryGetValue("value", out val) || !(val is int)) return;
+                OnSettingsMessage(Json.Stringify(m));
+                break;
             case "monitor": SetMonitor(v as string); return;
             case "islandMonitor":
             {
@@ -1354,7 +1379,12 @@ class HostContext : ApplicationContext
             Log.Write("Ekran düzeni değişti; duvar kâğıdı yeniden kuruluyor");
         }
         PumpStats();
-        if (pet != null) pet.Tick(settingsWin != null);
+        if (pet != null)
+        {
+            pet.Tick(settingsWin != null);
+            string rem = pet.IslandState();
+            if (rem != lastRem) { lastRem = rem; PostIsland(rem); }
+        }
         if (aura != null) aura.Tick(settingsWin != null);
         TickIsland();
         CloudSync.Tick(ApplySyncedSettings, PostSyncState);
@@ -1379,6 +1409,7 @@ class HostContext : ApplicationContext
         foreach (IslandWindow w in snap) { try { w.Shutdown(); } catch { } }
         feeds.Dispose();
         live.Dispose();
+        home.Dispose();
         hotkey.Dispose();
         if (pet != null) pet.Dispose();
         if (aura != null) aura.Dispose();

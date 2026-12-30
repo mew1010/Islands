@@ -59,7 +59,7 @@ using System.Reflection;
     /out:"$bin\Islands.exe" `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll `
     /r:"$lib\Microsoft.Web.WebView2.Core.dll" /r:"$lib\Microsoft.Web.WebView2.WinForms.dll" `
-    "$root\DesktopHost.cs" "$root\Native.cs" "$root\Settings.cs" "$root\Sync.cs" "$root\Themes.cs" "$root\AudioWatch.cs" "$root\SystemWatch.cs" "$root\WallpaperForm.cs" "$root\SettingsForm.cs" "$root\Island.cs" "$root\Feeds.cs" "$root\Live.cs" "$root\ClaudeLink.cs" "$root\ClaudeCloud.cs" "$root\AgyLink.cs" "$root\Pets.cs" "$root\PetWindow.cs" "$root\Brain.cs" "$root\Bubble.cs" "$root\Desktop.cs" "$root\Effects.cs" "$root\Reminders.cs" "$root\Aura.cs" "$root\AuraFx.cs" "$root\AuraSound.cs" "$versionSource"
+    "$root\DesktopHost.cs" "$root\Native.cs" "$root\Settings.cs" "$root\Sync.cs" "$root\Themes.cs" "$root\AudioWatch.cs" "$root\SystemWatch.cs" "$root\WallpaperForm.cs" "$root\SettingsForm.cs" "$root\Island.cs" "$root\Feeds.cs" "$root\Live.cs" "$root\Home.cs" "$root\ClaudeLink.cs" "$root\Limits.cs" "$root\ClaudeCloud.cs" "$root\AgyLink.cs" "$root\Pets.cs" "$root\PetWindow.cs" "$root\Brain.cs" "$root\Bubble.cs" "$root\Desktop.cs" "$root\Effects.cs" "$root\Reminders.cs" "$root\Aura.cs" "$root\AuraFx.cs" "$root\AuraSound.cs" "$versionSource"
 if ($LASTEXITCODE -ne 0) { throw 'Derleme başarısız' }
 foreach ($assembly in $assemblies) { Copy-Item -LiteralPath (Join-Path $lib $assembly.Name) -Destination $bin -Force }
 Copy-Item -LiteralPath (Join-Path $root 'Islands.ico') -Destination (Join-Path $bin 'Islands.ico') -Force

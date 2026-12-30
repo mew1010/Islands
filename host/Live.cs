@@ -1,5 +1,5 @@
 // Yan adaların verileri: ses/parlaklık göstergesi, kullanılan mikrofon ve kamera, cihaz pilleri, indirmeler, ekran görüntüleri, dosya rafı ve takvim adresi.
-// Claude oturumları ClaudeLink.cs'tedir. İletiler island.html'in başındaki yorumda listelidir. Raftaki dosyaların yalnız yolu, o da yalnız bellekte tutulur.
+// Claude oturumları ClaudeLink.cs'te, kullanım limitleri Limits.cs'tedir. İletiler island.html'in başındaki yorumda listelidir. Raftaki dosyaların yalnız yolu, o da yalnız bellekte tutulur.
 
 using System;
 using System.Collections.Generic;
@@ -20,6 +20,7 @@ sealed class IslandLive : IDisposable
     readonly Dictionary<string, string> sent = new Dictionary<string, string>();   // ileti türü → son gönderilen; kilidi kendisi
     readonly HashSet<string> failed = new HashSet<string>();
     readonly AudioWatch audio = new AudioWatch();
+    readonly ClaudeLimits limits;
     readonly ClaudeLink claude;
     readonly AgyLink agy;
     readonly List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
@@ -28,17 +29,19 @@ sealed class IslandLive : IDisposable
     public IslandLive(Action<string> post)
     {
         this.post = post;
-        claude = new ClaudeLink(delegate(Dictionary<string, object> o) { Send("claude", o); });
+        limits = new ClaudeLimits(delegate(Dictionary<string, object> o) { Send("limits", o); });
+        claude = new ClaudeLink(delegate(Dictionary<string, object> o) { Send("claude", o); limits.Set((bool)o["on"]); });
         agy = new AgyLink(delegate(Dictionary<string, object> o) { Send("agy", o); });
         Run("Yan adalar", Loop);
         Run("Parlaklık", WatchBrightness);
     }
 
-    static void Run(string name, ThreadStart work) { new Thread(work) { IsBackground = true, Name = name }.Start(); }
+    internal static void Run(string name, ThreadStart work) { new Thread(work) { IsBackground = true, Name = name }.Start(); }
     public void SetHidden(bool on) { hidden = on; }
     public void Dispose()
     {
         stop = true;
+        limits.Dispose();
         claude.Dispose();
         agy.Dispose();
         lock (watchers) { foreach (FileSystemWatcher w in watchers) w.Dispose(); watchers.Clear(); }
@@ -60,6 +63,7 @@ sealed class IslandLive : IDisposable
             case "claudeCloud": bool cloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { claude.SetCloud(cloudOn); }); return true;
             case "cloudCopy": if (claude.CloudLine != "") try { Clipboard.SetText(claude.CloudLine); } catch (ExternalException) { } return true;
             case "claudeSeen": claude.Seen(); return true;
+            case "limitsRead": limits.Opened(); return true;
             case "claudeOpen": claude.Open(id as string); return true;
             case "agyLink": agy.Set(v is int && (int)v == 1); return true;
             case "agyCloud": bool agyCloudOn = v is int && (int)v == 1; ThreadPool.QueueUserWorkItem(delegate { agy.SetCloud(agyCloudOn); }); return true;
@@ -108,7 +112,7 @@ sealed class IslandLive : IDisposable
                 Try("piller", Batteries);
                 Try("raf", Prune);
             }
-            if (tick % 17 == 0) { Try("Claude", claude.Tick); Try("Antigravity", agy.Tick); }
+            if (tick % 17 == 0) { Try("Claude", claude.Tick); Try("Antigravity", agy.Tick); if (!hidden) Try("Claude limitleri", limits.Tick); }
             if (tick % 200 == 0) Try("klasörler", WatchFolders);
             if (tick % 2000 == 1999) ThreadPool.QueueUserWorkItem(delegate { LoadCalendar(); });   // 10 dakikada bir
             tick = (tick + 1) % 2000000;

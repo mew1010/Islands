@@ -12,23 +12,30 @@
     (aynı anda biri) açılır, kapanır; hayvan kartı cins penceresini açar
   - Takvim, sayaç ve hava yalnız sayfadadır; hava Open-Meteo'dan gelir. Şehir seçilmemişken Hava açılınca Windows'tan konum istenir (bir kez; olmazsa şehir sorulur),
     adı BigDataCloud'dan alınır; şehir ya da konum belli olana dek hiçbir yere bağlanılmaz. Şehir, sayaç, gizli bölümler ve sıraları localStorage'dadır
-  - Hap: biten ya da çalışan sayaç, yoksa çalan müzik, yoksa hava, saat ve tarih
+  - Hap: biten sayaç, soran hatırlatma, kısa haber (yağmur geliyor, sabah özeti), çalışan sayaç, çalan müzik, yoksa hava, saat ve tarih (bir saat içindeki etkinlik tarihin yerine geçer).
+    Arkasında havanın canlandırması (sky.js), alt kenarında gün şeridi vardır; sayaç, şarkı ya da indirme sürerken şerit onu gösterir
+  - Ada açıkken yazmaya başlayınca tek satırlık kutu açılır (line.js): sayaç, hatırlatma, hesap, evdeki aygıt
   - Yan adalar: hapın sağında en çok dört yuvarlak (Claude, Antigravity, müzik, yaklaşan etkinlik, indirme, dosya, zayıf pil); haber verirken yazıyla genişler. Bölümü gizlenen çıkmaz.
     Ses ve parlaklık değişince hap 2 sn göstergeye döner; kullanılan mikrofon turuncu, kamera yeşil noktadır. Dosyalar adaya bırakılır, raftan dışarı sürüklenir
   - Ada bir pencerenin başlık çubuğunu örtüyorsa yukarı çekilir, üst kenarda ince bir çizgi kalır; fare çizgide durunca iner, uzaklaşınca yine çekilir
   - Programda (host/Island.cs) saydam pencerede açılır, durumu ana program tutar. İletiler:
       gönderilen: hello, area {open,w,h,tuck,pill,side} (tıklanabilir alan; tuck: yalnız çizgi görünüyor, pill: kapalı adanın, side: yan adaların genişliği), theme / pet / effect {id} (kapalıysa açar), coat {id}, wall / alive / aura {v}, tuck {v} (saklanma ayarı), vol {v:0-100},
-                  monitor {v}, islandMonitor {v}, pin {v: 0|1}, lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
+                  monitor {v}, islandMonitor {v}, pin {v: 0|1}, favs {v: [tema]}, set {theme,key,value} (tema ayarı), lang {v}, pref {key:'autostart',v}, updateCheck, updateProgram, syncSignIn, syncNow, syncSignOut;
                   Feeds.cs'e: view {v: açık bölüm, kapalıyken ''}, media {v: play|next|prev}, mediaFocus, seek {v: sn}, master / bright {v:0-100}, appVol {id,v:0-100},
                   radio {id: wifi|bt, v}, winSettings {v: focus|night}, clip {v: metin}, clipClear, clipKeep {v} (Pano gizliyken 0), locate (Windows'tan konum ister);
-                  Live.cs'e: drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, agyLink {v}, agyCloud {v}, agyCloudCopy, agySeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
-      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,tuck,autostart,isolated,version,update {version,status,error,percent},sync,monitors [{id,w,h,primary}],monitor,islandMonitor},
+                  Pets.cs'e: reminders {list} (bütün hatırlatmalar), remAnswer {id, ok: 0|1};
+                  Home.cs'e: homeOpen {v} (durum yalnız 1 iken istenir), homeLogin {url,password}, homeCmd {id,command,value}, homeOut;
+                  Live.cs'e: limitsRead (yapay zeka bölümü açıldı), drop (dosyalar ek nesne olarak), dragOut / shelfOpen / shelfShow / shelfDel {id}, shelfClear, claudeLink {v}, claudeCloud {v} (bulut oturumları), cloudCopy (kurulum satırını panoya koyar), claudeSeen, agyLink {v}, agyCloud {v}, agyCloudCopy, agySeen, calUrl {v: gizli iCal adresi, '' siler}, join {v: toplantı bağlantısı}
+      alınan: state {lang,theme,vol,wall,alive,aura,pet,coat,kitten,effect,tuck,autostart,isolated,version,update {version,status,error,percent},sync,monitors [{id,w,h,primary}],monitor,islandMonitor,favs,params {tema: {ayar: değer}} (yalnız değiştirilenler)},
               open {v}, area (boyu yeniden bildir), tuck {v: ada bir başlık çubuğunu örtüyor};
               Feeds.cs'ten: media {title,artist,app,playing,cover,pos,dur,at,vol,volId} (vol: çalan uygulamanın sesi, 0-100; volId: appVol'daki id, null ise vol bilgisayarın sesidir; vol null: okunmadı ya da ses aygıtı yok), ctrl {wifi,bt,vol,bright,battery,charging} (null: yok), vol {master,apps [{id,name,vol,icon}]},
               sys {cpu,cores,ram,ramUsed,ramTotal,disks [{name,used: %,free,total: GB}],battery,charging,upMin}, clip {items},
               location {lat,lon} ya da {fail:true}
               Live.cs'ten: hud {k: vol|bright, v}, inUse {mic,cam: [uygulama]}, batt {items [{id,name,kind,pct,charging}]}, dl {items [{name,mb}]}, shelf {items [{id,name,kind: drop|dl|shot,thumb,dir}]},
-              fresh {id: az önce rafa eklenen}, dragEnd, claude / agy {on,cloud: ''|wait|ok ya da kurulamadıysa signin|rules|net, error,items [{id,name,note,state: run|ask|done,seen,cloud,at}]}, ics {state: none|ok|bad, text}
+              fresh {id: az önce rafa eklenen}, dragEnd, claude / agy {on,cloud: ''|wait|ok ya da kurulamadıysa signin|rules|net, error,items [{id,name,note,state: run|ask|done,seen,cloud,at}]}, ics {state: none|ok|bad, text},
+              limits {five,week: {pct,reset: ms} ya da null, at} ya da {error} / {off};
+              Pets.cs'ten: rem {items [{id,kind: water|stand|custom,on,every: dk (0: saatli),at: dk,repeat,text,left: dk}], ask: {id,text} ya da null, day: bilgisayar başında olunan son gün}
+              Home.cs'ten: home {state: off|busy|ok|login|wrong|locked|net|url, host, rooms, devices}, homeErr {text}
   - Tarayıcıda önizlemedir: seçilen tema arkadaki iframe'de açılır; Alive, Aura, çarktaki düğmeler ve Windows'tan gelen bölümler yalnız görünür
   - ?lang=tr|en dili, ?theme=<id> önizlemenin açılış temasını seçer
 -->
@@ -46,7 +53,7 @@
   #isle {
     position: fixed; top: 6px; left: 50%; width: 180px; height: 34px; translate: -50% 0; transform-origin: 50% 0; overflow: hidden;
     background: rgba(8, 11, 10, var(--bg-a, 1)); backdrop-filter: blur(18px); border-radius: 17px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .09), 0 3px 10px rgba(0, 0, 0, .3);
-    transition: width .32s cubic-bezier(.3, .9, .35, 1), height .32s cubic-bezier(.3, .9, .35, 1), border-radius .32s, box-shadow .32s, scale .25s, translate .3s cubic-bezier(.3, .9, .35, 1);
+    transition: width .48s var(--spring), height .32s cubic-bezier(.3, .9, .35, 1), border-radius .32s, box-shadow .32s, scale .25s, translate .3s cubic-bezier(.3, .9, .35, 1);
   }
   #isle.up { translate: -50% -58px; transition-timing-function: ease-in; }
   /* Saklanan adadan kalan çizgi: koyu siyah hem açık hem koyu zeminde net seçilir. Yeri hep durur: inen adayla üst kenar arasında fare boşluğa düşmez */
@@ -92,11 +99,82 @@
   #panel { position: absolute; top: 0; left: 50%; width: 640px; translate: -50% 0; opacity: 0; transition: opacity .12s; }
   .open #panel { opacity: 1; transition: opacity .22s .1s; }
   #pill .hud { width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(255, 255, 255, .17) var(--v)); }
+  /* İçerik #pc'dedir (yerleşime karışmaz); arkasında hava, altında gün şeridi durur */
+  #pc { display: contents; }
+  #pc > * { position: relative; }
+  #pill #pc > .pill-ctl { position: absolute; }
+  #pc.fresh > * { animation: swap .34s cubic-bezier(.3, .9, .35, 1); }
+  #pc.fresh > .art { animation: grow .5s var(--spring); }
+  @keyframes swap { from { opacity: 0; translate: 0 9px; } }
+  @keyframes grow { from { opacity: 0; scale: .3; } }
+  #pill .clk { display: inline-flex; }
+  #pill .clk i { position: relative; font-style: normal; }
+  #pill .clk .roll { animation: rollin .45s cubic-bezier(.3, .9, .35, 1); }
+  #pill .clk .roll::before { content: attr(data-o); position: absolute; inset: 0; animation: rollout .45s cubic-bezier(.3, .9, .35, 1) forwards; }
+  @keyframes rollin { from { translate: 0 60%; } }
+  @keyframes rollout { from { opacity: 1; translate: 0 -100%; } to { opacity: 0; translate: 0 -100%; } }
+  #sky { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 17px; }
+  #sky[hidden] { display: none; }
+  #pill.line { padding-bottom: 5px; }
+  #dayline { position: absolute; left: 17px; right: 17px; bottom: 3.5px; height: 2.5px; border-radius: 2px; background: rgba(255, 255, 255, .17); pointer-events: none; }
+  #dayline[hidden] { display: none; }
+  #dayline i { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+  #dayline .past { left: 0; background: rgba(255, 255, 255, .34); }
+  #dayline .now { top: -1.75px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #ffd034; box-shadow: 0 0 0 1.5px #080b0a; }
+  #dayline .now.night { background: #cfd9ff; }
+  #dayline .wait { width: 30%; animation: wait 1.6s ease-in-out infinite alternate; }
+  @keyframes wait { from { left: 0; } to { left: 70%; } }
+  #pill .rb { height: 24px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, .14); font-size: 12px; font-weight: 600; }
+  #pill .rb:hover { background: rgba(255, 255, 255, .24); }
+  #pill .rb.hot { background: var(--accent); color: #06110e; }
+  #pill .cut { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Bugün */
+  .tday { position: relative; height: 122px; margin: 2px 0 12px; }
+  .tsky { position: absolute; inset: 0 0 auto; height: 52px; border-radius: 13px; overflow: hidden; }
+  .tsky .dim { position: absolute; inset: 0 auto 0 0; background: rgba(8, 11, 10, .5); }
+  .tday .h { position: absolute; top: 6px; width: 34px; margin-left: -17px; display: grid; justify-items: center; font-size: 10.5px; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+  #mod .tday .h svg { width: 22px; height: 22px; }
+  .tday .ev { position: absolute; height: 5px; border-radius: 3px; min-width: 5px; }
+  .tday .el { position: absolute; font-size: 11px; font-weight: 600; }
+  .tday .past { opacity: .5; }
+  .tday .hh { position: absolute; bottom: 0; width: 30px; margin-left: -15px; text-align: center; font-size: 10.5px; color: #8d9693; }
+  .tday .nl { position: absolute; top: -4px; bottom: 14px; width: 2px; margin-left: -1px; border-radius: 1px; background: #fff; }
+  .tday .nt { position: absolute; bottom: 0; width: 56px; margin-left: -28px; text-align: center; white-space: nowrap; font-size: 11px; font-weight: 700; background: #080b0a; }
+  .tic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, .1); }
+  #mod .tic svg { width: 19px; height: 19px; }
+  .tip { margin: 10px 2px 0; text-align: left; }
+
+  /* Tek satıra yaz */
+  #line { position: absolute; z-index: 5; top: 10px; left: 14px; right: 14px; height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 13px; background: #1c2220; box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgba(0, 0, 0, .5); }
+  #line[hidden] { display: none; }
+  #line input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 15px; user-select: text; }
+  #line output { flex: none; max-width: 55%; font-size: 13px; font-weight: 600; color: #8d9693; }
+  #line output.ok { color: var(--accent); }
+
+  /* Hatırlatmalar, limitler, ev */
+  .rem-ed { flex-wrap: wrap; }
+  .rem-ed .chips { padding: 0; }
+  .rem-ed .field { flex: 0 0 96px; height: 28px; padding: 0 8px; font-size: 12px; border-radius: 9px; }
+  .lims { display: flex; gap: 18px; }
+  .lims > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .lims .lr { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 11.5px; font-weight: 700; background: radial-gradient(closest-side, #171b1a 80%, transparent 82%), conic-gradient(var(--c) var(--v), rgba(255, 255, 255, .14) 0); }
+  .hm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .hm .c { min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; gap: 9px; }
+  .hm .c.on { background: color-mix(in srgb, var(--hc, #ffc94d) 17%, transparent); }
+  .hm .c.on .hi { color: var(--hc, #ffc94d); }
+  .hm .c.gone { opacity: .5; }
+  .hm .hi { flex: none; color: #8d9693; }
+  #mod .hm .hi svg { width: 20px; height: 20px; }
+  .hm .r { gap: 9px; }
+  .hm .chips { padding: 0; gap: 5px; }
+  .hm .chip { flex: 1; padding: 0 4px; }
+
   #pill .dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ff9f2e; }
   #pill .dot.cam { background: #3ddc6b; }
 
   /* Yan adalar: hapın solundaki ve sağındaki yuvarlaklar. Genişliği JS verir (içeriğin boyu), geçişi buradadır */
-  .buds { position: fixed; top: 6px; display: flex; gap: 6px; transition: left .32s cubic-bezier(.3, .9, .35, 1), right .32s cubic-bezier(.3, .9, .35, 1), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
+  .buds { position: fixed; top: 6px; display: flex; gap: 6px; transition: left .48s var(--spring), right .48s var(--spring), translate .3s cubic-bezier(.3, .9, .35, 1), opacity .15s; }
   #budsL { right: calc(50% + var(--pw, 180px) / 2 + 6px); flex-direction: row-reverse; }
   #budsR { left: calc(50% + var(--pw, 180px) / 2 + 6px); }
   .up ~ .buds { translate: 0 -58px; transition-timing-function: ease-in; }
@@ -147,8 +225,8 @@
   #head.labels { height: 66px; gap: 0; padding: 0 12px; }
   #ttl { width: 84px; flex: none; margin: 0; font-size: 15.5px; font-weight: 600; }
   #head.labels #ttl { display: none; }
-  #nav { flex: 1; display: flex; justify-content: flex-end; gap: 5px; }
-  #nav button { width: 35px; height: 35px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #a9b1ae; transition: color .15s, background-color .2s, translate .22s, scale .2s; }
+  #nav { flex: 1; display: flex; justify-content: flex-end; gap: 2px; }
+  #nav button { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #a9b1ae; transition: color .15s, background-color .2s, translate .22s, scale .2s; }
   #nav .lbl { display: none; }
   #nav.labels { justify-content: center; gap: 2px; }
   #nav.labels button { flex: 1 1 0; width: 0; min-width: 0; height: 48px; padding: 4px 2px 3px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -393,6 +471,23 @@
   .name { display: block; margin: 6px 2px 0; font-size: 11.5px; color: #aab2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card:hover .name, .card[aria-pressed="true"] .name { color: #fff; }
 
+  /* Tema kartının üstündeki yıldız (favori) ve seçili kartın çarkı (ayarları) */
+  .cell { position: relative; min-width: 0; }
+  .cell .card { width: 100%; }
+  .star, .cog { position: absolute; top: 5px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; background: rgba(8, 11, 10, .62); color: #fff; opacity: 0; transition: opacity .15s, background-color .15s; }
+  .star { left: 5px; }
+  .cog { right: 5px; display: none; opacity: 1; }
+  .card[aria-pressed="true"] ~ .cog { display: grid; }
+  .cell:hover .star, .star:focus-visible, .star[aria-pressed="true"] { opacity: 1; }
+  .star:hover, .cog:hover { background: rgba(8, 11, 10, .9); }
+  .star svg, .cog svg { width: 14px; height: 14px; }
+  .star[aria-pressed="true"] svg { fill: #ffc94d; stroke: #ffc94d; }
+  @media (hover: none) { .star { opacity: .75; } }
+  .prow { display: flex; align-items: center; gap: 12px; padding: 7px 2px; }
+  .prow + .prow { border-top: 1px solid rgba(255, 255, 255, .08); }
+  .prow b { flex: 0 0 92px; font-size: 12.5px; font-weight: 600; }
+  .prow .chips { padding: 0; }
+
   /* Çark menüsü: kompakt 2 sütunlu yerleşim */
   .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; text-align: left; }
   .row + .row { border-top: 1px solid rgba(255, 255, 255, .07); }
@@ -462,9 +557,10 @@
 <body>
 <div id="edge" aria-hidden="true"></div>
 <div id="isle">
-  <div id="pill" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"></div>
+  <div id="pill" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel"><canvas id="sky" aria-hidden="true" hidden></canvas><span id="pc"></span><span id="dayline" aria-hidden="true" hidden></span></div>
   <section id="panel" role="dialog" aria-label="Islands" inert>
     <header id="head"><h1 id="ttl"></h1><nav id="nav"></nav></header>
+    <form id="line" hidden><input id="lineIn" maxlength="120" autocomplete="off" spellcheck="false"><output id="lineOut" class="ell"></output></form>
     <div id="scroll">
       <div id="monBar" hidden></div>
       <nav id="tabs" hidden>
@@ -507,12 +603,14 @@
   <symbol id="w-fog" viewBox="0 0 24 24"><use href="#wCloud" transform="translate(1 -2.7) scale(.92)" fill="url(#wgGray)"/><path d="M3.5 17.3h13M19.5 17.3h1M6.5 20.7h1M10.5 20.7h9" stroke="#c9d6e8" stroke-width="1.8" stroke-linecap="round"/></symbol>
 </svg>
 <script src="ics.js"></script>
+<script src="line.js"></script>
+<script src="sky.js"></script>
 <script>
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const lang = (q.get('lang') || navigator.language).startsWith('tr') ? 'tr' : 'en';
 const host = window.chrome?.webview, send = (t, o) => host?.postMessage(JSON.stringify({ t, ...o }));
 // Durum: programda ana programdan gelir, tarayıcıda yalnız burada yaşar
-const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {}, monitors: [], monitor: '', islandMonitor: '', hideApps: '' };
+const S = { vol: 0, wall: true, alive: false, aura: false, pet: 'cat', coat: '', kitten: false, effect: 'snow', tuck: true, autostart: false, isolated: false, version: '', update: {}, sync: {}, monitors: [], monitor: '', islandMonitor: '', hideApps: '', favs: [], params: {} };
 let themes, ui, al, names, pets, effects, theme, areaTimer, sent = 0, sentW = 0, tab, sec, cfg = false, notes = '';
 
 const nameOf = t => names[t.id]?.name || t.name;
@@ -551,7 +649,7 @@ function size() {
   const o = { open: +open, w, h: outH, tuck: tuckVal, pill: $('pill').offsetWidth, side: sR, sideL: sL, sideR: sR }, wide = o.w + sL + sR;
   const tell = () => { sent = o.h; sentW = wide; sentL = sL; sentR = sR; send('area', o); };
   clearTimeout(areaTimer);
-  if (o.h > sent || sL > sentL || sR > sentR || o.h === sent && (open || wide >= sentW)) tell(); else areaTimer = setTimeout(tell, open ? 480 : 350);
+  if (o.h > sent || sL > sentL || sR > sentR || o.h === sent && (open || wide >= sentW)) tell(); else areaTimer = setTimeout(tell, 500);
 }
 
 /* ---------- Saklanma: covered ana programdan gelir, peek (indi) fareden, biten sayaçtan ya da kapanan menüden ---------- */
@@ -569,7 +667,8 @@ function settle() {
   const open = $('isle').classList.contains('open'), up = covered && !peek && !open;
   $('isle').classList.toggle('up', up);
   $('edge').classList.toggle('on', up);
-  $('edge').classList.toggle('hot', TM.done || claudeIs('ask') || agyIs('ask'));
+  $('edge').classList.toggle('hot', hot());
+  syncSky(); homeWatch();
   drawEdge();
   $('pill').inert = $('budsL').inert = $('budsR').inert = up || open;
   size();
@@ -589,6 +688,12 @@ for (const el of [$('edge'), $('isle'), $('budsL'), $('budsR'), $('ctxMenu')]) {
 $('edge').addEventListener('click', () => { if (covered) setPeek(true, 0); });
 
 const card = (id, name, thumb, pet) => `<button type="button" class="card${pet ? ' pet' : ''}" data-id="${id}" title="${esc(name)}"><span class="thumb"${thumb ? ` style="background:${esc(thumb)}"` : ''}></span><span class="name">${esc(name)}</span></button>`;
+const ownParams = th => (th.groups || []).flatMap(g => g.params);
+const themeCard = th => {
+  const fav = S.favs.includes(th.id), k = t(fav ? 'favRemove' : 'favAdd'), s = t('themeSettings');
+  return `<div class="cell">${card(th.id, nameOf(th), th.thumb)}<button type="button" class="star" data-fav="${th.id}" aria-pressed="${fav}" title="${esc(k)}" aria-label="${esc(nameOf(th) + ': ' + k)}">${ic('star')}</button>`
+    + (ownParams(th).length ? `<button type="button" class="cog" data-cog="${th.id}" title="${esc(s)}" aria-label="${esc(nameOf(th) + ': ' + s)}">${ic('gear')}</button>` : '') + '</div>';
+};
 const sw = (id, on, off) => `<button type="button" class="sw" role="switch" id="${id}" aria-checked="${!!on}" aria-labelledby="${id}L"${off ? ' disabled' : ''}></button>`;
 function render() {
   $('panel').classList.toggle('full', cfg);
@@ -601,7 +706,10 @@ function render() {
     drawPets();
   } else if (tab === 'aura') {
     $('grid').innerHTML = effects.map(p => card(p.id, p.name, `url(aura/thumbs/${p.id}.png?2) center / cover`)).join('');
-  } else $('grid').innerHTML = themes.filter(th => isPixel(th) === (tab === 'pixel')).map(th => card(th.id, nameOf(th), th.thumb)).join('');
+  } else {
+    const list = themes.filter(th => isPixel(th) === (tab === 'pixel')), fav = th => S.favs.includes(th.id);
+    $('grid').innerHTML = [...list.filter(fav), ...list.filter(th => !fav(th))].map(themeCard).join('');   // favoriler başta
+  }
   mark();
 }
 const isOn = k => k === 'alive' || k === 'aura' ? S[k] : S.wall && !!theme && isPixel(theme) === (k === 'pixel');
@@ -619,7 +727,8 @@ function go(next) {                                   // bölüm: M'deki bir ana
   if (next !== sec) stopMirror();
   sec = next; cfg = sec === 'gear'; closePops();
   wxEdit = calEdit = false;
-  if (sec === 'ai' && host) { send('claudeSeen'); send('agySeen'); }
+  if (sec === 'ai' && host) { send('claudeSeen'); send('agySeen'); send('limitsRead'); }
+  homeWatch();
   if (sec === 'weather' && !wx && host && !localStorage.getItem('noLocate')) act.locate();
   if (!cfg) notes = '';
   try { localStorage.setItem('sec', sec); } catch {}
@@ -666,6 +775,9 @@ async function openCoats(id) {
   if (!def || coatFor !== id || tab !== 'alive' || sec !== 'theme') return;
   if (!host) S.coat = coatOf[id] ?? def.coats[0];
   drawCoats(def);
+  placePop(id);
+}
+function placePop(id) {
   const p = $('coatPop'), b = $('grid').querySelector(`[data-id="${id}"]`).getBoundingClientRect(), box = $('panel').getBoundingClientRect();
   p.hidden = false;
   $('panel').classList.add('dim');
@@ -677,6 +789,7 @@ async function openCoats(id) {
   p.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
   (p.querySelector('[aria-pressed="true"]') || p.querySelector('button')).focus({ preventScroll: true });
 }
+const popHead = title => `<header><span>${esc(title)}</span><button type="button" id="coatX" title="${esc(t('close'))}" aria-label="${esc(t('close'))}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>`;
 function drawCoats(def) {
   const id = coatFor, groups = def.groups || {}, inGroup = new Set(Object.values(groups).flat());
   const breeds = def.coats.filter(c => groups[c] || !inGroup.has(c)), of = c => (groups[c] || [c]).includes(S.coat), furs = groups[breeds.find(of)];
@@ -685,7 +798,7 @@ function drawCoats(def) {
   $('coatPop').style.width = 26 + Math.max(breeds.length > 1 ? Math.min(5, breeds.length) * 86 : 0, furs ? Math.min(6, furs.length) * 74 : 0, 180) + 'px';
   const p = $('coatPop'), at = [$('breeds')?.scrollTop, $('furs')?.scrollLeft], focus = p.contains(document.activeElement) && document.activeElement.dataset.id;
   p.setAttribute('aria-label', name + ': ' + head);
-  p.innerHTML = `<header><span>${esc(name)} · ${esc(head)}</span><button type="button" id="coatX" title="${esc(t('close'))}" aria-label="${esc(t('close'))}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>`
+  p.innerHTML = popHead(name + ' · ' + head)
     + (breeds.length > 1 ? `<div id="breeds">${cards(breeds, short, of)}</div>` : '')
     + (furs ? (breeds.length > 1 ? `<h3>${esc(al['furTitle_' + id] ?? al.furTitle)}</h3>` : '') + `<div id="furs">${cards(furs, c => al['fur_' + c] ?? al['coat_' + c], c => c === S.coat)}</div>` : '');
   p.querySelectorAll('.card').forEach(b => {
@@ -696,6 +809,38 @@ function drawCoats(def) {
   if ($('furs')) $('furs').scrollLeft = at[1] || 0;
   if (focus) p.querySelector(`[data-id="${focus}"]`)?.focus({ preventScroll: true });
 }
+/* ---------- Temanın ayarları: seçili karttaki çark aynı küçük pencereyi açar ---------- */
+function openCog(id) {
+  closePops();
+  coatFor = id;
+  drawCog();
+  placePop(id);
+}
+function drawCog() {
+  const th = themes.find(x => x.id === coatFor), p = $('coatPop'), focus = p.contains(document.activeElement) && document.activeElement.dataset.set;
+  const title = nameOf(th) + ' · ' + t('settings');
+  p.style.width = '430px';
+  p.setAttribute('aria-label', title);
+  p.innerHTML = popHead(title) + ownParams(th).map(o => {
+    const tx = names[th.id]?.params?.[o.key] || o, v = S.params[th.id]?.[o.key] ?? o.default;
+    return `<div class="prow" title="${esc(tx.hint)}"><b>${esc(tx.label)}</b><div class="chips">${o.options.map((x, i) => `<button type="button" class="chip" data-set="${esc(o.key)}:${i}" aria-pressed="${i === v}">${esc(tx.options?.[i] ?? x)}</button>`).join('')}</div></div>`;
+  }).join('');
+  if (focus) p.querySelector(`[data-set="${focus}"]`)?.focus({ preventScroll: true });
+}
+function setParam(a) {
+  const [key, v] = a.split(':'), id = coatFor;
+  S.params[id] = { ...S.params[id], [key]: +v };
+  drawCog();
+  if (host) return send('set', { theme: id, key, value: +v });
+  document.querySelector('.wall.on')?.contentWindow.postMessage(JSON.stringify({ t: 'settings', v: { [key]: +v } }), '*');
+}
+function toggleFav(id) {
+  S.favs = S.favs.includes(id) ? S.favs.filter(x => x !== id) : [...S.favs, id];
+  send('favs', { v: S.favs });
+  redrawGrid();
+  $('grid').querySelector(`[data-fav="${id}"]`).focus({ preventScroll: true });
+}
+function redrawGrid() { render(); $('grid').querySelectorAll('.card').forEach(c => { c.style.animation = 'none'; }); }
 // Ana programdan ya da buradan cins değişince açık pencere yenilenir
 async function coatChanged() { drawPets(); if (!$('coatPop').hidden && coatFor === S.pet) { drawCoats((await sheetOf(coatFor))[0]); fitCoats(); } }
 function fitCoats() { $('panel').style.minHeight = $('coatPop').offsetHeight + 76 + 'px'; size(); }
@@ -710,6 +855,8 @@ function closePops() {
 }
 $('coatPop').addEventListener('click', async e => {
   if (e.target.closest('#coatX')) { const id = coatFor; closePops(); return $('grid').querySelector(`[data-id="${id}"]`).focus({ preventScroll: true }); }
+  const o = e.target.closest('[data-set]')?.dataset.set;
+  if (o) return setParam(o);
   const c = e.target.closest('.card')?.dataset.id;
   if (!c || c === S.coat) return;
   const [def] = await sheetOf(coatFor);
@@ -756,12 +903,17 @@ const ICONS = {music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 
   left:'M15 5l-7 7 7 7',
   right:'M9 5l7 7-7 7',
   cam:'M3.5 8A1.5 1.5 0 0 1 5 6.5h9A1.5 1.5 0 0 1 15.5 8v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 16zM15.5 10.5l5-3v9l-5-3',
-  plus:'M12 5v14M5 12h14'};
+  plus:'M12 5v14M5 12h14',
+  today:'M4 17h16M7 20.500h10M7 17a5 5 0 0 1 10 0M12 5v3M4.500 9.500l1.800 1.800M19.500 9.500l-1.800 1.800',
+  home:'M4 11l8-7 8 7v9h-5.500v-5.500h-5V20H4z', lamp:'M9.500 18h5M10.500 21h3M12 3a6 6 0 0 0-3.500 10.900c.6.5 1 1.200 1 2.100h5c0-.9.4-1.600 1-2.100A6 6 0 0 0 12 3z',
+  fan:'M12 12m-1.500 0a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0M12 10.500C10 7 11 3.500 14 3.500s3 4-.8 7.500M13.300 12.800c4 0 6.500 2.500 5 5s-5 .5-6-4M10.700 12.800c-2 3.500-5.500 4.300-7 1.700s2-5 6.800-3.300',
+  vac:'M12 12m-8.500 0a8.500 8.500 0 1 0 17 0a8.500 8.500 0 1 0-17 0M12 9m-2.500 0a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M6.500 17.500h11',
+  star:'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z'};
 const WX_ICONS = new Set(['sun', 'moon', 'part', 'partN', 'cloud', 'rain', 'snow', 'storm', 'fog']);
 const wi = k => `<svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><use href="#w-${WX_ICONS.has(k) ? k : 'cloud'}"/></svg>`;   // renkli hava simgesi
 const ic = k => `<svg class="line i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k] || ICONS.bt}"/></svg>`, solid = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const safeImg = u => typeof u === 'string' && (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https?:\/\/[^\s"'()<>]+$/.test(u)) ? u : '';
-const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, wifiList: null, btList: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, agy: { items: [] }, ics: { state: 'none' } };   // ana programdan gelen son iletiler
+const D = { media: {}, ctrl: {}, vol: null, sys: null, clip: null, wifiList: null, btList: null, inUse: {}, batt: { items: [] }, dl: { items: [] }, shelf: { items: [] }, claude: { items: [] }, agy: { items: [] }, ics: { state: 'none' }, rem: { items: [] }, limits: {}, home: { state: 'off', devices: [] } };   // ana programdan gelen son iletiler
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const storedArr = k => { const v = stored(k, []); return Array.isArray(v) ? v : []; };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -960,7 +1112,124 @@ function songPos() {
 }
 const songTime = () => `<span>${mmss(songPos())}</span><span>${mmss(D.media.dur)}</span>`;
 
+/* ---------- Bugün: günün şeridi ve sıradakiler ---------- */
+const HOUR = 36e5, WET = new Set(['rain', 'snow', 'storm']);
+const hourOf = ms => (ms - new Date().setHours(0, 0, 0, 0)) / HOUR, hhmm = ms => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+const inMin = n => new Intl.RelativeTimeFormat(lang, { style: 'short' }).format(...(n < 60 ? [n, 'minute'] : [Math.round(n / 60), 'hour']));
+const wxShown = () => !!wx?.now && !hide.includes('weather'), sunH = () => wx?.sun || [7, 19];
+const todayEvents = () => hide.includes('cal') ? [] : eventsOn(dayKey(new Date())).filter(e => !e.allDay);
+// Hava dönecekse ilk yağışlı saat ({at: 'YYYY-MM-DDTHH:00', icon}); şimdi zaten yağıyorsa yok
+function nextWet() {
+  if (!wxShown() || WET.has(wx.now.icon)) return null;
+  const now = new Date(), i = (wx.all || []).findIndex(x => x.at.startsWith(dayKey(now) + 'T' + String(now.getHours()).padStart(2, '0')));
+  return i < 0 || WET.has(wx.all[i].icon) ? null : wx.all.slice(i + 1).find(x => WET.has(x.icon) && x.at.startsWith(dayKey(now)));
+}
+// "17:00'de yağmur": ek, saatin okunuşuna uyar
+const wetText = x => { const at = x.at.slice(11); return t({ rain: 'soon_rain', snow: 'soon_snow', storm: 'soon_storm' }[x.icon], { at: lang === 'tr' ? at + "'" + 'da de de te te te da de de da da de de te te te da de de da de de de te'.split(' ')[+at.slice(0, 2)] : hhmm(Date.parse(x.at)) }); };
+function skyBand(from) {
+  const [r, s] = sunH(), at = h => (Math.max(0, (h - from) / (24 - from)) * 100).toFixed(1) + '%';
+  const stops = [[0, '#0d1230'], [r - 1.2, '#141a3c'], [r - .3, '#5b4a72'], [r + .4, '#d98f5f'], [r + 1.6, '#7fb0dc'], [s - 1.6, '#6fa6d8'], [s - .4, '#e6a062'], [s + .3, '#b85a50'], [s + 1, '#3a3560'], [s + 2, '#0d1230']];
+  // şeridin başından önceki duraklar atılır, yalnız en sonuncusu başlangıç rengi olur
+  const k = Math.max(0, stops.findLastIndex(x => x[0] <= from));
+  return `linear-gradient(90deg,${stops.slice(k).map(([h, c]) => c + ' ' + at(h)).join(',')})`;
+}
+function todayBand() {
+  const now = hourOf(Date.now()), key = dayKey(new Date()), evs = todayEvents().map(e => ({ e, a: Math.max(0, hourOf(e.start)), b: Math.min(24, hourOf(e.end)) }));
+  const from = Math.floor(Math.min(7, now, ...evs.map(x => x.a))), pct = h => ((h - from) / (24 - from) * 100).toFixed(2) + '%';
+  const step = from < 4 ? 3 : 2, hours = Array.from({ length: 24 }, (_, h) => h).filter(h => h > from && h % step === 0 && h < 23.5), far = h => Math.abs(h - now) > .8;
+  const wxAt = h => !hide.includes('weather') && (wx?.all || []).find(x => x.at === key + 'T' + String(h).padStart(2, '0') + ':00');
+  const ends = [0, 0];                                  // çakışan iki iş alt alta iner
+  return `<div class="tday num"><div class="tsky" style="background:${skyBand(from)}"><span class="dim" style="width:${pct(now)}"></span></div>`
+    + hours.map(h => { const x = wxAt(h); return (x && far(h) ? `<span class="h" style="left:${pct(h)}">${wi(x.icon)}${Number(x.temp)}°</span>` : '') + (far(h) ? `<span class="hh" style="left:${pct(h)}">${String(h).padStart(2, '0')}</span>` : ''); }).join('')
+    + evs.map(({ e, a, b }, i) => {
+      const row = a >= ends[0] ? 0 : 1, next = evs.slice(i + 1).find(x => x.a >= b || !row)?.a ?? 24; ends[row] = Math.max(b, a + 1);
+      const old = b < now ? ' past' : '';
+      return `<i class="ev${old}" style="left:${pct(a)};width:${((Math.max(b, a + .2) - a) / (24 - from) * 100).toFixed(2)}%;top:${59 + row * 24}px;background:${evColor(e)}"></i><span class="el ell${old}" title="${esc(e.title)}" style="left:${pct(a)};max-width:${(Math.max(1, Math.min(24, next) - a) / (24 - from) * 100 - .6).toFixed(2)}%;top:${64 + row * 24}px">${esc(e.title)}</span>`;
+    }).join('') + `<i class="nl" style="left:${pct(now)}"></i><span class="nt" style="left:clamp(28px, ${pct(now)}, calc(100% - 28px))">${clock()}</span></div>`;
+}
+function todayRows() {
+  const row = (icon, title, note, btn = '', color = '') => `<div><span class="tic"${color ? ` style="color:${color}"` : ''}>${icon}</span><span class="sp"><b class="ell">${esc(title)}</b><small class="ell num">${esc(note)}</small></span>${btn}</div>`;
+  const rows = [], wet = nextWet(), m = D.media, day = eventsOn(dayKey(new Date())).filter(e => e.end > Date.now() && !hide.includes('cal'));
+  for (const e of day.slice(0, 3)) rows.push(row(ic('cal'), e.title, e.allDay ? t('calAllDay') : `${hhmm(e.start)} – ${hhmm(e.end)}, ${e.start > Date.now() ? inMin(minutes(e)) : t('wxNow').toLocaleLowerCase(lang)}`, e.link ? btnA('join:' + e.link, t('calJoin'), 'hot') : '', evColor(e)));
+  for (const k of hide.includes('ai') ? [] : ['claude', 'agy']) for (const x of D[k].items.filter(x => x.state === 'ask').slice(0, 2)) rows.push(row(ic(k), t('todayAsk', { name: k === 'agy' ? 'Antigravity' : 'Claude' }), [x.name, ago(x.at)].filter(Boolean).join(', '), btnA('aiOpen:' + k + ':' + x.id, t('todayShow')), k === 'agy' ? '#4fb8ff' : '#e58a64'));
+  if (wet) rows.push(row(wi(wet.icon), wetText(wet), t('todayWet')));
+  for (const r of remToday().slice(0, 2)) rows.push(row(ic('bell'), remName(r), remClock(r)));
+  if (m.title && !hide.includes('music')) rows.push(row(ic('music'), m.title, [m.artist, m.app].filter(Boolean).join(', '), btnA('media:play', t(m.playing ? 'musicPause' : 'musicPlay'))));
+  return rows.length ? `<div class="c rows">${rows.join('')}</div>` : `<div class="c">${none(t('todayNone'))}</div>`;
+}
+
+/* ---------- Hatırlatmalar: liste ana programdadır (Reminders.cs); canlı kapalıyken hapta ada sorar ---------- */
+const alt = (k, o = {}) => String(al?.[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => o[x]);
+let remEdit = '', remText = '';
+const remName = r => r.kind === 'water' ? alt('remWater') : r.kind === 'stand' ? alt('remStand') : r.text;
+const remEvery = n => n % 60 ? alt('everyMin', { n }) : alt('everyHour', { n: n / 60 });
+const remAt = r => String(r.at / 60 | 0).padStart(2, '0') + ':' + String(r.at % 60).padStart(2, '0');
+const remClock = r => hhmm(new Date().setHours(0, r.at, 0, 0));   // görünen saat dile uyar; remAt giriş kutusunun biçimidir
+const remLeft = n => n <= 0 ? alt('remLeftSoon') : n < 60 ? alt('remLeftMin', { n }) : n % 60 ? alt('remLeftHourMin', { n: n / 60 | 0, m: n % 60 }) : alt('remLeftHour', { n: n / 60 });
+const remToday = () => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return D.rem.items.filter(r => r.on && !r.every && r.at >= m && (r.repeat !== 'weekdays' || d.getDay() % 6)).sort((a, b) => a.at - b.at); };
+function remSave(redraw = true) { send('reminders', { list: D.rem.items }); if (redraw && open_() && sec === 'time') renderMod(true); }
+function remAdd(x) {
+  if (D.rem.items.filter(r => r.kind === 'custom').length >= 20) return false;
+  D.rem.items.push({ id: Date.now().toString(36), kind: 'custom', on: true, every: x.every, at: x.at, repeat: x.repeat, text: x.text });
+  remSave();
+  return true;
+}
+function remRow(r) {
+  const own = r.kind === 'custom', open = remEdit === r.id, name = remName(r), chip = (a, label, on) => `<button type="button" class="chip" data-a="${a}" aria-pressed="${!!on}">${esc(label)}</button>`;
+  return `<div><span class="sp"><b class="ell" title="${esc(name)}">${esc(name)}</b><small class="num">${esc(r.every ? [remEvery(r.every), r.on && r.left >= 0 && remLeft(r.left)].filter(Boolean).join(', ') : remClock(r) + ', ' + alt('rep_' + r.repeat))}</small></span>`
+    + `<button type="button" class="round" data-a="remEdit:${esc(r.id)}" aria-expanded="${open}" title="${esc(alt('remEdit'))}" aria-label="${esc(name + ': ' + alt('remEdit'))}">${ic('gear')}</button><button type="button" class="sw" role="switch" data-a="remOn:${esc(r.id)}" aria-checked="${!!r.on}" aria-label="${esc(name)}"></button></div>`
+    + (!open ? '' : `<div class="rem-ed" style="border-top:0"><div class="chips">${REM_EVERY.map(n => chip(`remEvery:${r.id}:${n}`, remEvery(n), r.every === n)).join('')}${own ? chip(`remEvery:${r.id}:0`, alt('remAt'), !r.every) : ''}</div>`
+      + (own ? `<div class="chips">${r.every ? '' : `<input class="field num" type="time" data-remat="${esc(r.id)}" value="${remAt(r)}" aria-label="${esc(alt('remAt'))}">` + ['once', 'daily', 'weekdays'].map(k => chip(`remRep:${r.id}:${k}`, alt('rep_' + k), r.repeat === k)).join('')}${chip('remDel:' + r.id, alt('remDelete'))}</div>` : '') + '</div>');
+}
+const remBox = () => D.rem.items.length ? `<h3 style="margin:18px 2px 8px" title="${esc(alt('remNote'))}">${esc(t('remTitle'))}</h3><div class="c rows">${D.rem.items.map(remRow).join('')}</div>
+  <form id="remForm" class="r" style="margin-top:10px;gap:8px"><input class="field" id="remIn" maxlength="100" autocomplete="off" value="${esc(remText)}" placeholder="${esc(t('remPh'))}" aria-label="${esc(alt('remWhat'))}"><button class="btn hot" style="height:36px">${esc(alt('remSave'))}</button></form>` : '';
+
+/* ---------- Claude limitleri (Limits.cs) ---------- */
+const limTop = () => { const l = D.limits; return [l.five, l.week].filter(x => x && !(x.reset && x.reset < Date.now())).sort((a, b) => b.pct - a.pct)[0]; };
+function limBox() {
+  if (!D.limits.five && !D.limits.week) return D.claude.on ? `<small>${esc(t(D.limits.error ? 'limFail' : 'limWait'))}</small>` : '';
+  const one = (x, name) => {
+    if (!x) return '';
+    const over = x.reset && x.reset < Date.now(), pct = over ? 0 : Math.round(x.pct), when = !x.reset || over ? '' : x.reset - Date.now() < 864e5 ? hhmm(x.reset) : date({ weekday: 'short', hour: '2-digit', minute: '2-digit' }, new Date(x.reset));
+    return `<div class="num"><span class="lr" style="--v:${pct}%;--c:${pct >= 90 ? '#ff6b5e' : pct >= 70 ? '#ffb04d' : '#d97757'}">${t('pct', { n: pct })}</span><span><b>${esc(name)}</b><small>${esc(when && t('limReset', { at: when }))}</small></span></div>`;
+  };
+  return `<div class="lims">${one(D.limits.five, t('limFive'))}${one(D.limits.week, t('limWeek'))}</div>`;
+}
+
+/* ---------- Ev: kullanıcının kendi ev paneli (Home.cs). Adres ve oturum ana programda, şifreli durur ---------- */
+let homeUrl = '', homeBusy = false, homeErr = '', homeHeld = '';
+function homeForm() {
+  const h = D.home, note = homeErr || { login: t('homeLogin'), wrong: t('homeWrong'), locked: t('homeLocked'), net: t('homeNet'), url: t('homeUrlBad') }[h.state] || '';
+  return `<form id="homeForm"><b style="margin-bottom:10px">${esc(t('homeLink'))}</b><div class="r"><input class="field" id="homeUrl" maxlength="200" autocomplete="off" spellcheck="false" value="${esc(homeUrl || h.host || '')}" placeholder="${esc(t('homeUrl'))}" aria-label="${esc(t('homeUrl'))}"><input class="field" id="homePass" type="password" maxlength="200" autocomplete="off" placeholder="${esc(t('homePass'))}" aria-label="${esc(t('homePass'))}"><button class="btn hot" style="height:36px"${homeBusy ? ' disabled' : ''}>${esc(t(homeBusy ? 'updateChecking' : 'homeOk'))}</button></div><small role="status" style="margin:10px 2px 0;color:#ffb27a">${esc(homeBusy ? '' : note)}</small><small style="margin:4px 2px 0">${esc(t('homeNote'))}</small></form>`;
+}
+const VAC_RUN = new Set(['cleaning', 'returning']);
+const homeOn = d => d.type === 'vacuum' ? d.state === 'cleaning' : !!d.on;
+function homeTile(d) {
+  const on = homeOn(d), gone = d.online === false, id = esc(d.id), chip = (cmd, v, label, hot) => `<button type="button" class="chip" data-a="homeCmd:${esc(cmd)}:${esc(v)}:${id}" aria-pressed="${!!hot}">${esc(label)}</button>`;
+  const head = (icon, note, sw = true) => `<div class="r"><span class="hi">${ic(icon)}</span><span class="sp"><b class="ell" title="${esc(d.name)}">${esc(d.name)}</b><small class="ell">${esc(gone ? t('homeGone') : note)}</small></span>${sw ? `<button type="button" class="sw" role="switch" data-a="homeSw:${id}" aria-checked="${on}" aria-label="${esc(d.name)}"${gone ? ' disabled' : ''}></button>` : ''}</div>`;
+  const tone = d.type === 'light' ? '#ffc94d' : d.type === 'fan' ? '#6fd3ff' : '#5fd38a';
+  const body = d.type === 'light' ? head('lamp', d.room || '') + `<div class="r">${slider('hl:' + d.id, Math.max(1, Math.round(d.brightness || 0)), d.name + ' ' + t('ctrlBright'))}<span class="num" style="flex:none;width:36px;text-align:right;font-size:11.5px;color:#a3aba8">${t('pct', { n: Math.round(d.brightness || 0) })}</span></div>`
+    : d.type === 'fan' ? head('fan', d.room || '') + `<div class="chips">${[1, 2, 3, 4].map(n => chip('level', n, n, on && d.level === n)).join('')}${chip('swing', +!d.swing, t('homeSwing'), d.swing)}</div>`
+    : head('vac', [d.statusText, d.battery != null && t('pct', { n: d.battery })].filter(Boolean).join(', '), false) + `<div class="chips">${d.state === 'cleaning' ? chip('pause', '', t('musicPause')) : chip('start', '', t('homeClean'))}${chip('dock', '', t('homeDock'))}</div>`;
+  return `<div class="c${on ? ' on' : ''}${gone ? ' gone' : ''}" style="--hc:${tone}">${body}</div>`;
+}
+function homeBox() {
+  const h = D.home, list = ['light', 'fan', 'vacuum'].flatMap(k => (h.devices || []).filter(d => d.type === k));
+  if (!['ok', 'net'].includes(h.state) || h.state === 'net' && !list.length) return h.state === 'busy' && !homeBusy ? none(t('updateChecking')) : homeForm();
+  return `<div class="hm">${list.map(homeTile).join('')}</div><div class="r" style="margin-top:10px"><small class="sp" role="status"${homeErr || h.state === 'net' ? ' style="color:#ffb27a"' : ''}>${esc(homeErr || (h.state === 'net' ? t('homeNet') : h.host || ''))}</small>${btnA('homeOut', t('homeOff'))}</div>`;
+}
+function homeSend(d, command, value) {
+  homeErr = '';
+  if (command === 'set') Object.assign(d, d.type === 'fan' ? { on: value } : value); else if (command === 'level') Object.assign(d, { on: true, level: value }); else if (command === 'swing') d.swing = value;
+  else if (d.type === 'vacuum') d.state = { start: 'cleaning', pause: 'paused', dock: 'returning' }[command] || d.state;
+  send('homeCmd', { id: d.id, command, value });
+}
+const homeToggle = (d, on = !homeOn(d)) => d.type === 'vacuum' ? homeSend(d, on ? 'start' : 'dock', null) : homeSend(d, 'set', d.type === 'fan' ? on : { on });
+// Durum yalnız Ev bölümü ya da yazma satırı açıkken istenir
+function homeWatch() { const want = open_() && (sec === 'home' || !$('line').hidden) ? '1' : ''; if (want !== homeHeld) { homeHeld = want; send('homeOpen', { v: +want }); } }
+
 const M = {
+  today: [() => t('secToday'), () => todayBand() + todayRows() + `<small class="tip">${esc(t('lineTip'))}</small>`],
   music: [() => t('secMusic'), () => {
     const m = D.media, b = (a, k, icon, cls = '') => `<button type="button" class="${cls}" data-a="media:${a}" title="${esc(k)}" aria-label="${esc(k)}">${icon}</button>`;
     if (!m.title) return none(t('musicNone'), t('musicNoneNote'));
@@ -1029,7 +1298,7 @@ const M = {
   }],
   time: [() => t('secTime'), () => `<div class="g two" style="align-items:center"><div class="ring num" id="ring" style="--v:${TM.left / TM.total * 100}%">${mmss(TM.left)}</div><div><b style="font-size:20px">${esc(t('timeFocus'))}</b><small>${esc(t('timeNote'))}</small>`
     + `<div class="r" style="margin:16px 0 14px">${btnA('run', TM.run ? t('musicPause') : t('timeStart'), 'hot')}${btnA('reset', t('timeReset'))}</div><div class="seg">${[5, 10, 25, 50].map(n => btnA('min:' + n, t('timeMin', { n }), TM.total === n * 60 ? 'on' : '')).join('')}</div>`
-    + `<form id="tmForm" class="r" style="margin-top:10px;gap:8px"><input class="field num" id="tmMin" type="number" min="1" max="180" placeholder="${esc(t('timeCustom'))}" aria-label="${esc(t('timeCustom'))}"><button class="btn hot" style="height:36px">${esc(t('timeStart'))}</button></form></div></div>`],
+    + `<form id="tmForm" class="r" style="margin-top:10px;gap:8px"><input class="field num" id="tmMin" type="number" min="1" max="180" placeholder="${esc(t('timeCustom'))}" aria-label="${esc(t('timeCustom'))}"><button class="btn hot" style="height:36px">${esc(t('timeStart'))}</button></form></div></div>` + remBox()],
   weather: [() => t('secWeather'), () => {
     if (!wx || wxEdit) return `<form id="wxForm"><div class="r"><input class="field" id="wxCity" maxlength="60" autocomplete="off" placeholder="${esc(t('wxCity'))}" aria-label="${esc(t('wxCity'))}"><button class="btn hot" style="height:36px">${esc(t('wxFind'))}</button>${host ? btnA('locate', t('wxLocate')).replace('class', 'style="height:36px" class') : ''}</div><small style="margin:10px 2px 0;color:#fff" role="status">${esc(locating ? t('wxLocating') : wxNote)}</small><small style="margin:4px 2px 0">${esc(t('wxNote'))}</small></form>`;
     const w = wx.now, city = wx.city || t('wxHere'), head = `<div class="r" style="margin-bottom:10px"><b class="ell" style="font-size:18px;font-weight:700" title="${esc(city)}">${esc(city)}</b>${btnA('wxEdit', t('wxChange'))}</div>`;
@@ -1037,6 +1306,7 @@ const M = {
     return head + `<div class="r">${wi(w.icon).replace('class', 'style="width:62px;height:62px" class')}<div class="big1 num">${Number(w.temp)}°</div><div><b>${esc(wxText(w.icon))}</b><small>${esc(t('wxRange', { hi: Number(w.hi), lo: Number(w.lo) }))}</small></div></div>`
       + `<div class="c hr num" style="margin-top:18px">${wx.hours.map((h, i) => `<div><small>${i ? esc(h.at) : esc(t('wxNow'))}</small>${wi(h.icon)}<b>${Number(h.temp)}°</b></div>`).join('')}</div><small style="margin:9px 2px 0">Open-Meteo</small>`;
   }],
+  home: [() => t('secHome'), homeBox],
   clip: [() => t('secClip'), () => {
     const has = !!D.clip?.items.length;
     const calcBar = `<div class="calc-bar"><input class="field num" id="calcIn" maxlength="120" autocomplete="off" spellcheck="false" value="${esc(calcExpr)}" placeholder="${esc(t('calcPh'))}" aria-label="${esc(t('calcPh'))}"><button type="button" class="calc-res num" id="calcOut" data-a="calcCopy" title="${esc(t('calcCopy'))}"${calcResult ? '' : ' hidden'}>${calcResult ? '= ' + esc(calcResult) : ''}</button></div>`;
@@ -1074,7 +1344,7 @@ const M = {
       if (!c.on && !c.cloud) return `<div class="c aicard">${head}${err}<div class="none"><b>${esc(t(agy ? 'agyOff' : 'clOff'))}</b><small>${esc(t(agy ? 'agyOffNote' : 'clOffNote'))}</small><div class="aiact mid">${btnA(linkAct + ':1', t('clLink'), 'hot')}${btnA(cloudAct + ':1', t('clCloud'))}</div></div></div>`;
       const runCol = agy ? '#4fb8ff' : '#f0a183';
       const row = s => { const [rk, color] = { run: ['clRun', runCol], ask: ['clAsk', '#ffc94d'], done: ['clDone', '#5fd38a'] }[s.state]; return `<button type="button" class="airow" data-a="aiOpen:${k}:${esc(s.id)}" title="${esc(t('aiOpenTip'))}"><span class="sp"><b class="ell">${esc(s.name || name)}</b><small class="ell">${esc([s.cloud && t('clCloudTag'), s.state === 'done' && ago(s.at), s.note].filter(Boolean).join(' · '))}</small></span><span class="tag" style="--c:${color}">${esc(t(rk))}</span></button>`; };
-      return `<div class="c aicard">${head}${err}${c.items.length ? `<div class="rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t(agy ? 'agyNoneNote' : 'clNoneNote'))}${wait}<div class="aiact">${c.on ? btnA(linkAct + ':0', t('clLocalOff')) : btnA(linkAct + ':1', t('clLocalOn'))}${c.cloud === '' ? btnA(cloudAct + ':1', t('clCloud')) : c.cloud === 'ok' ? btnA(copyAct, t(isCopied ? 'clipDone' : 'clCloudCopy')) + btnA(cloudAct + ':0', t('clCloudOff')) : ''}</div></div>`;
+      return `<div class="c aicard">${head}${agy ? '' : limBox()}${err}${c.items.length ? `<div class="rows">${c.items.map(row).join('')}</div>` : none(t('clNone'), t(agy ? 'agyNoneNote' : 'clNoneNote'))}${wait}<div class="aiact">${c.on ? btnA(linkAct + ':0', t('clLocalOff')) : btnA(linkAct + ':1', t('clLocalOn'))}${c.cloud === '' ? btnA(cloudAct + ':1', t('clCloud')) : c.cloud === 'ok' ? btnA(copyAct, t(isCopied ? 'clipDone' : 'clCloudCopy')) + btnA(cloudAct + ':0', t('clCloudOff')) : ''}</div></div>`;
     };
     return `<div class="aigrid">${panel(false)}${panel(true)}</div>`;
   }],
@@ -1111,21 +1381,79 @@ function drawPill() {
   const m = D.media, sep = '<i class="sep"></i>';
   const now = Date.now(), dot = (list, c, k) => list?.length ? `<i class="dot ${c}" title="${esc(t(k, { app: list.join(', ') }))}"></i>` : '';
   const pcBatt = D.batt.items.find(d => d.kind === 'pc') || (D.ctrl.battery != null ? { pct: D.ctrl.battery, charging: D.ctrl.charging } : null);
+  const ask = D.rem.ask, e = hide.includes('cal') ? null : soon.find(x => !x.allDay && minutes(x) > 10 && minutes(x) <= 60);
   const battPill = pcBatt && !pcBatt.charging && !hide.includes('ctrl') ? `${sep}<span class="bpill${pcBatt.pct <= 20 ? ' low' : ''}">${ic('batt')}<span>${t('pct', { n: pcBatt.pct })}</span></span>` : '';
   const pCtl = `<span class="pill-ctl"><button type="button" data-pm="prev" title="${esc(t('musicPrev'))}" aria-label="${esc(t('musicPrev'))}">${solid('M6 5h2.2v14H6zM19 5v14L9 12z')}</button><button type="button" data-pm="play" title="${esc(t('musicPause'))}" aria-label="${esc(t('musicPause'))}">${solid('M6.5 5h4v14h-4zM13.5 5h4v14h-4z')}</button><button type="button" data-pm="next" title="${esc(t('musicNext'))}" aria-label="${esc(t('musicNext'))}">${solid('M15.8 5H18v14h-2.2zM5 5v14l10-7z')}</button></span>`;
+  const face = dropping ? 'drop' : hud.until > now ? 'hud' : TM.done && !hide.includes('time') ? 'done' : ask ? 'ask' + ask.id : note.until > now ? 'note' + note.html : TM.run && !hide.includes('time') ? 'run' : m.title && m.playing && !hide.includes('music') ? 'm' + m.title : 'wx';
   const html = (dropping ? `<span class="hot">${ic('files')}</span><span>${esc(t('filesDrop'))}</span>`
     : hud.until > now ? `${ic(hud.k === 'vol' ? 'vol' : 'sun')}<span class="hud" style="--v:${hud.v}%${hud.k === 'vol' ? '' : ';--accent:#ffc94d'}"></span><span style="min-width:34px;text-align:right">${t('pct', { n: hud.v })}</span>`
     : TM.done && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeDone'))}</span>`
+    : ask ? `<span class="hot">${ic('bell')}</span><span class="cut">${esc(ask.text)}</span><button type="button" class="rb hot" data-rem="1">${esc(t('remOk'))}</button><button type="button" class="rb" data-rem="0">${esc(t('remLater'))}</button>`
+    : note.until > now ? note.html
     : TM.run && !hide.includes('time') ? `<span class="hot">${ic('time')}</span><span>${esc(t('timeFocus'))}</span><span class="hot">${mmss(TM.left)}</span>`
     : m.title && m.playing && !hide.includes('music') ? `<span class="art"${bgOf(m.cover)}></span><span class="ttl"><span>${esc(m.title)}</span>${m.artist ? ` <span class="dim">${esc(m.artist)}</span>` : ''}</span>${bars(5)}${pCtl}`
-    : (wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}°</span>${sep}` : '') + `<span>${clock()}</span>${sep}<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>` + battPill) + dot(D.inUse.mic, 'mic', 'micOn') + dot(D.inUse.cam, 'cam', 'camOn');
+    : (wx?.now && !hide.includes('weather') ? `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}°</span>${sep}` : '') + `<span class="clk">${[...clock()].map(c => `<i>${esc(c)}</i>`).join('')}</span>${sep}` + (e ? `<span class="cut">${esc(e.title)}</span><span class="hot">${esc(t('timeMin', { n: minutes(e) }))}</span>` : `<span class="dim">${esc(date({ day: 'numeric', month: 'short' }))}</span>`) + battPill) + dot(D.inUse.mic, 'mic', 'micOn') + dot(D.inUse.cam, 'cam', 'camOn');
   if ($('isle').classList.contains('up') && drawEdge()) size();
+  drawLine();
+  drawPill.sky = wxShown() && (face === 'wx' || note.sky && face.startsWith('note')) ? note.until > now && note.sky || wx.now.icon : '';
+  syncSky();
   if (drawPill.last === html) return;
+  const old = [...$('pc').querySelectorAll('.clk i')].map(i => i.textContent);
   drawPill.last = html;
-  $('pill').innerHTML = html;
-  $('pill').setAttribute('aria-label', 'Islands: ' + $('pill').textContent);
+  $('pc').className = drawPill.face !== undefined && drawPill.face !== face ? 'fresh' : '';   // yalnız başka bir şey gösterilince canlanır
+  drawPill.face = face;
+  $('pc').innerHTML = html;
+  $('pc').querySelectorAll('.clk i').forEach((i, n) => { if (old[n] && old[n] !== i.textContent) { i.dataset.o = old[n]; i.className = 'roll'; } });
+  $('pill').setAttribute('aria-label', 'Islands: ' + $('pc').textContent);
   if (!open_()) { const w = $('pill').offsetWidth; if (w !== drawPill.w) { drawPill.w = w; size(); } }
 }
+
+// Hap bir süre haber gösterir (yağmur, sabah özeti); sky: arkasındaki hava
+let note = { until: 0 };
+function say(html, ms, sky) {
+  note = { html, sky, until: Date.now() + ms };
+  if (covered && !open_()) setPeek(true, 0, ms);
+  drawPill(); setTimeout(drawPill, ms + 50);
+}
+const syncSky = () => setSky($('sky'), open_() || $('isle').classList.contains('up') ? '' : drawPill.sky || '');
+// Hapın alt kenarındaki çizgi: çalışan sayaç, çalan şarkı ya da indirme; yoksa bütün gün
+function drawLine() {
+  const m = D.media, bar = (v, c) => `<i style="left:0;width:${(v * 100).toFixed(1)}%;background:${c}"></i>`;
+  let html = '';
+  if (TM.run && !hide.includes('time')) html = bar(1 - TM.left / TM.total, 'var(--accent)');
+  else if (m.title && m.playing && !hide.includes('music')) html = m.dur > 0 ? bar(songPos() / m.dur, 'var(--accent)') : '';
+  else if (D.dl.items.length && !hide.includes('files')) html = '<i class="wait" style="background:#6fb5ff"></i>';   // tarayıcı toplam boyu yazmaz, yüzde bilinmez
+  else if (!hide.includes('today')) {
+    const pct = h => (h / 24 * 100).toFixed(1) + '%', now = hourOf(Date.now()), [r, s] = sunH();
+    html = `<i class="past" style="width:${pct(now)}"></i>` + todayEvents().map(e => { const a = Math.max(0, hourOf(e.start)), b = Math.min(24, hourOf(e.end)); return `<i style="left:${pct(a)};width:${pct(Math.max(.4, b - a))};background:${evColor(e)}${b < now ? ';opacity:.45' : ''}"></i>`; }).join('')
+      + `<i class="now${now < r || now > s ? ' night' : ''}" style="left:${pct(now)}"></i>`;
+  }
+  if (drawLine.last === html) return;
+  drawLine.last = html;
+  $('dayline').innerHTML = html; $('dayline').hidden = !html;
+  $('pill').classList.toggle('line', !!html);
+}
+// Hava dönmeden en çok iki saat önce bir kez haber verilir
+let wetSaid = 0;
+function rainNews() {
+  const x = nextWet();
+  if (!x || open_() || new Date(x.at) - Date.now() > 2 * HOUR || Date.now() - wetSaid < 3 * HOUR) return;
+  wetSaid = Date.now();
+  say(`${wi(x.icon)}<span>${esc(wetText(x))}</span>`, 9000, x.icon);
+}
+// Sabah özeti: günün ilk açılışında bir kez. Kayıt sonra yazılır ki öteki ekrandaki ada da göstersin
+let sumTimer = 0;
+function summary(day) {
+  if (!day || sumTimer || stored('sumDay', '') === day) return;
+  sumTimer = setTimeout(function go_() {
+    if (open_()) { sumTimer = setTimeout(go_, 15000); return; }
+    const e = eventsOn(day).find(x => !x.allDay && x.start > Date.now() && !hide.includes('cal')), n = remToday().length, sep = '<i class="sep"></i>';
+    const parts = [wxShown() && `${wi(wx.now.icon)}<span>${Number(wx.now.temp)}° ${esc(wxText(wx.now.icon))}</span>`, e && `<span class="hot">${hhmm(e.start)}</span><span class="cut">${esc(e.title)}</span>`, n && `${ic('bell')}<span>${esc(t('sumRem', { n }))}</span>`].filter(Boolean);
+    if (parts.length) say(parts.join(sep), 10000, wx?.now?.icon);
+    setTimeout(() => { save('sumDay', day); sumTimer = 0; }, 3000);
+  }, 6000);
+}
+const hot = () => TM.done || claudeIs('ask') || agyIs('ask') || !!D.rem.ask;
 
 /* ---------- Yan adalar: sol (müzik & piller) ve sağ (bildirim & işlemler) ---------- */
 let hud = { until: 0 }, dropping = false, dragging = false, fresh = null;
@@ -1153,6 +1481,8 @@ function budList() {
   const ft = f ? safeImg(f.thumb) : '';
   if (f) R.push({ k: 'fresh', o: ft ? `<img src="${esc(ft)}" alt="">` : ic('file'), c: '#5fd38a', p: 100, text: f.kind === 'shot' ? t('shotNew') : f.name, wide: true, sec: 'files' });
   for (const d of [...D.batt.items].sort((a, b) => low(b) - low(a))) if (flash['b' + d.id] > Date.now() || low(d)) L.push({ k: 'b' + d.id, o: ic(d.charging ? 'bolt' : d.kind), c: low(d) ? '#ff9b5e' : '#5fd38a', p: d.pct, text: (d.kind === 'pc' ? '' : (d.name || kindName(d.kind)) + ' ') + t('pct', { n: d.pct }), sec: 'ctrl' });
+  const lim = limTop();
+  if (lim?.pct >= 90) R.push({ k: 'lim', o: esc(Math.round(lim.pct)), c: '#ff6b5e', p: Math.min(100, lim.pct), text: t('limNear', { n: t('pct', { n: Math.round(lim.pct) }) }), hot: '#ff8e8e', sec: 'ai' });
   addAi('claude', '#e58a64', 'run');
   addAi('agy', '#4fb8ff', 'run');
   if (D.dl.items.length) R.push({ k: 'dl', o: ic('down'), c: '#6fb5ff', p: 28, spin: true, text: D.dl.items[0].name || t('dlNow'), n: D.dl.items.length > 1 ? D.dl.items.length : 0, sec: 'files', title: D.dl.items.map(d => t('dlSize', { n: d.mb.toLocaleString(lang) })).join(', ') });
@@ -1231,6 +1561,10 @@ function news(k, old) {
     if (!o || d.charging && !o.charging || low(d) && !low(o)) announce('b' + d.id, 5000);
   }
   if (k === 'dl' && D.dl.items.length > old.items.length) announce('dl', 3000);
+  if (k === 'limits' && limTop()?.pct >= 90 && !drawPill.lim) { drawPill.lim = true; announce('lim', 8000); }
+  if (k === 'limits' && !(limTop()?.pct >= 90)) drawPill.lim = false;
+  if (k === 'home') homeBusy = false;
+  if (k === 'rem') { if (D.rem.ask && D.rem.ask.id !== old.ask?.id && covered && !open_()) setPeek(true, 0, 20000); drawPill(); summary(D.rem.day); }
   if (k === 'ics') { calBusy = false; if (D.ics.state === 'ok') calEdit = false; readCal(); if (open_() && sec === 'cal') renderMod(true); }
 }
 const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' }).format(m < 60 ? -m : -Math.round(m / 60), m < 60 ? 'minute' : 'hour'); };
@@ -1340,6 +1674,8 @@ function tick() {
   if (open_() && sec === 'music' && seek && D.media.dur && !seek.matches(':active')) {
     seek.value = songPos() / D.media.dur * 100; seek.style.setProperty('--v', seek.value + '%'); $('songTime').innerHTML = songTime();
   }
+  if (open_() && sec === 'today') renderMod();
+  rainNews();
   if (wx && Date.now() - (wx.tried || 0) > 18e5) {
     let poll = true;
     try { const lock = +localStorage.getItem('wxLock') || 0; if (Date.now() - lock < 15000) poll = false; else localStorage.setItem('wxLock', String(Date.now())); } catch {}
@@ -1366,13 +1702,13 @@ function chime() {
 const wxIcon = (c, day) => c >= 95 ? 'storm' : c >= 85 || c >= 71 && c <= 77 ? 'snow' : c >= 51 ? 'rain' : c >= 45 ? 'fog' : c >= 3 ? 'cloud' : c >= 1 ? day ? 'part' : 'partN' : day ? 'sun' : 'moon';
 const wxText = k => ({ sun: t('wx_sun'), moon: t('wx_sun'), part: t('wx_part'), partN: t('wx_part'), cloud: t('wx_cloud'), rain: t('wx_rain'), snow: t('wx_snow'), storm: t('wx_storm'), fog: t('wx_fog') })[k];
 const getJson = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw Error(r.status); return r.json(); };
-const wxDraw = () => { save('wx', wx); drawPill(); if (open_() && sec === 'weather') renderMod(); };
+const wxDraw = () => { save('wx', wx); drawPill(); if (open_() && (sec === 'weather' || sec === 'today')) renderMod(); };
 async function loadWeather() {
   const mine = wx;
   if (!mine) return;
   mine.tried = Date.now(); wxNote = '';
   try {
-    const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${mine.lat}&longitude=${mine.lon}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto`);
+    const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${mine.lat}&longitude=${mine.lon}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=2&timezone=auto`);
     if (wx !== mine) return;                            // bu arada şehir değişti
     const c = d.current, h = d.hourly;
     const rawFrom = h.time.indexOf(c.time.slice(0, 13) + ':00');
@@ -1382,6 +1718,8 @@ async function loadWeather() {
     if (nextHours.length) Object.assign(nextHours[0], { temp: nextNow.temp, icon: nextNow.icon });   // "Şimdi" saat başının tahmini değil, şu anki ölçümdür
     wx.now = nextNow;
     wx.hours = nextHours;
+    wx.all = h.time.map((at, i) => ({ at, temp: Math.round(h.temperature_2m[i]), icon: wxIcon(h.weather_code[i], h.is_day[i]) }));   // iki gün
+    wx.sun = [d.daily.sunrise[0], d.daily.sunset[0]].map(x => +x.slice(11, 13) + x.slice(14, 16) / 60);
   } catch {
     if (wx !== mine) return;
     mine.tried = Date.now() - 15e5;                     // 5 dakika sonra yeniden denenir
@@ -1411,6 +1749,20 @@ $('mod').addEventListener('submit', async e => {
   if (e.target.id === 'tmForm') {
     const n = parseInt($('tmMin').value, 10);
     if (n >= 1 && n <= 180) { act.min(n); renderMod(true); drawPill(); }
+    return;
+  }
+  if (e.target.id === 'remForm') {
+    const v = $('remIn').value.trim();
+    if (!v) return;
+    const x = parseLine(v);
+    remText = '';
+    if (!remAdd(x?.k === 'rem' ? x : { every: 60, at: 540, repeat: 'daily', text: v.slice(0, 60) })) { remText = v; $('remIn').title = alt('remLimit'); }
+    return renderMod(true);
+  }
+  if (e.target.id === 'homeForm') {
+    homeUrl = $('homeUrl').value.trim();
+    const password = $('homePass').value;
+    if (homeUrl && password) { homeBusy = !!host; homeErr = ''; send('homeLogin', { url: homeUrl, password }); renderMod(true); }
     return;
   }
   if (e.target.id === 'scForm') {
@@ -1453,7 +1805,16 @@ $('mod').addEventListener('submit', async e => {
   if (sec === 'weather') renderMod(true);
 });
 
+const remBy = v => { const [id, x] = v.split(':'); return [D.rem.items.find(r => r.id === id) || {}, x]; };
 const act = {
+  remEdit: id => { remEdit = remEdit === id ? '' : id; },
+  remOn: id => { const [r] = remBy(id); r.on = !r.on; r.left = r.every; remSave(false); },
+  remEvery: v => { const [r, n] = remBy(v); r.every = +n; r.left = +n; r.at ??= 540; r.repeat ??= 'daily'; remSave(false); },
+  remRep: v => { const [r, k] = remBy(v); r.repeat = k; remSave(false); },
+  remDel: id => { D.rem.items = D.rem.items.filter(r => r.id !== id); remSave(false); },
+  homeSw: id => { const d = D.home.devices.find(x => x.id === id); if (d) homeToggle(d); },
+  homeCmd: v => { const [c, x, ...id] = v.split(':'), d = D.home.devices.find(d => d.id === id.join(':')); if (d) homeSend(d, c, c === 'level' ? +x : c === 'swing' ? x === '1' : null); },
+  homeOut: () => { D.home = { state: 'off', devices: [] }; homeErr = ''; send('homeOut'); },
   media: v => { if (v === 'play') { D.media.pos = songPos(); D.media.at = 0; D.media.got = Date.now(); D.media.playing = !D.media.playing; document.documentElement.classList.toggle('playing', D.media.playing); syncAccent(); drawPill(); drawBuds(); } send('media', { v }); },
   mediaFocus: () => { send('mediaFocus'); setOpen(false); },
   radio: k => { D.ctrl[k] = !D.ctrl[k]; send('radio', { id: k, v: +D.ctrl[k] }); },
@@ -1529,7 +1890,7 @@ const act = {
     send(k === 'agy' ? 'agyOpen' : 'claudeOpen', { id });
     setOpen(false);
     drawBuds();
-    $('edge').classList.toggle('hot', TM.done || claudeIs('ask') || agyIs('ask'));
+    $('edge').classList.toggle('hot', hot());
   },
   shelfOpen: id => { if (!dragging) send('shelfOpen', { id }); },
   shelfShow: id => send('shelfShow', { id }),
@@ -1571,12 +1932,14 @@ function setBrightLocal(id, v) {
 }
 $('mod').addEventListener('input', e => {
   const r = e.target;
+  if (r.id === 'remIn') { remText = r.value; return; }
   if (r.id === 'calcIn') { calcExpr = r.value; syncCalcOut(); return; }
   if (!r.dataset.r) return;
   const i = r.dataset.r.indexOf(':'), k = i < 0 ? r.dataset.r : r.dataset.r.slice(0, i), id = i < 0 ? '' : r.dataset.r.slice(i + 1), v = +r.value;
   r.style.setProperty('--v', v + '%');
   if (k === 'seek') return void ($('songTime').firstChild.textContent = mmss(Math.round(v / 100 * D.media.dur)));   // bırakınca gönderilir (change)
   r.nextElementSibling.textContent = t('pct', { n: v });
+  if (k === 'hl') return;                              // bırakınca gönderilir (change)
   if (sec === 'music') D.media.vol = v;
   if (k === 'app') { const a = D.vol?.apps.find(a => a.id === id); if (a) a.vol = v; return send('appVol', { id, v }); }
   if (k === 'bright') {
@@ -1597,6 +1960,17 @@ $('mod').addEventListener('input', e => {
 });
 $('mod').addEventListener('change', e => {
   const rk = e.target.dataset.r || '';
+  if (e.target.dataset.remat && e.target.value) {
+    const [r] = remBy(e.target.dataset.remat), [h, m] = e.target.value.split(':');
+    r.at = +h * 60 + +m;
+    return remSave(false);
+  }
+  if (rk.startsWith('hl:')) {
+    const d = D.home.devices.find(x => x.id === rk.slice(3)), brightness = Math.max(1, +e.target.value);
+    e.target.blur();                                    // odak kalırsa bölüm yenilenmez
+    if (d) { homeSend(d, 'set', { on: true, brightness }); renderMod(true); }
+    return;
+  }
   if (rk === 'bright' || rk.startsWith('bright:')) {
     const id = rk.includes(':') ? rk.slice(rk.indexOf(':') + 1) : '', key = id || '_', v = +e.target.value;
     setBrightLocal(id, v);
@@ -1712,7 +2086,7 @@ $('monBar').addEventListener('click', e => {
 
 function setOpen(on) {
   if (!ui || on === $('isle').classList.contains('open')) return;
-  closePops(); endEdit();
+  closePops(); endEdit(); lineClose();
   if (on) {
     tab ??= isPixel(theme) ? 'pixel' : 'interactive';
     const rawLast = localStorage.getItem('sec'), last = rawLast === 'claude' ? 'ai' : rawLast;
@@ -1814,6 +2188,8 @@ $('ctxMenu').addEventListener('click', e => {
 $('pill').addEventListener('click', e => {
   const pm = e.target.closest('[data-pm]');
   if (pm) { e.stopPropagation(); act.media(pm.dataset.pm); return; }
+  const rem = e.target.closest('[data-rem]');
+  if (rem) { send('remAnswer', { id: D.rem.ask.id, ok: +rem.dataset.rem }); D.rem.ask = null; $('edge').classList.toggle('hot', hot()); return drawPill(); }
   setOpen(true);
 });
 $('pill').addEventListener('keydown', e => {
@@ -1843,7 +2219,7 @@ $('tabs').addEventListener('click', e => {
 $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !editing()) go(b.dataset.sec); });
 
 /* ---------- Simgelerin sırası: uzun basınca düzenleme kipi. Sürüklerken yalnız kaydırılırlar, sayfadaki yerleri bırakınca değişir (yoksa tutma kopar) ---------- */
-const NAV_DAILY = new Set(['music', 'ctrl', 'vol', 'cal', 'time', 'weather', 'clip', 'files']);
+const NAV_DAILY = new Set(['today', 'home', 'music', 'ctrl', 'vol', 'cal', 'time', 'weather', 'clip', 'files']);
 function syncNavSep() {
   const nav = $('nav');
   let sep = $('navSep');
@@ -1912,6 +2288,8 @@ $('nav').addEventListener('keydown', e => {
   reorder(all);
 });
 $('grid').addEventListener('click', e => {
+  const b = e.target.closest('.star, .cog');
+  if (b) return b.dataset.fav ? toggleFav(b.dataset.fav) : openCog(b.dataset.cog);
   const id = e.target.closest('.card')?.dataset.id;
   if (!id) return;
   if (tab !== 'alive' && tab !== 'aura') return pick(id);
@@ -1930,7 +2308,40 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('click', e => { if (e.detail > 0) document.documentElement.classList.remove('kbd'); });
 addEventListener('resize', size);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (editing()) return endEdit(); const from = coatFor ? $('grid').querySelector(`[data-id="${coatFor}"]`) : null; if (closePops()) from?.focus({ preventScroll: true }); else setOpen(false); } else document.documentElement.classList.add('kbd'); });
+/* ---------- Tek satıra yaz: ada açıkken yazmaya başlayınca açılır (line.js anlar) ---------- */
+let lineHit = null;
+function lineClose() { if ($('line').hidden) return; const had = $('line').contains(document.activeElement); $('line').hidden = true; $('lineIn').value = ''; homeWatch(); if (had) $('nav').querySelector('[aria-current="true"]')?.focus({ preventScroll: true }); }
+function lineRead() {
+  const x = lineHit = parseLine($('lineIn').value, { devices: ['ok', 'net'].includes(D.home.state) ? D.home.devices : [], calc: s => evalMath(s.replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '.')) });
+  $('lineOut').className = x ? 'ell ok' : 'ell';
+  $('lineOut').textContent = !x ? t('lineHelp') : x.k === 'timer' ? t('lineTimer', { n: x.min }) : x.k === 'calc' ? '= ' + x.out : x.k === 'home' ? x.d.name + ': ' + t((x.on ?? !homeOn(x.d)) ? 'lineOn' : 'lineOff')
+    : [x.every ? remEvery(x.every) : remClock(x), !x.every && x.repeat !== 'once' && alt('rep_' + x.repeat), x.text].filter(Boolean).join(', ');
+}
+$('lineIn').addEventListener('input', lineRead);
+$('lineIn').addEventListener('blur', () => { if (!$('lineIn').value.trim()) lineClose(); });
+$('line').addEventListener('submit', e => {
+  e.preventDefault();
+  const x = lineHit;
+  if (!x) return;
+  if (x.k === 'timer') act.min(x.min);
+  else if (x.k === 'calc') { send('clip', { v: x.out }); if (!host) navigator.clipboard?.writeText(x.out).catch(() => {}); $('lineIn').value = x.out; $('lineIn').select(); $('lineOut').textContent = t('clipDone'); return; }
+  else if (x.k === 'home') homeToggle(x.d, x.on);
+  else if (!remAdd(x)) { $('lineOut').textContent = alt('remLimit'); return; }
+  lineClose();
+  drawPill();
+  go(x.k === 'home' ? 'home' : 'time');
+});
+document.addEventListener('keydown', e => {
+  const a = document.activeElement;
+  if (!open_() || !$('line').hidden || e.ctrlKey || e.altKey || e.metaKey || editing() || !$('coatPop').hidden || !/^[\p{L}\p{N}(]$/u.test(e.key) || a?.matches('input:not([type="range"]), textarea, [contenteditable]')) return;
+  $('line').hidden = false;                             // tuş az sonra kutuya yazılır
+  $('lineIn').placeholder = t('lineTip');
+  $('lineIn').focus({ preventScroll: true });
+  $('lineOut').textContent = ''; lineHit = null;
+  homeWatch();
+});
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('line').hidden) return lineClose(); if (editing()) return endEdit(); const from = coatFor ? $('grid').querySelector(`[data-id="${coatFor}"]`) : null; if (closePops()) from?.focus({ preventScroll: true }); else setOpen(false); } else document.documentElement.classList.add('kbd'); });
 
 Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aura/i18n/${lang}.json`].map(json)).then(([reg, dict, pet, au]) => {
   document.documentElement.lang = lang;
@@ -1967,6 +2378,7 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
         hudTimer = setTimeout(drawPill, 2050);
         return drawPill();
       }
+      if (m.t === 'homeErr') { homeErr = String(m.text || t('homeFail')); if (open_() && sec === 'home') renderMod(true); return; }
       if (m.t === 'fresh') { fresh = { id: m.id, until: Date.now() + (D.shelf.items.find(f => f.id === m.id)?.kind === 'drop' ? 2000 : 7000) }; return announce('fresh', fresh.until - Date.now()); }
       if (m.t in D) {
         const old = D[m.t];
@@ -1984,22 +2396,24 @@ Promise.all(['themes.json', `i18n/${lang}.json`, `alive/i18n/${lang}.json`, `aur
           }
         }
         D[m.t] = m;
+        if (m.t === 'home' && !$('line').hidden) lineRead();
         news(m.t, old);
         if (m.t === 'inUse' || m.t === 'batt' || m.t === 'ctrl') drawPill();
-        if (m.t === 'claude' || m.t === 'agy') $('edge').classList.toggle('hot', TM.done || claudeIs('ask') || agyIs('ask'));
+        if (m.t === 'claude' || m.t === 'agy' || m.t === 'rem') $('edge').classList.toggle('hot', hot());
         drawBuds();
         if (m.t === 'media') { m.got = Date.now(); document.documentElement.classList.toggle('playing', !!m.playing); syncAccent(); drawPill(); }
-        if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'ctrl', ics: 'cal', claude: 'ai', agy: 'ai', wifiList: 'ctrl', btList: 'ctrl' }[m.t])) renderMod();
+        if (open_() && (sec === m.t || sec === { media: 'music', dl: 'files', shelf: 'files', batt: 'ctrl', ics: 'cal', claude: 'ai', agy: 'ai', limits: 'ai', rem: 'time', wifiList: 'ctrl', btList: 'ctrl' }[m.t] || sec === 'today')) renderMod();
         return;
       }
       if (m.t !== 'state') return;
       if (m.lang !== lang) return location.replace('?lang=' + m.lang);
       const coat = S.pet + S.coat + S.kitten, open = $('isle').classList.contains('open');
+      const favs = S.favs.join(), params = JSON.stringify(S.params);
       for (const k in S) if (m[k] !== undefined) S[k] = m[k];
       const now = themes.find(th => th.id === m.theme);
       if (now && now !== theme) show(now); else mark();
       if (open && cfg) { renderCfg(); size(); } else if (open && sec === 'vol') renderMod();
-      if (open && !cfg && sec === 'theme') { renderMonBar(); size(); if (tab === 'alive' && coat !== S.pet + S.coat + S.kitten) coatChanged(); }
+      if (open && !cfg && sec === 'theme') { renderMonBar(); size(); if (tab === 'alive' && coat !== S.pet + S.coat + S.kitten) coatChanged(); if (favs !== S.favs.join()) redrawGrid(); if (params !== JSON.stringify(S.params) && !$('coatPop').hidden && $('coatPop').querySelector('.prow')) drawCog(); }
     });
     window.addEventListener('storage', e => {
       const k = e.key;
