@@ -57,18 +57,19 @@
   }
   #isle.up { translate: -50% -58px; transition-timing-function: ease-in; }
   /* Saklanan adadan kalan şerit. Yeri hep durur ve inen ada kadar genişler: adanın üstündeki boşluk da adadan sayılır */
-  #edge { --wave: shape(from 0 0, curve to 30px 100% with 16.5px 0 / 13.5px 100%, hline to calc(100% - 30px), curve to 100% 0 with calc(100% - 13.5px) 100% / calc(100% - 16.5px) 0, close); position: fixed; top: 0; left: 50%; width: var(--iw, 180px); height: 9px; translate: -50% 0; cursor: pointer; }
-  #edge.on { width: auto; max-width: 260px; height: 24px; padding: 0 28px 2px; display: flex; align-items: center; gap: 8px; border-radius: 0 0 11px 11px; clip-path: var(--wave); background: rgba(8, 11, 10, var(--bg-a, .96)); font-size: 12px; font-weight: 600; color: #d8dedc; white-space: nowrap; }
+  #edge { --wave: shape(from 0 0, curve to 24px 100% with 13.2px 0 / 10.8px 100%, hline to calc(100% - 24px), curve to 100% 0 with calc(100% - 10.8px) 100% / calc(100% - 13.2px) 0, close); position: fixed; top: 0; left: 50%; width: var(--iw, 180px); height: 9px; translate: -50% 0; cursor: pointer; }
+  #edge.on { width: auto; max-width: 248px; height: 18px; padding: 0 22px 3px; line-height: 16px; display: flex; align-items: center; gap: 8px; border-radius: 0 0 11px 11px; clip-path: var(--wave); background: rgba(8, 11, 10, var(--bg-a, .96)); font-size: 12px; font-weight: 600; color: #d8dedc; white-space: nowrap; }
   #edge.on.hot { background: var(--accent); }
   #edge.on.hot::before { content: ""; position: absolute; z-index: -1; inset: 0 2.5px 1.5px; clip-path: var(--wave); background: #080b0a; }
-  #edge .wi, #edge .i { width: 15px; height: 15px; flex: none; }
+  #edge .wi, #edge .i { width: 13px; height: 13px; flex: none; }
   /* Şarkının neresinde: --p saniyede bir drawEdge'den gelir, arasını geçiş doldurur */
-  #edge.on::after { content: ""; position: absolute; inset: auto 30px 0; height: 2px; border-radius: 1px; background: var(--accent); transform-origin: 0 0; scale: var(--p, 0) 1; transition: scale 1s linear; }
+  #edge.on::after { content: ""; position: absolute; inset: auto 24px 0; height: 2px; border-radius: 1px; background: var(--accent); transform-origin: 0 0; scale: var(--p, 0) 1; transition: scale 1s linear; }
   #edge .mt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   #edge .eq { height: 11px; gap: 1.5px; flex: none; }
   #edge .tm { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
   #edge .ai { display: inline-flex; flex: none; animation: aiRun 1.8s ease-in-out infinite; }
-  #edge .ai.ask { animation: none; border-radius: 50%; box-shadow: 0 0 0 2px #ffc94d; }
+  #edge .ai.ask { animation: none; border-radius: 50%; box-shadow: 0 0 0 1.5px #ffc94d; }
+  #edge .ai.ask .i { width: 11px; height: 11px; }
   @keyframes aiRun { 50% { opacity: .45; } }
   #isle:not(.open):hover { scale: 1.05; }
   #isle:not(.open):active { scale: .98; }
@@ -753,8 +754,8 @@ function blurShapes() {
   const k = devicePixelRatio, isle = $('isle'), els = $('edge').classList.contains('on') ? [$('edge')] : [];
   els.push(isle, ...(isle.classList.contains('open') ? [] : document.querySelectorAll('.bud:not(.off)')), ...($('ctxMenu').hidden ? [] : [$('ctxMenu')]));
   return new Map(els.map(el => {
-    const b = el.getBoundingClientRect(), edge = el === $('edge'), side = edge ? 15 : .5;   // şeridin iki ucu içe kıvrılır
-    const top = edge ? -15 : b.top + .5, rad = edge ? 15 : parseFloat(getComputedStyle(el).borderTopLeftRadius) * b.width / el.offsetWidth;
+    const b = el.getBoundingClientRect(), edge = el === $('edge'), side = edge ? 12 : .5;   // şeridin iki ucu içe kıvrılır
+    const top = edge ? -12 : b.top + .5, rad = edge ? 12 : parseFloat(getComputedStyle(el).borderTopLeftRadius) * b.width / el.offsetWidth;
     return [el, [b.left + side, top, b.right - side, b.bottom - (edge ? 2 : .5), rad].map(v => Math.round(v * k * 10) / 10)];
   }));
 }

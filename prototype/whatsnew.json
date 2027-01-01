@@ -318,5 +318,13 @@
       "What is behind the island blurs when it is transparent",
       "Pick the sound output from a drop-down list; settings are simpler, with the account above updates"
     ]
+  },
+  "1.11.1": {
+    "tr": [
+      "Saklanan adadan kalan şerit alçaldı ve daraldı: yazının üstündeki boşluk kalktı, altındaki sekmeleri daha az örtüyor"
+    ],
+    "en": [
+      "The strip left by the hidden island is shorter and narrower: the gap above the text is gone, so it covers less of the tabs below"
+    ]
   }
 }
